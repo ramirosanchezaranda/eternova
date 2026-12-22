@@ -4,6 +4,7 @@ import {
 import type {
   ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, ProgramNode, Statement, StructNode, UseNode
 } from "../ast/nodes.js";
+import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
 import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
 
 export interface ParseResult {
@@ -19,6 +20,8 @@ export const RESERVED = new Set([
 ]);
 const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "cortar", "seguir", "opciones", "según"];
 const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
+/** Palabras de otros lenguajes que van delante de un valor: el error recién se nota en lo que sigue. */
+const PREFIXES = ["not", "new", "await", "lambda"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 class Parser {
@@ -93,7 +96,8 @@ class Parser {
       const mutable = fold(this.advance().value) === "dato";
       const name = this.name("el nombre del dato");
       const type = this.punct(":") ? this.type() : undefined;
-      this.expectPunct("=", "todo dato necesita un valor inicial");
+      const dashed = this.isPunct("-") && this.tokens[this.index + 1].kind === "WORD"; // mi-nombre
+      this.expectPunct("=", dashed ? `un nombre no lleva guion medio: ${name.value}_${this.tokens[this.index + 1].value}` : "todo dato necesita un valor inicial");
       const value = this.expression();
       let saved: { path: string; location: SourceLocation } | undefined;
       if (this.word("guardado")) {
@@ -207,6 +211,7 @@ class Parser {
     }
     if (token.kind === "WORD" && next?.kind === "PUNCT" && next.value === "(") {
       const value = this.expression();
+      if (!this.is("LINE") && isForeignInstruction(token.value)) fail("N201", "instrucción no reconocida", location, foreign(token.value)); // if (x == 1) {
       this.endLine();
       if (value.kind !== "Call") fail("N201", "este valor se crea pero no se usa", value.location, 'usá "mostrar" o guardalo con "dato"');
       return { kind: "Expression", value, location };
@@ -226,7 +231,9 @@ class Parser {
         next.value === "=" ? `usá "dato ${token.value} = ..." para crearlo o "cambiar ${token.value} a ..." para modificarlo`
           : `para modificarlo se escribe: cambiar ${token.value}${next.value}... a valor`);
     }
-    fail("N201", "instrucción no reconocida", location, token.kind === "WORD" ? suggest(token.value, STATEMENTS) : undefined);
+    const sign = foreignSign(this.glued(this.index)) ?? foreignSign(this.glued(this.index + 1)); // "// nota" o "i += 1"
+    const help = token.kind === "WORD" ? foreign(token.value) ?? (sign && foreign(sign)) ?? suggest(token.value, STATEMENTS) : sign && foreign(sign);
+    fail("N201", "instrucción no reconocida", location, help);
   }
 
   private conditional(location: SourceLocation): Statement {
@@ -394,7 +401,7 @@ class Parser {
       if (!this.word("sino")) { this.advance(); this.advance(); }
       otherwise = this.block();
     }
-    if (!this.is("DEDENT") && !this.is("EOF")) fail("N201", 'adentro de "según" solo van "caso" y, al final, "si no"', this.current().location);
+    if (!this.is("DEDENT") && !this.is("EOF")) fail("N201", 'adentro de "según" solo van "caso" y, al final, "si no"', this.current().location, "por ejemplo: caso 1:");
     this.advance();
     return { kind: "Match", value, cases, otherwise, location };
   }
@@ -441,7 +448,7 @@ class Parser {
   }
 
   private block(header?: () => void): Statement[] {
-    this.expectPunct(":", 'los bloques empiezan con ":" al final de la línea');
+    this.expectPunct(":", this.isPunct("=") ? 'para comparar se escribe "==" o "es igual a"' : 'los bloques empiezan con ":" al final de la línea');
     this.endLine();
     if (!this.is("INDENT")) fail("N201", "falta el bloque indentado", this.tokens[this.index - 1].location, "escribí las instrucciones debajo, con dos espacios más");
     this.advance();
@@ -653,6 +660,7 @@ class Parser {
       const parts = token.parts!.map(part => typeof part === "string" ? part : { value: this.code(part, location.file), place: part.place ?? "texto" });
       return { kind: "Html", parts, location };
     }
+    if (this.isArrow()) fail("N201", "se esperaba un valor", location, foreign("=>"));
     if (this.punct("(")) {
       const inner = this.expression();
       const end = this.expectPunct(")");
@@ -700,7 +708,15 @@ class Parser {
       const args = this.list(")");
       return { kind: "Call", name: token.value, args, location: join(location, this.tokens[this.index - 1].location) };
     }
-    fail("N201", "se esperaba un valor", location);
+    fail("N201", "se esperaba un valor", location, this.hint());
+  }
+
+  /** (a, b) => a + b: una acción corta escrita como en JavaScript. */
+  private isArrow(): boolean {
+    if (!this.isPunct("(")) return false;
+    let i = this.index + 1;
+    while (this.tokens[i]?.kind === "WORD" || this.tokens[i]?.value === ",") i++;
+    return this.tokens[i]?.value === ")" && foreignSign(this.glued(i + 1)) === "=>";
   }
 
   private fieldValues(): FieldValue[] {
@@ -736,7 +752,7 @@ class Parser {
     const end = { file, line, endLine: line, column: column + source.length + 1, endColumn: column + source.length + 2 };
     const parser = new Parser([...inner.tokens, { kind: "EOF", value: "", location: end }], this.lines);
     const value = parser.expression();
-    if (!parser.is("EOF")) fail("N201", "sobra código dentro de las llaves", parser.current().location);
+    if (!parser.is("EOF")) fail("N201", "sobra código dentro de las llaves", parser.current().location, parser.hint());
     return value;
   }
 
@@ -787,7 +803,7 @@ class Parser {
   private punct(value: string): boolean { return this.anyPunct(value) !== undefined; }
   private expectPunct(value: string, help?: string): Token {
     const token = this.current();
-    if (!this.punct(value)) fail("N201", `se esperaba "${value}"`, token.location, help);
+    if (!this.punct(value)) fail("N201", `se esperaba "${value}"`, token.location, this.hint() ?? help);
     return token;
   }
 
@@ -806,7 +822,28 @@ class Parser {
 
   private endLine(): void {
     if (this.is("LINE")) this.advance();
-    else if (!this.is("EOF")) fail("N201", "sobra código al final de la instrucción", this.current().location);
+    else if (!this.is("EOF")) fail("N201", "sobra código al final de la instrucción", this.current().location, this.hint());
+  }
+
+  /** Los signos pegados que empiezan en esa posición: "=" y ">" juntos son "=>". */
+  private glued(from: number): string {
+    let text = "";
+    for (let i = from; this.tokens[i]?.kind === "PUNCT"; i++) {
+      const [before, here] = [this.tokens[i - 1]?.location, this.tokens[i].location];
+      if (text && (before.line !== here.line || before.endColumn !== here.column)) break;
+      text += this.tokens[i].value;
+    }
+    return text;
+  }
+
+  /** Si lo que no se entiende acá viene de otro lenguaje, cómo se escribe. */
+  private hint(): string | undefined {
+    const sign = foreignSign(this.glued(this.index)) ?? foreignSign(this.glued(this.index - 1));
+    if (sign) return foreign(sign);
+    const [previous, token, next] = [this.tokens[this.index - 1], this.current(), this.tokens[this.index + 1]];
+    if (previous?.kind === "NUMBER" && token.value === "," && next?.kind === "NUMBER") return `los decimales se escriben con punto: ${previous.value}.${next.value}`;
+    if (token.kind === "WORD" && foreign(token.value)) return foreign(token.value);
+    return previous?.kind === "WORD" && PREFIXES.includes(previous.value) ? foreign(previous.value) : undefined;
   }
 
   /** Anota un error y sigue con la próxima instrucción. */

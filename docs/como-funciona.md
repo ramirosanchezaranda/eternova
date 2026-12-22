@@ -19,6 +19,7 @@ Los dos motores salen del mismo árbol ya revisado.
 | Html | `src/lexer/html.ts` | Recorre el html como lo haría el navegador, para saber en qué lugar cae cada valor. |
 | Parser | `src/parser/parser.ts` | Arma el árbol del programa (AST) según la gramática. |
 | Checker | `src/checker/checker.ts` | Revisa nombres, tipos y qué se puede cambiar. Anota el tipo de cada expresión en el árbol. |
+| Otros lenguajes | `src/foreign.ts` | Qué ayuda dar cuando alguien escribe `let`, `&&` o `print`. |
 | Uses | `src/uses.ts` | Encuentra dónde se usa por última vez cada dato. Ahí los dos motores lo entregan sin copiarlo. |
 | Compiler | `src/compiler/compiler.ts` | Traduce el árbol a JavaScript. |
 | Runtime | `src/runtime/runtime.ts` | Funciones que usa el JavaScript generado: mostrar, preguntar, copiar, comprobar. |

@@ -1,5 +1,6 @@
 import type { Place } from "../ast/nodes.js";
 import { fold, linesOf, type Diagnostic, type SourceLocation } from "../diagnostics.js";
+import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
 import { HtmlScanner, type Problem } from "./html.js";
 
 export type TokenKind = "LINE" | "INDENT" | "DEDENT" | "STRING" | "HTML" | "NUMBER" | "WORD" | "PUNCT" | "EOF";
@@ -23,6 +24,8 @@ export interface LexResult {
 type Report = (code: string, message: string, line: number, from: number, to: number, help?: string) => void;
 
 const PUNCT = ["==", "!=", ">=", "<=", ">", "<", "=", "+", "-", "*", "/", "%", ":", ",", ".", "(", ")", "[", "]", "{", "}"];
+/** Comillas de otros lenguajes, y la que las cierra. */
+const QUOTES: Record<string, string> = { "'": "'", "`": "`", "“": "”" };
 const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t", '"': '"', "\\": "\\", "{": "{", "}": "}" };
 
 export function lex(source: string, file = "<memoria>"): LexResult {
@@ -240,11 +243,15 @@ export function lexLine(raw: string, file: string, line: number, start: number, 
       }
       continue;
     }
-    const char = [...rest][0];
-    report("N103", `el carácter "${char}" no se usa en eterNova`, i, i + char.length,
-      char === "'" || char === "“" || char === "”" ? 'los textos van entre comillas dobles: "así"'
-        : char === ";" ? "las instrucciones no llevan punto y coma" : undefined);
-    i += char.length;
+    const first = tokens[0];
+    if (first?.kind === "WORD" && isForeignInstruction(first.value)) { // for (let i = 0; ...: el problema es el "for", no los ";"
+      diagnostics.push({ code: "N201", message: "instrucción no reconocida", location: first.location, help: foreign(first.value) });
+      return { tokens: [first], diagnostics };
+    }
+    const sign = foreignSign(rest) ?? [...rest][0];
+    const close = QUOTES[sign] ? rest.indexOf(QUOTES[sign], 1) : -1; // 'así' es un solo error, no dos
+    report("N103", `el ${sign.length > 1 ? "signo" : "carácter"} "${sign}" no se usa en eterNova`, i, i + (close > 0 ? close + 1 : sign.length), foreign(sign));
+    i += close > 0 ? close + 1 : sign.length;
   }
   return { tokens, diagnostics };
 }

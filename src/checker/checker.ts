@@ -1,5 +1,6 @@
 import { BUILTINS } from "../builtins.js";
 import { fold, suggest, type Diagnostic, type SourceLocation } from "../diagnostics.js";
+import { foreign } from "../foreign.js";
 import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
 import type { Module } from "../modules.js";
 import { LIBRARY, libraryNames } from "../stdlib.js";
@@ -97,7 +98,7 @@ class Checker {
         if (n !== given) this.report("N203", n ? `falta decir de qué es "${ref.name}"` : `"${ref.name}" no lleva "de"`, ref.location, n ? `se escribe: ${ref.name} de ${["texto", "entero"].slice(0, n).join(" a ")}` : undefined);
       } else {
         this.report("N203", `el tipo "${ref.name}" no existe`, ref.location,
-          this.elsewhere(ref.name) ?? suggest(ref.name, ["texto", "entero", "decimal", "booleano", "opcional", "html", ...this.here.structs.keys()])
+          this.elsewhere(ref.name) ?? foreign(ref.name, true) ?? suggest(ref.name, ["texto", "entero", "decimal", "booleano", "opcional", "html", ...this.here.structs.keys()])
           ?? "los tipos son: texto, entero, decimal, booleano, html, lista de ..., diccionario de ... a ..., opcional ... y tus estructuras");
       }
     }
@@ -170,6 +171,24 @@ class Checker {
     }
     const module = [...this.names.keys()].find(m => m !== this.module && !m.library && this.offered(m).includes(name));
     return module && `está en ${module.file}: hay que agregarlo a un "usar" de ese archivo`;
+  }
+
+  /** "roja" suelta, cuando es una opción de Luz. */
+  private asOption(name: string): string | undefined {
+    const union = [...this.here.unions.values()].find(u => u.options.some(o => o.name === name));
+    return union && `es una opción de "${union.name}": se escribe ${union.name}.${name}`;
+  }
+
+  /** xs.largo, sin los paréntesis. */
+  private asAction(name: string): string | undefined {
+    return this.here.actions.has(name) || this.isBuiltin(name) ? `es una acción, así que lleva paréntesis: .${name}()` : undefined;
+  }
+
+  /** ¿Es una acción hecha en cada motor, y se puede usar en este archivo? */
+  private isBuiltin(name: string): boolean {
+    const key = fold(name);
+    if (!Object.hasOwn(BUILTINS, key)) return false;
+    return !!this.module.library || (!BUILTINS[key].internal && (!BUILTINS[key].from || this.here.builtins.has(key)));
   }
 
   private newName(name: string, location: SourceLocation, what: "estructura" | "acción" | "lista de opciones"): void {
@@ -547,7 +566,7 @@ class Checker {
           : struct ? `es una estructura: ${this.example(struct)}`
           : this.here.unions.has(e.name) ? `falta decir cuál: ${e.name}.${this.here.unions.get(e.name)!.options[0].name}`
           : e.name === "resultado" ? 'solo existe en "asegura", dentro de una acción que devuelve algo'
-          : this.elsewhere(e.name) ?? suggest(e.name, scope.all());
+          : this.asOption(e.name) ?? this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, scope.all());
         this.report("N301", `"${e.name}" no existe`, e.location, help);
         return "desconocido";
       }
@@ -744,7 +763,7 @@ class Checker {
       return "desconocido";
     }
     if (!isStruct(target)) {
-      this.report("N307", `${typeName(target)} no tiene campos`, e.location, "el punto se usa solo con estructuras");
+      this.report("N307", `${typeName(target)} no tiene campos`, e.location, this.asAction(e.name) ?? foreign(e.name) ?? "el punto se usa solo con estructuras");
       return "desconocido";
     }
     const struct = this.structs.get(target.struct);
@@ -757,7 +776,7 @@ class Checker {
 
   private unknownField(struct: Pick<StructNode, "name" | "fields">, name: string, location: SourceLocation): void {
     const names = struct.fields.map(f => f.name);
-    this.report("N307", `"${struct.name}" no tiene un campo "${name}"`, location, suggest(name, names) ?? `sus campos son: ${names.join(", ")}`);
+    this.report("N307", `"${struct.name}" no tiene un campo "${name}"`, location, this.asAction(name) ?? suggest(name, names) ?? `sus campos son: ${names.join(", ")}`);
   }
 
   private binary(e: Expression & { kind: "Binary" }, scope: Scope): NovaType {
@@ -856,7 +875,7 @@ class Checker {
     }
     if (!struct) {
       this.report("N301", `la estructura "${e.name}" no existe`, e.location,
-        this.here.actions.has(e.name) ? `es una acción: los valores van sin nombre: ${e.name}(...)` : this.elsewhere(e.name) ?? suggest(e.name, this.here.structs.keys()));
+        this.here.actions.has(e.name) ? `es una acción: los valores van sin nombre: ${e.name}(...)` : this.asOption(e.name) ?? this.elsewhere(e.name) ?? suggest(e.name, this.here.structs.keys()));
       return "desconocido";
     }
     for (const f of struct.fields) {
@@ -895,7 +914,7 @@ class Checker {
     }
     if (!e.args.length && this.here.structs.has(e.name)) return this.infer(become(e, { kind: "Create", name: e.name, fields: [] }), scope, expected);
     const builtin = fold(e.name);
-    if (Object.hasOwn(BUILTINS, builtin) && (this.module.library || (!BUILTINS[builtin].internal && (!BUILTINS[builtin].from || this.here.builtins.has(builtin))))) return this.builtin(e, builtin, scope);
+    if (this.isBuiltin(e.name)) return this.builtin(e, builtin, scope);
     const struct = this.here.structs.get(e.name);
     if (struct) {
       for (const arg of e.args) this.value(arg, scope);
@@ -905,8 +924,9 @@ class Checker {
     const action = this.here.actions.get(e.name);
     if (!action) {
       this.ignore(e.args, scope);
+      if (e.dotted && e.args[0].type === "desconocido") return "desconocido"; // console.log("a"): ya se avisó de "console"
       this.report("N301", `la acción "${e.name}" no existe`, e.location,
-        this.elsewhere(e.name) ?? suggest(e.name, [...this.here.actions.keys(), ...Object.values(BUILTINS).filter(b => !b.internal).map(b => b.name)]));
+        this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, [...this.here.actions.keys(), ...Object.values(BUILTINS).filter(b => !b.internal).map(b => b.name)]));
       return "desconocido";
     }
     e.callee = action.id;

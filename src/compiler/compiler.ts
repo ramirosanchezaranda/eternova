@@ -1,9 +1,10 @@
 import { fail, fold, NovaError, type SourceLocation } from "../diagnostics.js";
 import type { Module } from "../modules.js";
 import { lastUses } from "../uses.js";
-import { dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, pathOf, splitProgram, typeName } from "../types.js";
+import { dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, pathOf, splitProgram } from "../types.js";
 import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
-import { createRuntime, Dict, NovaExit, toText, type Host, type Reply, type Request, type Struct, type Value } from "../runtime/runtime.js";
+import { createRuntime, NovaExit, toText, type Host, type Reply, type Request } from "../runtime/runtime.js";
+import { createBridge, type Compiled } from "./bridge.js";
 
 interface Variable { js: string; global: boolean; loop: boolean; unready: boolean; saved?: string }
 
@@ -90,7 +91,7 @@ class Compiler {
       }
     }
     const list = (ids: Iterable<string>, prefix: string) => [...ids].map(id => `${JSON.stringify(id)}: ${prefix}${jsName(id)}`).join(", ");
-    this.out.push(`return { actions: { ${list(this.actions.keys(), "a_")} }, structs: { ${list(this.structs.keys(), "s_")} } };`);
+    this.out.push(`return { actions: { ${list(this.actions.keys(), "a_")} }, structs: { ${list(this.structs.keys(), "s_")} }, options: { ${[...this.unions.values()].map(u => `${JSON.stringify(u.id)}: [${u.options.map((_, i) => `o_${jsName(u.id)}_${i}`).join(", ")}]`).join(", ")} } };`);
     return this.out.join("\n");
   }
 
@@ -112,9 +113,8 @@ class Compiler {
   }
 
   private describe(js: string, fields: Parameter[], variables: string[]): void {
-    if (!this.shapes) return;
-    this.out.push(`${js}.$types = (${variables.map((_, i) => `t${i}`).join(", ")}) => [${fields.map(f => this.shape(f.type, variables)).join(", ")}];`,
-      `${js}.$defaults = [${fields.map(f => f.default ? `() => ${this.expression(f.default, new Scope())}` : "undefined").join(", ")}];`);
+    if (this.shapes) this.out.push(`${js}.$types = (${variables.map((_, i) => `t${i}`).join(", ")}) => [${fields.map(f => this.shape(f.type, variables)).join(", ")}];`);
+    if (this.shapes || fields.some(f => f.default)) this.out.push(`${js}.$defaults = [${fields.map(f => f.default ? `() => ${this.expression(f.default, new Scope())}` : "undefined").join(", ")}];`);
   }
 
   private record(js: string, name: string, fields: Parameter[]): void {
@@ -523,11 +523,6 @@ const usesJson = (node: unknown): boolean => typeof node === "object" && node !=
 
 export type NovaFunction = (...args: unknown[]) => unknown;
 
-interface Compiled {
-  actions: Record<string, (...args: unknown[]) => Value>;
-  structs: Record<string, new (...fields: Value[]) => Struct>;
-}
-
 export interface Program {
   code: string;
   /** Ejecuta el programa y devuelve las acciones del archivo principal, para llamarlas desde JavaScript. */
@@ -539,7 +534,6 @@ export function compile(modules: Module[], main: Module): Program {
   const code = compiler.program(modules);
   const start = new Function("$", code) as (runtime: ReturnType<typeof createRuntime>) => Compiled;
   const actions = new Map(modules.flatMap(m => m.ast.body.flatMap(s => s.kind === "Action" ? [[s.id, s]] : [])));
-  const structs = new Map(modules.flatMap(m => m.ast.body.flatMap(s => s.kind === "Struct" ? [[s.id, s]] : [])));
   const own = main.ast.body.filter(s => s.kind === "Action").filter(a => !a.route);
   const locations = [...compiler.locations, ...own.map(a => a.location)];
 
@@ -571,29 +565,7 @@ export function compile(modules: Module[], main: Module): Program {
         host.exit?.(error.code);
         return {};
       }
-      const convert = (value: unknown, type: NovaType, where: string): Value => {
-        const wrong = (): never => { throw new TypeError(`${where}: se esperaba ${typeName(type)}`); };
-        if (isOptional(type)) return value === null || value === undefined ? null : convert(value, type.optional, where);
-        if (isDict(type)) {
-          if (typeof value !== "object" || value === null || Array.isArray(value)) return wrong();
-          const entries = value instanceof Map ? [...value] : Object.entries(value).map(([k, v]) => [type.key === "entero" ? Number(k) : k, v]);
-          return new Dict(entries.map(([k, v]) => [convert(k, type.key, `${where}: clave`) as string, convert(v, type.value, `${where}[${JSON.stringify(k)}]`)]));
-        }
-        if (isList(type)) {
-          return Array.isArray(value) ? value.map((v, i) => convert(v, type.list, `${where}[${i}]`)) : wrong();
-        }
-        if (isStruct(type)) {
-          if (typeof value !== "object" || value === null) return wrong();
-          const fields = structs.get(type.struct)!.fields.map(f =>
-            convert(Object.hasOwn(value, f.name) ? (value as Record<string, unknown>)[f.name] : undefined, f.type, `${where}.${f.name}`));
-          return new compiled.structs[type.struct](...fields);
-        }
-        // El html solo se arma adentro de eterNova: así, desde afuera no entra nada sin proteger.
-        if (type === "html") throw new TypeError(`${where}: el html no se puede recibir desde JavaScript; pasá un texto`);
-        const valid = type === "texto" ? typeof value === "string" : type === "booleano" ? typeof value === "boolean"
-          : type === "entero" ? Number.isSafeInteger(value) : Number.isFinite(value);
-        return valid ? value as Value : wrong();
-      };
+      const { enter, leave, callable } = createBridge(compiled, modules, guard);
 
       const listening = runtime.listening();
       if (listening) {
@@ -607,7 +579,7 @@ export function compile(modules: Module[], main: Module): Program {
             "método": raw.method, destino: raw.target, cabeceras: raw.headers.map(([nombre, valor]) => ({ nombre, valor })),
             cuerpo: toText(raw.body), ip: raw.ip, problema: problem
           };
-          const reply = toPlain(guard(() => compiled.actions[dispatch.id](convert(request, dispatch.params[0].type, "pedido"), l))) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string };
+          const reply = leave(guard(() => compiled.actions[dispatch.id](enter(request, dispatch.params[0].type, "pedido"), l)), dispatch.returns) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string };
           return { status: reply.estado, headers: reply.cabeceras.map(c => [c.nombre, c.valor]), body: reply.cuerpo };
         };
         const reject = (status: number) => answer({ method: "GET", target: "/", headers: [], body: new Uint8Array(), ip: "" }, status);
@@ -632,19 +604,9 @@ export function compile(modules: Module[], main: Module): Program {
         });
       }
 
-      return Object.fromEntries(own.map((action, i) => [action.name, (...args: unknown[]) => {
-        if (args.length !== action.params.length) throw new TypeError(`${action.name}: recibe ${action.params.length} valores y le pasaste ${args.length}`);
-        const values = action.params.map((p, j) => convert(args[j], p.type, `${action.name}: ${p.name}`));
-        return toPlain(guard(() => compiled.actions[action.id](...values, compiler.locations.length + i)));
-      }]));
+      return Object.fromEntries(own.map((action, i) => [action.name, action.variables.length
+        ? () => { throw new TypeError(`${action.name}: sirve para varios tipos, y desde JavaScript no se sabe cuál: hacé una acción que la use con uno`); }
+        : callable(action.name, action.params, action.returns, (...values) => compiled.actions[action.id](...values, compiler.locations.length + i))]));
     }
   };
-}
-
-/** Pasa los valores a JavaScript común, sin compartir nada. Los diccionarios salen como Map y "nada" como null. */
-function toPlain(value: Value | undefined): unknown {
-  if (typeof value !== "object" || value === null) return value;
-  if (value instanceof Dict) return new Map([...value].map(([k, v]) => [k, toPlain(v)]));
-  if (Array.isArray(value)) return value.map(toPlain);
-  return Object.fromEntries(value.$fields.map(f => [f, toPlain(value[`f_${f}`] as Value)]));
 }

@@ -250,6 +250,39 @@ describe("usar acciones desde JavaScript", () => {
     const { ver } = load("acción ver(h: html):\n  mostrar h").actions!;
     expect(() => ver("<b>hola</b>")).toThrow("no se puede recibir desde JavaScript");
   });
+  const pagos = load(program("opciones Pago:", "  efectivo", '  tarjeta(cuotas: entero, banco: texto = "Nación")', "estructura Venta:", "  total: entero", "  pago: Pago = Pago.efectivo", "  notas: lista de texto = []",
+    "acción eco(p: Pago) devuelve Pago:", "  devolver p", "acción vender(v: Venta) devuelve Venta:", "  dato r = v", '  agregar "vendida" a r.notas', "  devolver r")).actions!;
+  it("las opciones entran y salen como en JSON", () => {
+    expect(pagos.eco("efectivo")).toBe("efectivo");
+    expect(pagos.eco({ tarjeta: { cuotas: 3 } })).toEqual({ tarjeta: { cuotas: 3, banco: "Nación" } });
+    for (const wrong of ["cheque", {}, 5, null, "tarjeta", { efectivo: {} }]) expect(() => pagos.eco(wrong)).toThrow('eco: p: se esperaba Pago: "efectivo" o { tarjeta: { ... } }');
+    expect(() => pagos.eco({ tarjeta: { cuotas: "3" } })).toThrow("eco: p.tarjeta.cuotas: se esperaba entero");
+    expect(() => pagos.eco({ tarjeta: {} })).toThrow("p.tarjeta.cuotas");
+  });
+  it("lo que falta en una estructura toma su valor por defecto, sin compartirlo", () => {
+    expect(pagos.vender({ total: 5 })).toEqual({ total: 5, pago: "efectivo", notas: ["vendida"] });
+    expect(pagos.vender({ total: 5 })).toEqual({ total: 5, pago: "efectivo", notas: ["vendida"] });
+  });
+  it("las acciones entran y salen como funciones", () => {
+    const { aplicar, multiplicador, avisar } = load(program("acción aplicar(f: acción(lista de entero) devuelve entero) devuelve entero:", "  devolver f([1, 2]) + 1", "acción multiplicador(factor: entero) devuelve acción(entero) devuelve entero:",
+      "  devolver con n: n * factor", "acción avisar(f: acción(texto)):", '  f("hola")')).actions!;
+    expect(aplicar((xs: number[]) => xs.length)).toBe(3);
+    expect(() => aplicar(() => "x")).toThrow("aplicar: f: lo que devuelve: se esperaba entero");
+    expect(() => aplicar(5)).toThrow("se esperaba acción(lista de entero) devuelve entero");
+    const por10 = multiplicador(10) as (...values: unknown[]) => unknown;
+    expect(por10(4)).toBe(40);
+    expect(() => por10("4")).toThrow(TypeError);
+    expect(() => por10()).toThrow("recibe 1");
+    const heard: string[] = [];
+    avisar((t: string) => { heard.push(t); });
+    expect(heard).toEqual(["hola"]);
+  });
+  it("las estructuras con tipos variables se revisan con su tipo", () => {
+    const { abrir, cualquiera } = load(program("estructura Caja de A:", "  valor: A", "acción abrir(c: Caja de texto) devuelve Caja de entero:", "  devolver Caja(valor: largo(c.valor))", "acción cualquiera de A(x: A) devuelve A:", "  devolver x")).actions!;
+    expect(abrir({ valor: "hola" })).toEqual({ valor: 4 });
+    expect(() => abrir({ valor: 5 })).toThrow("abrir: c.valor: se esperaba texto");
+    expect(() => cualquiera("a")).toThrow("sirve para varios tipos");
+  });
   it("los errores de eterNova llegan con su ubicación", () => {
     expect(() => actions.mitad(0)).toThrow(expect.objectContaining({ diagnostic: expect.objectContaining({ code: "N501", location: expect.objectContaining({ line: 9 }) }) }));
     expect(() => actions.f()).toThrow("demasiadas veces");

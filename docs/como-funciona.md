@@ -22,6 +22,7 @@ Los dos motores salen del mismo árbol ya revisado.
 | Otros lenguajes | `src/foreign.ts` | Qué ayuda dar cuando alguien escribe `let`, `&&` o `print`. |
 | Uses | `src/uses.ts` | Encuentra dónde se usa por última vez cada dato. Ahí los dos motores lo entregan sin copiarlo. |
 | Compiler | `src/compiler/compiler.ts` | Traduce el árbol a JavaScript. |
+| Bridge | `src/compiler/bridge.ts` | Pasa valores entre JavaScript y el programa, revisando cada uno. |
 | Runtime | `src/runtime/runtime.ts` | Funciones que usa el JavaScript generado: mostrar, preguntar, copiar, comprobar. |
 | Native | `src/native/native.ts` | Traduce el árbol a Rust. |
 | Prelude | `src/native/prelude.ts` | Lo mismo que el runtime, escrito en Rust. |

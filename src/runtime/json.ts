@@ -1,4 +1,4 @@
-import type { Dict, List, Struct, Value } from "./runtime.js";
+import type { Dict, Struct, Value } from "./runtime.js";
 
 /** Un JSON ya leído. No se usa JSON.parse porque cambia de lugar las claves numéricas, y los dos motores tienen que dar lo mismo. */
 export type Json = null | boolean | number | string | Json[] | Map<string, Json>;

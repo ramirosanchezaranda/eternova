@@ -1,12 +1,12 @@
 # Manual de eterNova
 
-Versión 0.6. Para aprender el lenguaje desde cero y para consultarlo después.
+Versión 0.9. Para aprender el lenguaje desde cero y para consultarlo después.
 
 **Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Valores opcionales](#11-valores-opcionales) · [12. Diccionarios](#12-diccionarios) · [13. Fallas](#13-fallas) · [14. Preguntar](#14-preguntar) · [15. Varios archivos](#15-varios-archivos) · [16. Páginas HTML](#16-páginas-html) · [17. Servidor web](#17-servidor-web) · [18. Biblioteca](#18-biblioteca) · [19. Errores](#19-errores) · [20. Crear un ejecutable](#20-crear-un-ejecutable) · [21. Usarlo desde JavaScript](#21-usarlo-desde-javascript) · [22. Consulta rápida](#22-consulta-rápida) · [23. Lo que todavía no tiene](#23-lo-que-todavía-no-tiene)
 
 ## 1. Primer programa
 
-Hace falta Node.js 20 o superior. En la carpeta del proyecto:
+Hace falta Node.js 22.12 o superior. En la carpeta del proyecto:
 
 ```bash
 npm install
@@ -35,7 +35,7 @@ La primera línea puede ser `programa "Nombre"`. Es opcional y no cambia nada.
 
 ## 2. Datos
 
-`dato` crea algo que puede cambiar. `fijo` crea algo que no.
+Un programa guarda valores y les pone un nombre. `dato` crea algo que puede cambiar, y `fijo`, algo que no.
 
 ```nova
 dato edad = 25
@@ -63,6 +63,8 @@ Usá `fijo` por defecto y pasá a `dato` solo cuando tenga que cambiar.
 Un dato creado dentro de un bloque existe solo en ese bloque.
 
 ## 3. Tipos
+
+Cada valor es de un tipo: un texto, un número, una lista. El tipo dice qué se puede hacer con él, y evita sumar una edad con un nombre.
 
 | Tipo | Ejemplos |
 |---|---|
@@ -108,6 +110,10 @@ Un tipo común nunca está vacío. Si un valor puede faltar, hay que decirlo con
 
 ## 4. Cuentas y textos
 
+Con los números se hacen cuentas. Con los textos se arman mensajes.
+
+### Cuentas
+
 ```nova
 mostrar 2 + 3 * 4
 mostrar (2 + 3) * 4
@@ -134,6 +140,66 @@ mostrar 10 % 4
 2
 ```
 
+Lo que se usa menos seguido está en la [biblioteca](#18-biblioteca), y se trae con `usar` al principio del archivo:
+
+```nova
+usar máximo, raíz, potencia, piso de "números"
+
+mostrar máximo(7, 12)
+mostrar raíz(81)
+mostrar potencia(2, 10)
+mostrar piso(2.7)
+```
+
+```salida
+12
+9
+1024
+2
+```
+
+`con_formato` escribe un número como se lee en español. El segundo valor dice cuántos decimales van:
+
+```nova
+usar con_formato de "números"
+
+dato total = 1234567.5
+mostrar "Total: ${con_formato(total, 2)}"
+```
+
+```salida
+Total: $1.234.567,50
+```
+
+| Acción de `"números"` | Qué da |
+|---|---|
+| `máximo(a, b)`, `mínimo(a, b)` | El más grande y el más chico de los dos |
+| `absoluto(n)` | El número sin su signo |
+| `piso(n)`, `techo(n)` | El entero de abajo y el de arriba |
+| `raíz(n)` | La raíz cuadrada |
+| `potencia(base, exponente)` | La potencia. El exponente es entero |
+| `con_formato(n, decimales)` | Un texto para mostrar, como `"1.234,50"` |
+| `seno(n)`, `coseno(n)`, `tangente(n)`, `arcotangente(n)` | Para ángulos, en radianes. También está `pi` |
+| `logaritmo(n)`, `exponencial(n)` | El logaritmo natural y su inversa |
+
+Los enteros son exactos hasta 9007199254740991. Si una cuenta se pasa, da error en vez de redondear.
+
+Los decimales son aproximados, como en casi todos los lenguajes. Para la plata conviene usar centavos enteros, y dividir recién al mostrar:
+
+```nova
+usar con_formato de "números"
+
+dato precio = 150050
+dato total = precio * 3
+mostrar "${con_formato(total / 100, 2)}"
+```
+
+```salida
+$4.501,50
+```
+
+### Textos
+
 Las llaves meten cualquier valor dentro de un texto:
 
 ```nova
@@ -152,7 +218,7 @@ Hola, Ana
 
 `+` une dos textos, pero no un texto con un número: para eso están las llaves.
 
-Dentro de un texto, `\n` es un salto de línea, `\"` una comilla y `\{` una llave.
+Dentro de un texto, `\n` es un salto de línea, `\"` una comilla, `\\` una barra y `\{` una llave.
 
 Con textos también se puede:
 
@@ -178,6 +244,31 @@ pan y queso
 té, queso
 ```
 
+En la biblioteca hay más:
+
+```nova
+usar mayúsculas, sin_tildes, completar de "textos"
+
+mostrar mayúsculas("ñandú")
+mostrar sin_tildes("Martín Núñez")
+mostrar completar("7", 3, "0")
+```
+
+```salida
+ÑANDÚ
+Martin Nunez
+007
+```
+
+| Acción de `"textos"` | Qué da |
+|---|---|
+| `mayúsculas(t)` | Todo en mayúsculas |
+| `sin_tildes(t)` | Sin tildes ni eñes, para buscar |
+| `completar(t, ancho, relleno)` | Agrega el relleno adelante hasta llegar al ancho |
+| `repetir_texto(t, veces)` | El texto varias veces |
+| `renglones(t)` | Una [lista](#7-listas) con cada renglón |
+| `código_de(letra)`, `letra_de(código)` | El número de una letra en Unicode, y al revés. La segunda [puede fallar](#13-fallas) |
+
 Un texto de varias líneas va en un bloque `texto:`. Adentro, las comillas y las barras se escriben tal cual:
 
 ```nova
@@ -195,9 +286,9 @@ Hola, Ana:
 Te espera la "sala 5\6".
 ```
 
-Los enteros son exactos hasta 9007199254740991. Si una cuenta se pasa, da error en vez de redondear. Los decimales son aproximados, como en casi todos los lenguajes: para plata conviene usar centavos enteros.
-
 ## 5. Decidir
+
+`si` hace algo solo cuando se cumple una condición.
 
 ```nova
 dato nota = 7
@@ -243,7 +334,37 @@ Pasá
 
 `si no:` es la alternativa del `si` anterior. `si no entrada:` es un `si` nuevo, con la condición negada.
 
+Los textos se comparan en el orden del diccionario: no cuentan las mayúsculas ni las tildes, y la `ñ` va después de la `n`. Para que dos textos sean iguales, en cambio, cuenta todo:
+
+```nova
+mostrar "árbol" < "azul"
+mostrar "nube" < "ñandú"
+mostrar "Ana" == "ana"
+```
+
+```salida
+verdadero
+verdadero
+falso
+```
+
+Para elegir entre dos valores no hace falta un bloque. Se lee de corrido, y siempre lleva el `si no`:
+
+```nova
+dato edad = 20
+dato precio = 5000 si edad >= 18 si no 2500
+mostrar precio
+mostrar "Entrada {"general" si edad >= 18 si no "reducida"}"
+```
+
+```salida
+5000
+Entrada general
+```
+
 ## 6. Repetir
+
+Un bucle hace lo mismo muchas veces sin escribirlo muchas veces.
 
 Una cantidad de veces:
 
@@ -285,9 +406,76 @@ pera
 uva
 ```
 
+También recorre un texto, letra por letra: `por cada letra en "hola":`.
+
+Para contar, `desde` y `hasta`. Los dos extremos están incluidos:
+
+```nova
+por cada i desde 1 hasta 3:
+  mostrar "7 x {i} = {7 * i}"
+```
+
+```salida
+7 x 1 = 7
+7 x 2 = 14
+7 x 3 = 21
+```
+
+`de a` cambia el paso. Con un paso negativo cuenta hacia atrás:
+
+```nova
+por cada hora desde 8 hasta 14 de a 3:
+  mostrar "{hora}:00"
+
+por cada n desde 3 hasta 1 de a -1:
+  mostrar n
+mostrar "¡Ya!"
+```
+
+```salida
+8:00
+11:00
+14:00
+3
+2
+1
+¡Ya!
+```
+
+`cortar` termina el bucle. `seguir` saltea lo que falta de esta vuelta y pasa a la siguiente:
+
+```nova
+por cada número en [4, 0, 7, 99, 5]:
+  si número == 0:
+    seguir
+  si número == 99:
+    cortar
+  mostrar número
+```
+
+```salida
+4
+7
+```
+
+Si hay un bucle adentro de otro, valen para el de más adentro. Con `cortar` se puede escribir un bucle que decide en el medio cuándo termina:
+
+```nova
+dato n = 1
+mientras verdadero:
+  cambiar n a n * 2
+  si n > 100:
+    cortar
+mostrar n
+```
+
+```salida
+128
+```
+
 ## 7. Listas
 
-Todos los elementos son del mismo tipo y la primera posición es la **0**.
+Una lista guarda varios valores en orden. Todos son del mismo tipo, y la primera posición es la **0**.
 
 ```nova
 dato notas = [7, 4, 9]
@@ -353,9 +541,69 @@ dato notas = [7, 9]
 mostrar notas[2]
 ```
 
+Una lista larga se puede escribir en varias líneas. La coma del final es opcional:
+
+```nova
+dato compras = [
+  "pan",
+  "queso", # del bueno
+  "té",
+]
+mostrar largo(compras)
+```
+
+```salida
+3
+```
+
+Vale para cualquier cosa entre paréntesis, corchetes o llaves: mientras haya uno sin cerrar, la instrucción sigue abajo, más adentro que donde empezó.
+
+`+` hace una lista nueva con los elementos de las dos:
+
+```nova
+dato hábiles = ["lunes", "martes"]
+dato todos = hábiles + ["sábado"]
+mostrar todos
+```
+
+```salida
+["lunes", "martes", "sábado"]
+```
+
+En la biblioteca están las cuentas más comunes:
+
+```nova
+usar ordenar, suma, tramo de "listas"
+
+dato notas = [7, 4, 9, 6]
+mostrar ordenar(notas)
+mostrar suma(notas) / largo(notas)
+mostrar tramo(notas, 0, 2)
+mostrar notas
+```
+
+```salida
+[4, 6, 7, 9]
+6.5
+[7, 4]
+[7, 4, 9, 6]
+```
+
+**Ninguna cambia la lista que recibe:** devuelven una nueva. Para quedarte con el resultado se escribe `cambiar notas a ordenar(notas)`.
+
+| Acción de `"listas"` | Qué da |
+|---|---|
+| `ordenar(xs)` | De menor a mayor. Sirve con números y textos |
+| `invertir(xs)` | Al revés |
+| `suma(xs)` | La suma |
+| `sin_repetir(xs)` | Deja uno solo de cada uno |
+| `tramo(xs, desde, hasta)` | Desde una posición hasta otra, sin incluir la última. También corta textos |
+| `posición(xs, x)` | Dónde está, si está: es un [valor opcional](#11-valores-opcionales). También busca en textos |
+| `mayor(xs)`, `menor(xs)` | Opcionales, porque la lista puede estar vacía |
+
 ## 8. Acciones
 
-Una acción es un bloque con nombre. Declara qué recibe y qué devuelve:
+Una acción es un bloque con nombre, para usarlo todas las veces que haga falta. Declara qué recibe y qué devuelve:
 
 ```nova
 acción saludar(nombre: texto):
@@ -390,6 +638,55 @@ mostrar factorial(5)
 
 ```salida
 120
+```
+
+Un parámetro puede tener un valor por defecto. Quien llama lo puede omitir:
+
+```nova
+acción saludar(nombre: texto, saludo: texto = "Hola"):
+  mostrar "{saludo}, {nombre}"
+
+saludar("Ana")
+saludar("Leo", "Chau")
+```
+
+```salida
+Hola, Ana
+Chau, Leo
+```
+
+Van al final, y el valor se escribe ahí mismo: no puede ser una cuenta ni otro dato.
+
+**Con punto.** `precio.rebajar(10)` es otra forma de escribir `rebajar(precio, 10)`: lo que está a la izquierda es el primer valor. Vale para cualquier acción, tuya o del lenguaje:
+
+```nova
+acción rebajar(precio: decimal, porcentaje: decimal) devuelve decimal:
+  devolver precio - precio * porcentaje / 100
+
+dato precio = 2000
+mostrar rebajar(precio, 10)
+mostrar precio.rebajar(10)
+mostrar precio.rebajar(10).rebajar(50)
+```
+
+```salida
+1800
+1800
+900
+```
+
+Sirve para leer varios pasos de corrido, en el orden en que pasan. Si no entran en una línea, se corta antes de cada punto:
+
+```nova
+fijo limpio = "  Hola, Mundo  "
+  .recortar()
+  .minúsculas()
+  .reemplazar(",", "")
+mostrar limpio
+```
+
+```salida
+hola mundo
 ```
 
 ## 9. Contratos
@@ -447,7 +744,23 @@ mostrar ana
 Persona(nombre: "Ana", edad: 31)
 ```
 
-Al crearla se completan todos los campos, por nombre y en cualquier orden.
+Al crearla se completan todos los campos, por nombre y en cualquier orden. Los que tienen un valor por defecto se pueden omitir:
+
+```nova
+estructura Producto:
+  nombre: texto
+  precio: entero
+  stock: entero = 0
+  etiquetas: lista de texto = []
+
+mostrar Producto(nombre: "Pan", precio: 900)
+mostrar Producto(nombre: "Té", precio: 1200, stock: 8)
+```
+
+```salida
+Producto(nombre: "Pan", precio: 900, stock: 0, etiquetas: [])
+Producto(nombre: "Té", precio: 1200, stock: 8, etiquetas: [])
+```
 
 Se combinan con listas y con otras estructuras:
 
@@ -479,6 +792,21 @@ Leo debe 5000
 ```
 
 Igual que las listas, se copian al asignarlas. Dos estructuras son iguales (`==`) si todos sus campos lo son.
+
+Un campo se puede llamar como quieras, incluso como una palabra del lenguaje. Un dato no: `y` ya quiere decir otra cosa.
+
+```nova
+estructura Punto:
+  x: decimal
+  y: decimal
+
+dato p = Punto(x: 3, y: 4)
+mostrar p.x + p.y
+```
+
+```salida
+7
+```
 
 ## 11. Valores opcionales
 
@@ -662,6 +990,34 @@ IVA: 21%
 - Cada archivo se ejecuta una sola vez, antes que los que lo usan.
 - Dos archivos pueden repetir nombres sin chocar.
 - Dos archivos no se pueden usar entre sí. Lo que comparten va en un tercero.
+
+Un nombre que empieza con `_` es privado: solo se usa en su archivo. Sirve para que nadie toque desde afuera lo que hay que cambiar con cuidado:
+
+```nova archivo: caja.nova
+dato _saldo = 100
+
+acción saldo() devuelve entero:
+  devolver _saldo
+
+acción sacar(monto: entero):
+  requiere monto <= _saldo
+  cambiar _saldo a _saldo - monto
+```
+
+```nova
+usar saldo, sacar de "caja.nova"
+
+sacar(30)
+mostrar saldo()
+```
+
+```salida
+70
+```
+
+```nova error N301
+usar _saldo de "caja.nova"
+```
 
 ## 16. Páginas HTML
 
@@ -962,16 +1318,25 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `console.log(x)` | `mostrar x` |
 | `` `Hola ${x}` `` | `"Hola {x}"` |
 | `if / else if / else` | `si / si no si / si no` |
+| `c ? 1 : 2` | `1 si c si no 2` |
 | `&&`, `\|\|`, `!` | `y`, `o`, `no` |
 | `for (const x of xs)` | `por cada x en xs:` |
+| `for (let i = 1; i <= 10; i++)` | `por cada i desde 1 hasta 10:` |
 | `while (x)` | `mientras x:` |
+| `break`, `continue` | `cortar`, `seguir` |
 | `xs.push(1)` | `agregar 1 a xs` |
 | `xs.length` | `largo(xs)` |
 | `xs.includes(1)` | `contiene(xs, 1)` |
+| `[...a, ...b]` | `a + b` |
+| `xs.slice(1, 3)` | `tramo(xs, 1, 3)`, de `"listas"` |
+| `xs.toSorted()` | `ordenar(xs)`, de `"listas"` |
 | `Math.round(x)` | `redondear(x)` |
 | `Math.trunc(a / b)` | `cociente(a, b)` |
+| `Math.max(a, b)` | `máximo(a, b)`, de `"números"` |
+| `n.toFixed(2)` | `con_formato(n, 2)`, de `"números"` |
 | `function f(n: number): number` | `acción f(n: entero) devuelve entero:` |
 | `return x` | `devolver x` |
+| `function f(n = 1)` | `acción f(n: entero = 1):` |
 | `xs.splice(0, 1)` | `quitar xs[0]` |
 | `new Map([["a", 1]])` | `{"a": 1}` |
 | `m.get("a")` | `m["a"]` |
@@ -983,6 +1348,7 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `try / catch (e)` | `intentar: / si falla e:` |
 | `throw new Error("...")` | `fallar "..."` |
 | `interface` / `type` | `estructura` |
+| `s.trim()`, `s.toLowerCase()` | `recortar(s)`, `minúsculas(s)` |
 | `s.split(",")` | `separar(s, ",")` |
 | `xs.join(", ")` | `unir(xs, ", ")` |
 | `s.replaceAll("a", "b")` | `reemplazar(s, "a", "b")` |
@@ -997,7 +1363,6 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 
 **Ya anda, pero este manual todavía no lo explica.** Mientras tanto está en la [especificación](especificacion.md), con ejemplos:
 
-- [Varias líneas, contar, cortar, elegir un valor, valores por defecto y llamar con punto](especificacion.md#1-escribir-cómodo).
 - [Opciones, `según`, tipos variables, acciones como valores y una biblioteca de listas, textos y números](especificacion.md#2-tipos-completos).
 - [JSON, archivos, datos guardados, argumentos, fechas, azar e internet](especificacion.md#3-datos-y-mundo-exterior).
 

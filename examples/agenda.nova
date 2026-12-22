@@ -1,0 +1,21 @@
+programa "Agenda"
+
+estructura Contacto:
+  nombre: texto
+  edad: entero
+
+acción describir(c: Contacto) devuelve texto:
+  si c.edad es mayor o igual que 18:
+    devolver "{c.nombre} es mayor de edad"
+  devolver "{c.nombre} es menor de edad"
+
+dato contactos: lista de Contacto = []
+fijo cantidad = preguntar_entero("¿Cuántos contactos vas a cargar?")
+
+repetir cantidad veces:
+  fijo nombre = preguntar("Nombre:")
+  fijo edad = preguntar_entero("Edad:")
+  agregar Contacto(nombre: nombre, edad: edad) a contactos
+
+por cada contacto en contactos:
+  mostrar describir(contacto)

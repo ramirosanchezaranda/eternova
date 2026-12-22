@@ -1,0 +1,23 @@
+estructura Punto:
+  x: decimal
+  z: decimal
+  vx: decimal
+acción simular(n: entero, pasos: entero) devuelve decimal:
+  dato ps: lista de Punto = []
+  dato i = 0
+  repetir n veces:
+    agregar Punto(x: i / 10, z: 0, vx: 1) a ps
+    cambiar i a i + 1
+  repetir pasos veces:
+    cambiar i a 0
+    mientras i < n:
+      fijo p = ps[i]
+      cambiar ps[i].vx a p.vx - p.x * 0.01
+      cambiar ps[i].x a p.x + p.vx * 0.01
+      cambiar ps[i].z a p.z + p.x * p.vx
+      cambiar i a i + 1
+  dato total = 0.0
+  por cada p en ps:
+    cambiar total a total + p.z
+  devolver total
+mostrar simular(1000, 10000)

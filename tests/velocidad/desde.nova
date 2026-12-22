@@ -1,0 +1,8 @@
+acción contar(n: entero) devuelve entero:
+  dato s = 0
+  por cada i desde 1 hasta n:
+    si i % 3 == 0:
+      seguir
+    cambiar s a (s + i) % 1000003
+  devolver s
+mostrar contar(100000000)

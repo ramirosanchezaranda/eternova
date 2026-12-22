@@ -1,0 +1,9 @@
+dato vocales = 0
+dato línea = "La casa está en orden y el perro duerme. "
+dato t = ""
+repetir 20000 veces:
+  cambiar t a t + línea
+por cada letra en t:
+  si contiene("aeiouáéíóú", letra):
+    cambiar vocales a vocales + 1
+mostrar vocales

@@ -1,0 +1,25 @@
+programa "Notas"
+
+dato notas = [7, 4, 9, 6]
+agregar 10 a notas
+cambiar notas[1] a 5
+
+acción promedio(valores: lista de entero) devuelve decimal:
+  requiere largo(valores) > 0
+  dato total = 0
+  por cada valor en valores:
+    cambiar total a total + valor
+  devolver total / largo(valores)
+
+acción describir(nota: entero) devuelve texto:
+  si nota >= 9:
+    devolver "excelente"
+  si no si nota >= 6:
+    devolver "aprobado"
+  si no:
+    devolver "a recuperar"
+
+por cada nota en notas:
+  mostrar "{nota}: {describir(nota)}"
+
+mostrar "Promedio: {promedio(notas)}"

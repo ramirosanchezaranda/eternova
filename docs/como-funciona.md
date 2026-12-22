@@ -1,0 +1,166 @@
+# Cómo funciona eterNova por dentro
+
+Para entender, modificar o explicar el proyecto. Para usar el lenguaje está el [manual](manual.md).
+
+## El recorrido de un programa
+
+```text
+                                                       ┌→ compiler → JavaScript → V8 lo ejecuta
+archivos .nova → modules → lexer → parser → checker ───┤
+                 reúne     tokens   AST     tipos      └→ native → Rust → rustc → ejecutable
+```
+
+Los dos motores salen del mismo árbol ya revisado.
+
+| Etapa | Archivo | Qué hace |
+|---|---|---|
+| Modules | `src/modules.ts` | Reúne los archivos que nombra cada `usar` y los ordena: cada uno después de los que necesita. |
+| Lexer | `src/lexer/lexer.ts` | Corta el código en palabras, números, textos y símbolos. Convierte la indentación en marcas de inicio y fin de bloque. |
+| Html | `src/lexer/html.ts` | Recorre el html como lo haría el navegador, para saber en qué lugar cae cada valor. |
+| Parser | `src/parser/parser.ts` | Arma el árbol del programa (AST) según la gramática. |
+| Checker | `src/checker/checker.ts` | Revisa nombres, tipos y qué se puede cambiar. Anota el tipo de cada expresión en el árbol. |
+| Uses | `src/uses.ts` | Encuentra dónde se usa por última vez cada dato. Ahí los dos motores lo entregan sin copiarlo. |
+| Compiler | `src/compiler/compiler.ts` | Traduce el árbol a JavaScript. |
+| Runtime | `src/runtime/runtime.ts` | Funciones que usa el JavaScript generado: mostrar, preguntar, copiar, comprobar. |
+| Native | `src/native/native.ts` | Traduce el árbol a Rust. |
+| Prelude | `src/native/prelude.ts` | Lo mismo que el runtime, escrito en Rust. |
+| JSON | `src/runtime/json.ts`, `src/native/json.ts` | Leer y escribir JSON según el tipo, y los datos guardados. |
+| Red y cifrado | `src/native/server.ts`, `src/native/crypto.ts` | El servidor web y el cifrado de claves en Rust, sin paquetes externos. En JavaScript los pone Node, desde `src/node.ts`. |
+
+`src/builtins.ts` lista las acciones que hace cada motor (`largo`, `ordenar`...) y `src/stdlib.ts` tiene la biblioteca escrita en eterNova (`"web"`, `"listas"`, `"fechas"`...).
+
+`src/index.ts` une todo y no depende de Node. `src/cli.ts` es la parte de la terminal, y `src/node.ts` lo que hay que pedirle al sistema: archivos, teclado, red.
+
+Si una etapa encuentra errores, las siguientes no corren. Así un error no produce otros falsos.
+
+## Un ejemplo
+
+```nova
+dato edad = 25
+cambiar edad a edad + 1
+```
+
+La segunda línea se traduce a:
+
+```js
+const $v = $.exact((v0_edad + 1), 0);
+v0_edad = $v;
+```
+
+- `v0_edad`: cada dato recibe un nombre único, así nunca choca con palabras de JavaScript.
+- `$.exact`: comprueba que el resultado siga siendo exacto.
+- `0`: posición en una tabla de líneas y columnas, para señalar el lugar si falla.
+
+`npm run nova -- traducir archivo.nova` muestra la traducción completa. Con `rust` al final, muestra el Rust.
+
+En Rust, la misma línea es:
+
+```rust
+let x = exact((*(&g.v0_edad)) + 1i64, 0);
+g.v0_edad = x;
+```
+
+## Decisiones
+
+**Los tipos se revisan antes de ejecutar.** Los errores aparecen temprano y el código traducido no necesita comprobar tipos.
+
+**`entero` y `decimal` son tipos distintos.** Un entero sirve como decimal, pero no al revés. Dividir siempre da decimal (`10 / 4` es `2.5`), porque el `2` de otros lenguajes es un error clásico al empezar. Cada cuenta entre enteros se comprueba paso a paso: un resultado intermedio inexacto arruinaría el final sin que se note.
+
+**Las reglas se pueden usar desde JavaScript.** `load()` devuelve las acciones como funciones y convierte los valores en la frontera, comprobando sus tipos. Así eterNova se puede sumar a un proyecto que ya existe.
+
+**Lo que puede faltar o fallar está en el tipo.** `opcional` y `o falla` obligan a decidir qué hacer. En Rust son `Option` y `Result`. En JavaScript, `null` y una excepción que solo atrapa el código generado.
+
+**Los errores del programa no se atienden.** Dividir por cero o romper un contrato corta la ejecución. Atenderlos escondería el error en vez de corregirlo.
+
+**El código nativo pasa por Rust.** Generar Rust da un ejecutable optimizado por LLVM sin escribir un generador de código máquina. El costo es que quien compila necesita Rust instalado.
+
+**Listas, diccionarios y estructuras son valores.** Asignarlas las copia. Para no copiar siempre, un valor guardado en dos lugares se marca como compartido y recién se copia si alguien lo modifica (copia al escribir). Y si quien lo entrega no lo vuelve a usar, ni siquiera se comparte: por eso `cambiar xs a poner(xs, i)` en un bucle no copia la lista en cada vuelta.
+
+**Sin ownership ni préstamos de Rust.** Son la parte más difícil de Rust y la copia al escribir evita el mismo tipo de sorpresa sin que tengas que aprenderlos.
+
+**Los errores se escriben con problema y solución.** Todos los códigos están explicados en `src/explain.ts`.
+
+## Cómo atiende una web
+
+```text
+pedido → leerlo → elegir la ruta → tu acción → armar la respuesta
+```
+
+**La biblioteca está escrita en eterNova.** Leer cookies, rechazar formularios de otra web o armar la respuesta es código del propio lenguaje. Así los dos motores hacen lo mismo sin escribirlo dos veces. Lo que empieza con `_` es interno.
+
+**Las rutas son acciones comunes.** `src/modules.ts` genera un archivo más, también en eterNova, que prueba las rutas de la más precisa a la menos precisa. Por eso `/ver/nuevo` le gana a `/ver/{id}`, estén en el orden que estén.
+
+**El html se protege según el lugar.** No es lo mismo un valor entre etiquetas que dentro de una dirección. Donde no hay una forma segura de ponerlo, el programa no compila.
+
+**Los pedidos se atienden de a uno.** Así dos pedidos nunca cambian el mismo dato a la vez. El costo: mientras se cifra una clave (unos 0,17 segundos), los demás esperan.
+
+**Las claves se cifran con scrypt.** Es lento y usa 32 MB a propósito, para que probar millones de claves salga caro. Cada motor entiende lo que cifró el otro.
+
+## Por qué Rust es más rápido
+
+1. **Compila a código máquina antes de ejecutar.** JavaScript se compila mientras corre, con menos tiempo para optimizar.
+2. **Sabe el tamaño exacto de cada dato.** Usa enteros del procesador; JavaScript trata todo como decimal y a veces adivina que es entero.
+3. **No tiene recolector de basura.** El compilador decide dónde se libera cada dato.
+4. **Guarda los datos juntos en memoria.** El procesador los lee más rápido.
+5. **Sus abstracciones no cuestan.** LLVM elimina capas y comprobaciones que puede demostrar innecesarias.
+
+### Cuánto se acerca eterNova
+
+Segundos, mejor de cinco corridas en la misma máquina (Linux, 2 núcleos). Las versiones en Rust están escritas a mano, con enteros comunes y sin las comprobaciones de eterNova:
+
+| Prueba | JavaScript | Nativo | Rust a mano |
+|---|---|---|---|
+| Bucle de 100 millones | 0,46 | 0,09 | 0,09 |
+| Fibonacci recursivo de 40 | 1,08 | 0,46 | 0,20 |
+| Primos hasta 20 millones | 1,13 | 0,19 | 0,17 |
+| Diccionario, 3 millones de cambios | 0,44 | 0,33 | 0,26 |
+| Simulación con estructuras | 0,62 | 0,07 | 0,01 |
+
+De igual a 8 veces más lento que Rust a mano, según el programa. La diferencia paga estas garantías: enteros exactos, posiciones comprobadas, copia al escribir y aviso de recursión sin fin. En la simulación, además, el Rust a mano recorre la lista sin comprobar posiciones.
+
+En la web, con la página de ingreso del login, 50 conexiones y el generador de pedidos en la misma máquina:
+
+| | JavaScript | Nativo |
+|---|---|---|
+| Pedidos por segundo | 22.000 | 49.000 |
+| Memoria | 127 MB | 39 MB |
+
+## Cómo agregar algo al lenguaje
+
+1. Escribir un test en `tests/eternova.test.ts` con el programa que tiene que andar.
+2. Agregar el nodo en `src/ast/nodes.ts`.
+3. Reconocerlo en el parser.
+4. Revisar sus tipos en el checker.
+5. Traducirlo en el compiler y en native, y sumar un programa a `tests/programas`.
+6. Si es una acción incluida, sumarla en `src/builtins.ts`. Si se puede escribir en eterNova, va en `src/stdlib.ts` y no hace falta nada más.
+7. Si hay un error nuevo, explicarlo en `src/explain.ts`.
+8. Documentarlo en `docs/manual.md`, con un ejemplo y su salida.
+9. Correr `npm test`, `npm run test:nativo`, `npm run azar` y `npm run romper`.
+
+## Cómo se comprueba
+
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Las pruebas de siempre: menos de 10 segundos |
+| `npm run test:nativo` | Compara los dos motores (necesita Rust) |
+| `npm run progreso` | Cuánto falta para la 1.0. Con `-- 4.2`, el detalle de una sección; con `--nativo`, en el otro motor |
+| `npm run azar` | Inventa programas y compara los dos motores. Encuentra lo que a nadie se le ocurrió probar |
+| `npm run romper` | Rompe programas a propósito: ninguno puede dar un error interno |
+| `npm run medir` | Cuánto tardan los programas de `tests/velocidad`, contra la medición guardada |
+
+**Los dos motores se comparan.** `npm run test:nativo` compila los ejemplos, el manual, las explicaciones de errores y `tests/programas`, y comprueba que el ejecutable muestre **exactamente** lo mismo que JavaScript, errores incluidos. A los programas que atienden una web les hace los mismos pedidos y compara las respuestas. Necesita Rust y no forma parte de `npm test`.
+
+## La documentación también se prueba
+
+`tests/docs.test.ts` ejecuta cada bloque `nova` del manual, y `npm run progreso`, los de la [especificación](especificacion.md):
+
+- Si después hay un bloque `salida`, tiene que coincidir.
+- `nova error N301` tiene que dar ese error.
+- `nova respuestas: Ana | 30` recibe esas respuestas.
+- `nova archivo: precios.nova` queda disponible para los demás ejemplos.
+- `nova pedido: GET /hola/Ana` recibe ese pedido, y `salida` es lo que responde. Después de la ruta puede ir un formulario (`nombre=Ana&foto=<gato.txt>miau`, donde lo que está entre `<>` es un archivo) o un JSON.
+- `nova probar`, `nova formatear` y `nova avisos` pasan el programa por esa herramienta.
+
+Cada ejemplo corre en una carpeta vacía, así que puede crear archivos.
+
+La tabla de errores del manual se genera desde `src/explain.ts`. Si cambia, se actualiza con `npm run docs`.

@@ -1,0 +1,25 @@
+opciones Árbol:
+  hoja
+  rama(izq: Árbol, valor: entero, der: Árbol)
+acción poner(a: Árbol, v: entero) devuelve Árbol:
+  según a:
+    caso hoja:
+      devolver Árbol.rama(izq: Árbol.hoja, valor: v, der: Árbol.hoja)
+    caso rama(izq, valor, der):
+      si v < valor:
+        devolver Árbol.rama(izq: poner(izq, v), valor: valor, der: der)
+      si v > valor:
+        devolver Árbol.rama(izq: izq, valor: valor, der: poner(der, v))
+      devolver a
+acción sumar(a: Árbol) devuelve entero:
+  según a:
+    caso hoja:
+      devolver 0
+    caso rama(izq, valor, der):
+      devolver sumar(izq) + valor + sumar(der)
+dato a = Árbol.hoja
+dato x = 1
+repetir 200000 veces:
+  cambiar x a (x * 48271) % 2147483647
+  cambiar a a poner(a, x)
+mostrar sumar(a)

@@ -1,0 +1,55 @@
+# Qué se calcula primero, y copias cuando una acción cambia los datos en el medio
+estructura P:
+  n: entero
+  xs: lista de entero
+  op: opcional lista de entero
+dato g = P(xs: [1, 2, 3], n: 0, op: nada)
+dato m = [[1], [2]]
+dato d: diccionario de texto a P = {"a": g}
+acción tocar(v: entero) devuelve entero:
+  cambiar g.n a g.n + 1
+  agregar v a g.xs
+  cambiar g.xs[0] a v
+  agregar v a m[0]
+  cambiar d["a"].n a v
+  cambiar g.op a g.xs
+  devolver 0
+mostrar g.xs[tocar(7)]
+mostrar m[tocar(8)]
+mostrar g.n + tocar(9) + g.n
+mostrar g.xs == [tocar(1), 2]
+mostrar contiene(g.xs, tocar(2) + 2)
+cambiar g.xs[tocar(3)] a g.n
+cambiar m[tocar(4)] a g.xs
+agregar tocar(5) a m[1]
+mostrar g
+mostrar m
+mostrar d
+acción mirar(p: P, q: P) devuelve P:
+  dato r = p
+  cambiar r.n a tocar(100)
+  agregar q.n a r.xs
+  si hay lista = r.op:
+    agregar largo(lista) a r.xs
+  devolver r
+mostrar mirar(g, mirar(g, g))
+por cada x en m:
+  agregar x a m
+  quitar m[0]
+mostrar m
+por cada k, v en d:
+  cambiar d["{k}{k}"] a v
+  quitar d[k]
+mostrar d
+repetir 50 veces:
+  cambiar d["x{largo(d)}"] a g
+repetir 45 veces:
+  quitar d["x{largo(d) - 1}"]
+mostrar largo(d)
+mostrar hay d["aa"] y no hay d["a"]
+mostrar (d["aa"] si falta g).xs
+acción profundo(n: entero) devuelve entero:
+  si n == 0:
+    devolver 0
+  devolver 1 + profundo(n - 1)
+mostrar profundo(5000)

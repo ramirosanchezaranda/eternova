@@ -1,0 +1,34 @@
+acción partir(t: texto) devuelve lista de entero o falla:
+  asegura largo(resultado) > 0
+  dato r: lista de entero = []
+  por cada parte en [t, "{t}0"]:
+    mientras verdadero:
+      si largo(r) > 5:
+        fallar "demasiados: {r}"
+      agregar entero(parte) a r
+      si largo(r) % 2 == 0:
+        devolver r
+  devolver r
+por cada t en ["4", "x", ""]:
+  intentar:
+    mostrar partir(t)
+    intentar:
+      mostrar partir("no")[0]
+    si falla adentro:
+      mostrar "adentro: {adentro}"
+    mostrar entero("{t}z")
+  si falla e:
+    mostrar "afuera: {e}"
+mostrar largo(partir("9") si falla [])
+mostrar (entero("a") si falla entero("b") si falla 3) + 1
+acción buscar(d: diccionario de entero a texto, k: entero) devuelve texto o falla:
+  si hay v = d[k]:
+    devolver v
+  si no:
+    fallar "no está {k}"
+mostrar buscar({1: "uno"}, 1) si falla "?"
+mostrar buscar({1: "uno"}, 2) si falla "?"
+acción vacia() devuelve lista de entero o falla:
+  asegura largo(resultado) > 0
+  devolver []
+mostrar vacia() si falla [1]

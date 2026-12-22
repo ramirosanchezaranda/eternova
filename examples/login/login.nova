@@ -1,0 +1,56 @@
+programa "Login"
+
+# Un login completo. Se inicia con: npm run login
+#   reglas.nova   cuándo se deja entrar y cuándo no
+#   cuentas.nova  las cuentas y las sesiones abiertas
+#   paginas.nova  lo que se ve
+
+usar Cookie, Respuesta, redirigir, responder de "web"
+usar normalizar_correo, revisar_formulario de "reglas.nova"
+usar duración, crear_cuenta, ingresar, usuario_de, cerrar_sesión de "cuentas.nova"
+usar página_de_ingreso, página_de_registro, página_privada de "paginas.nova"
+
+# Guarda la sesión en una cookie: el navegador la devuelve en cada pedido.
+acción entrar(sesión: texto, segundos: entero) devuelve Respuesta:
+  dato respuesta = redirigir("/")
+  cambiar respuesta.cookies["sesion"] a Cookie(valor: sesión, segundos: segundos)
+  devolver respuesta
+
+atender "GET /" con pedido:
+  si hay correo = usuario_de(pedido):
+    devolver página_privada(correo)
+  devolver redirigir("/ingresar")
+
+atender "GET /ingresar":
+  devolver página_de_ingreso("", [])
+
+atender "POST /ingresar" con pedido:
+  fijo correo = normalizar_correo(pedido.formulario["correo"] si falta "")
+  fijo clave = pedido.formulario["clave"] si falta ""
+  fijo errores = revisar_formulario(correo, clave)
+  si largo(errores) > 0:
+    devolver responder(400, página_de_ingreso(correo, errores))
+  intentar:
+    devolver entrar(ingresar(correo, clave, pedido.ip), duración)
+  si falla motivo:
+    devolver responder(401, página_de_ingreso(correo, [motivo]))
+
+atender "GET /crear-cuenta":
+  devolver página_de_registro("", [])
+
+atender "POST /crear-cuenta" con pedido:
+  fijo correo = normalizar_correo(pedido.formulario["correo"] si falta "")
+  fijo clave = pedido.formulario["clave"] si falta ""
+  fijo errores = revisar_formulario(correo, clave)
+  si largo(errores) > 0:
+    devolver responder(400, página_de_registro(correo, errores))
+  intentar:
+    devolver entrar(crear_cuenta(correo, clave), duración)
+  si falla motivo:
+    devolver responder(400, página_de_registro(correo, [motivo]))
+
+atender "POST /salir" con pedido:
+  cerrar_sesión(pedido)
+  devolver entrar("", 0)
+
+escuchar 3000

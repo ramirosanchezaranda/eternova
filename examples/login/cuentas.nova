@@ -1,0 +1,69 @@
+# Las cuentas y las sesiones abiertas.
+# Se guardan en memoria: al cerrar el programa se pierden.
+
+usar Pedido de "web"
+usar cifrar_clave, clave_coincide, código_secreto de "seguridad"
+usar ahora de "tiempo"
+usar Intentos, está_bloqueado, decidir_ingreso de "reglas.nova"
+
+fijo duración = 3600
+
+estructura Sesión:
+  correo: texto
+  vence: entero
+
+dato claves: diccionario de texto a texto = {}
+dato sesiones: diccionario de texto a Sesión = {}
+dato intentos: diccionario de texto a Intentos = {}
+
+# Se compara contra esta cuando el correo no existe. Si no, responder más rápido
+# delataría qué correos tienen cuenta.
+fijo clave_de_nadie = cifrar_clave(código_secreto())
+
+# Las dos devuelven el código de la sesión nueva, o fallan con el motivo.
+acción crear_cuenta(correo: texto, clave: texto) devuelve texto o falla:
+  si largo(clave) < 10:
+    fallar "La contraseña tiene que tener al menos 10 caracteres"
+  si contiene(claves, correo):
+    fallar "Ya hay una cuenta con ese correo"
+  cambiar claves[correo] a cifrar_clave(clave)
+  devolver abrir_sesión(correo)
+
+acción ingresar(correo: texto, clave: texto, ip: texto) devuelve texto o falla:
+  limpiar()
+  fijo persona = "{ip} {correo}"
+  fijo previos = intentos[persona] si falta Intentos(fallos: 0, hasta: 0)
+  dato correcta = falso
+  si no está_bloqueado(previos, ahora()):
+    cambiar correcta a clave_coincide(clave, claves[correo] si falta clave_de_nadie) y contiene(claves, correo)
+  fijo decisión = decidir_ingreso(previos, correcta, ahora())
+  si no decisión.permitido:
+    cambiar intentos[persona] a decisión.intentos
+    fallar decisión.mensaje
+  quitar intentos[persona]
+  devolver abrir_sesión(correo)
+
+acción abrir_sesión(correo: texto) devuelve texto:
+  fijo código = código_secreto()
+  cambiar sesiones[código] a Sesión(correo: correo, vence: ahora() + duración)
+  devolver código
+
+# El correo de quien hizo el pedido, o nada si no ingresó.
+acción usuario_de(pedido: Pedido) devuelve opcional texto:
+  si hay código = pedido.cookies["sesion"]:
+    si hay sesión = sesiones[código]:
+      si ahora() < sesión.vence:
+        devolver sesión.correo
+  devolver nada
+
+acción cerrar_sesión(pedido: Pedido):
+  si hay código = pedido.cookies["sesion"]:
+    quitar sesiones[código]
+
+acción limpiar():
+  por cada código, sesión en sesiones:
+    si ahora() >= sesión.vence:
+      quitar sesiones[código]
+  por cada persona, previos en intentos:
+    si ahora() >= previos.hasta:
+      quitar intentos[persona]

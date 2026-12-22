@@ -1,0 +1,15 @@
+programa "Control de edad"
+
+fijo mínima = 18
+dato edad = 16
+
+acción saludar(nombre: texto):
+  mostrar "Hola, {nombre}"
+
+repetir 3 veces:
+  cambiar edad a edad + 1
+
+si edad es mayor que mínima:
+  saludar("Ana")
+si no:
+  mostrar "No podés pasar"

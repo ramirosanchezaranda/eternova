@@ -1,0 +1,8 @@
+usar filtrar, convertir, acumular de "listas"
+dato xs: lista de entero = []
+por cada i desde 1 hasta 1000000:
+  agregar i a xs
+dato t = 0
+repetir 20 veces:
+  cambiar t a xs.filtrar(con x: x % 2 == 0).convertir(con x: x * 3).acumular(0, con a, b: (a + b) % 1000003)
+mostrar t

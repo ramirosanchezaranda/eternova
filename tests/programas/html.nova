@@ -1,0 +1,44 @@
+dato x = "<b a='1' c=\"2\">& ñ/🙂"
+mostrar html "<p title='{x}'>{x}</p><a href='/ver/{x}'>{1 + 1} {2.5} {verdadero}</a>"
+dato filas: lista de html = []
+por cada n en ["a", "<", ""]:
+  agregar html "<li>{n}</li>" a filas
+dato pie = html "<hr>"
+acción cambiar_pie() devuelve texto:
+  cambiar pie a pie + html "<br>"
+  agregar html "otra" a filas
+  devolver "&"
+mostrar html "<ul>{filas}</ul>{pie}{cambiar_pie()}{pie}<ul>{filas}</ul>" + pie
+repetir 3 veces:
+  cambiar pie a pie + html "."
+mostrar "{pie} {largo(filas)} {pie == html "<hr>"}"
+dato carta = texto:
+  Hola {x}:
+
+    \n "sin" cambios \{x\}
+mostrar carta
+fijo hoja = html:
+  <style>
+    p { color: red }
+  </style>
+  <p>{x}</p>
+mostrar hoja
+mostrar separar("a,b,,c", ",")
+mostrar separar("", ",")
+mostrar separar("añ🙂", "")
+mostrar unir(["a", "b"], ", ") + unir([], "x")
+mostrar reemplazar("a.b.c", ".", "$&") + reemplazar("abc", "", "x")
+mostrar empieza_con("hola", "ho") y termina_con("hola", "la") y no empieza_con("", "a")
+dato lista = ["a", "b"]
+acción tocar() devuelve texto:
+  agregar "c" a lista
+  devolver "-"
+mostrar unir(lista, tocar())
+mostrar lista
+acción entrar(clave: texto, nota: texto, veces: entero):
+  requiere veces > 5
+  mostrar clave
+dato larga = "ñ🙂"
+repetir 8 veces:
+  cambiar larga a larga + larga
+entrar("secreta", larga, 1)

@@ -1,0 +1,9 @@
+acción contar(vueltas: entero) devuelve entero:
+  dato veces: diccionario de texto a entero = {}
+  dato i = 0
+  mientras i < vueltas:
+    fijo clave = "clave{i * 7919 % 50000}"
+    cambiar veces[clave] a (veces[clave] si falta 0) + 1
+    cambiar i a i + 1
+  devolver largo(veces) + (veces["clave1"] si falta 0)
+mostrar contar(3000000)

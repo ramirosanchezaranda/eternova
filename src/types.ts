@@ -1,0 +1,213 @@
+import type { ActionNode, Expression, NovaType, Parameter, ProgramNode, Statement, StructNode, UnionNode } from "./ast/nodes.js";
+import { fold } from "./diagnostics.js";
+
+export const isList = (t?: NovaType): t is { list: NovaType } => typeof t === "object" && "list" in t;
+export const isDict = (t?: NovaType): t is { key: NovaType; value: NovaType } => typeof t === "object" && "key" in t;
+export const isOptional = (t?: NovaType): t is { optional: NovaType } => typeof t === "object" && "optional" in t;
+export const isVariable = (t?: NovaType): t is { variable: string } => typeof t === "object" && "variable" in t;
+export const isFunction = (t?: NovaType): t is { params: NovaType[]; returns: NovaType } => typeof t === "object" && "params" in t;
+export const isStruct = (t?: NovaType): t is { struct: string; args?: NovaType[] } => typeof t === "object" && "struct" in t;
+export const isNumber = (t: NovaType) => t === "entero" || t === "decimal" || t === "desconocido";
+
+export function typeName(type: NovaType): string {
+  if (isStruct(type)) return type.struct.split("@")[0] + (type.args?.length ? ` de ${type.args.map(typeName).join(" a ")}` : ""); // "Persona@2": otra Persona, de otro archivo
+  if (isVariable(type)) return type.variable;
+  if (isFunction(type)) return `acción(${type.params.map(typeName).join(", ")})${type.returns === "nada" ? "" : ` devuelve ${typeName(type.returns)}`}`;
+  if (isList(type)) return type.list === "desconocido" ? "lista vacía" : `lista de ${typeName(type.list)}`;
+  if (isDict(type)) return type.key === "desconocido" ? "diccionario vacío" : `diccionario de ${typeName(type.key)} a ${typeName(type.value)}`;
+  if (isOptional(type)) return type.optional === "desconocido" ? "nada" : `opcional ${typeName(type.optional)}`;
+  return type;
+}
+
+/** ¿Son el mismo tipo? Lo desconocido (una lista vacía, un error previo) combina con todo. */
+export function same(a: NovaType, b: NovaType): boolean {
+  if (a === "desconocido" || b === "desconocido") return true;
+  if (isList(a)) return isList(b) && same(a.list, b.list);
+  if (isDict(a)) return isDict(b) && same(a.key, b.key) && same(a.value, b.value);
+  if (isOptional(a)) return isOptional(b) && same(a.optional, b.optional);
+  if (isStruct(a)) return isStruct(b) && a.struct === b.struct && (a.args ?? []).every((x, i) => same(x, b.args?.[i] ?? "desconocido"));
+  if (isVariable(a)) return isVariable(b) && a.variable === b.variable;
+  if (isFunction(a)) return isFunction(b) && a.params.length === b.params.length && a.params.every((p, i) => same(p, b.params[i])) && same(a.returns, b.returns);
+  return a === b;
+}
+
+/** Cambia cada tipo variable por el que le tocó. */
+export function replace(type: NovaType, bound: Record<string, NovaType>): NovaType {
+  if (isVariable(type)) return bound[type.variable] ?? type;
+  if (isList(type)) return { list: replace(type.list, bound) };
+  if (isDict(type)) return { key: replace(type.key, bound), value: replace(type.value, bound) };
+  if (isOptional(type)) {
+    const optional = replace(type.optional, bound);
+    return isOptional(optional) ? optional : { optional };
+  }
+  if (isStruct(type)) return type.args ? { struct: type.struct, args: type.args.map(a => replace(a, bound)) } : type;
+  if (isFunction(type)) return { params: type.params.map(p => replace(p, bound)), returns: replace(type.returns, bound) };
+  return type;
+}
+
+/** Deduce qué es cada tipo variable comparando lo que se espera con lo que llegó. */
+export function learn(expected: NovaType, actual: NovaType, bound: Record<string, NovaType>): void {
+  if (isVariable(expected)) {
+    const known = bound[expected.variable];
+    if (actual !== "desconocido") bound[expected.variable] = known ? unify(known, actual) ?? known : actual;
+  } else if (isOptional(expected)) learn(expected.optional, isOptional(actual) ? actual.optional : actual, bound);
+  else if (isList(expected) && isList(actual)) learn(expected.list, actual.list, bound);
+  else if (isDict(expected) && isDict(actual)) learn(expected.value, actual.value, bound);
+  else if (isStruct(expected) && isStruct(actual) && expected.struct === actual.struct) expected.args?.forEach((x, i) => learn(x, actual.args?.[i] ?? "desconocido", bound));
+  else if (isFunction(expected) && isFunction(actual)) {
+    expected.params.forEach((p, i) => learn(p, actual.params[i] ?? "desconocido", bound));
+    learn(expected.returns, actual.returns, bound);
+  }
+}
+
+/** ¿Este tipo cumple "test", o lo cumple algo de lo que guarda? */
+export function involves(type: NovaType, test: (t: NovaType) => boolean): boolean {
+  if (test(type)) return true;
+  if (isList(type)) return involves(type.list, test);
+  if (isDict(type)) return involves(type.value, test);
+  if (isOptional(type)) return involves(type.optional, test);
+  if (isStruct(type)) return !!type.args?.some(a => involves(a, test));
+  return isFunction(type) && (type.params.some(p => involves(p, test)) || involves(type.returns, test));
+}
+
+/** ¿Se puede guardar "actual" donde se espera "expected"? Un entero sirve como decimal, y un valor como opcional. */
+export function fits(expected: NovaType, actual: NovaType): boolean {
+  return same(expected, actual) || (expected === "decimal" && actual === "entero")
+    || (isOptional(expected) && !isOptional(actual) && fits(expected.optional, actual));
+}
+
+/** Tipo común de los elementos de una lista, o undefined si no hay. */
+export function unify(a: NovaType, b: NovaType): NovaType | undefined {
+  if (a === "desconocido") return b;
+  if (b === "desconocido") return a;
+  if (isOptional(a) || isOptional(b)) {
+    const inner = unify(isOptional(a) ? a.optional : a, isOptional(b) ? b.optional : b);
+    return inner && { optional: inner };
+  }
+  if (isList(a) && isList(b)) {
+    const list = unify(a.list, b.list);
+    return list && { list };
+  }
+  if (isDict(a) && isDict(b)) {
+    const [key, value] = [unify(a.key, b.key), unify(a.value, b.value)];
+    return key && value && { key, value };
+  }
+  if (isStruct(a) && isStruct(b) && a.struct === b.struct && a.args) {
+    const args = a.args.map((x, i) => unify(x, b.args![i]));
+    return args.every(x => x !== undefined) ? { struct: a.struct, args: args as NovaType[] } : undefined;
+  }
+  if (same(a, b)) return a;
+  return isNumber(a) && isNumber(b) ? "decimal" : undefined;
+}
+
+export function isComplete(type: NovaType): boolean {
+  if (isList(type)) return isComplete(type.list);
+  if (isDict(type)) return isComplete(type.key) && isComplete(type.value);
+  if (isOptional(type)) return isComplete(type.optional);
+  if (isStruct(type)) return !type.args || type.args.every(isComplete);
+  return type !== "desconocido";
+}
+
+/** ¿Hay un "cortar" que termine el bucle que tiene este bloque? */
+function breaks(body: Statement[]): boolean {
+  return body.some(s => {
+    if (s.kind === "Break") return true;
+    if (s.kind === "If" || s.kind === "IfPresent") return breaks(s.then) || breaks(s.otherwise ?? []);
+    if (s.kind === "Match") return s.cases.some(c => breaks(c.body)) || breaks(s.otherwise ?? []);
+    return s.kind === "Try" && (breaks(s.body) || breaks(s.handler));
+  });
+}
+
+/** ¿Este bloque termina siempre en "devolver" o "fallar", o no termina nunca? */
+export function alwaysLeaves(body: Statement[]): boolean {
+  return body.some(s => {
+    if (s.kind === "Return" || s.kind === "Fail") return true;
+    if (s.kind === "While") return s.condition.kind === "Literal" && s.condition.value === true && !breaks(s.body);
+    if (s.kind === "Match") return s.cases.every(c => alwaysLeaves(c.body)) && (!s.otherwise || alwaysLeaves(s.otherwise));
+    if (s.kind === "If" || s.kind === "IfPresent") return !!s.otherwise && alwaysLeaves(s.then) && alwaysLeaves(s.otherwise);
+    return s.kind === "Try" && alwaysLeaves(s.body) && alwaysLeaves(s.handler);
+  });
+}
+
+/** ¿Se puede crear una sin tener ya otra? Una opción que se contiene necesita que haya otra que no. */
+export function finite(node: UnionNode | StructNode, find: (id: string) => UnionNode | StructNode | undefined, open: ReadonlySet<string> = new Set()): boolean {
+  if (open.has(node.id)) return false;
+  const inside = new Set(open).add(node.id);
+  const ok = (fields: Parameter[]) => fields.every(({ type }) => {
+    const next = isStruct(type) ? find(type.struct) : undefined;
+    return !next || finite(next, find, inside);
+  });
+  return node.kind === "Union" ? node.options.some(o => ok(o.fields)) : ok(node.fields);
+}
+
+/** ¿Se puede pasar a JSON? Todo menos el html, las acciones y lo que todavía no se sabe qué es. */
+export function storable(type: NovaType, find: (id: string) => UnionNode | StructNode | undefined, seen = new Set<string>()): boolean {
+  return !involves(type, t => {
+    if (t === "html" || isFunction(t)) return true;
+    if (!isStruct(t) || seen.has(t.struct)) return false;
+    seen.add(t.struct);
+    const node = find(t.struct);
+    const fields = !node ? [] : node.kind === "Union" ? node.options.flatMap(o => o.fields) : node.fields;
+    return fields.some(f => !storable(f.type, find, seen));
+  });
+}
+
+/** ¿Es un valor escrito, sin nombres ni cuentas? Es lo que puede ir como valor por defecto. */
+export function isConstant(e: Expression): boolean {
+  if (e.kind === "Unary") return e.op === "-" && e.operand.kind === "Literal";
+  if (e.kind === "List") return e.items.every(isConstant);
+  if (e.kind === "Dict") return e.entries.every(x => isConstant(x.key) && isConstant(x.value));
+  if (e.kind === "Create") return e.fields.every(f => isConstant(f.value));
+  if (e.kind === "Field") return e.target.kind === "Name"; // Estado.pendiente
+  return e.kind === "Literal" || e.kind === "Nothing";
+}
+
+/** Los nombres que usa una expresión y no define ella misma. */
+export function freeNames(node: unknown, own: string[] = [], found = new Set<string>()): Set<string> {
+  if (typeof node !== "object" || node === null) return found;
+  const { kind, name, params } = node as { kind?: string; name?: string; params?: { name: string }[] };
+  if (kind === "Name" && !own.includes(name!)) found.add(name!);
+  const inner = kind === "Lambda" ? [...own, ...params!.map(p => p.name)] : own;
+  for (const child of Object.values(node)) freeNames(child, inner, found);
+  return found;
+}
+
+export function hasCall(node: unknown): boolean {
+  if (typeof node !== "object" || node === null) return false;
+  return ["Call", "Apply"].includes((node as { kind?: string }).kind!) || Object.values(node).some(hasCall);
+}
+
+/** Un texto que por su nombre parece una clave: no se muestra en los errores, que suelen quedar guardados. */
+export function isSecret({ name, type }: Parameter): boolean {
+  return type === "texto" && /clave|contrasena|password|secret|token/.test(fold(name).toLowerCase());
+}
+
+export type Step = Expression & { kind: "Index" | "Field" };
+
+/** Separa a.b[0].c en su dato raíz y los pasos para llegar. */
+export function pathOf(target: Expression): { root: string; rootNode: Expression; steps: Step[] } {
+  const steps: Step[] = [];
+  let node = target;
+  while (node.kind === "Index" || node.kind === "Field") {
+    steps.unshift(node);
+    node = node.target;
+  }
+  if (node.kind !== "Name") throw new Error("destino no modificable");
+  return { root: node.name, rootNode: node, steps };
+}
+
+/** La acción generada que recibe cada pedido y elige la ruta, si el programa atiende rutas. */
+export function dispatcherOf(modules: { ast: ProgramNode; routes?: unknown }[]): ActionNode | undefined {
+  return modules.find(m => m.routes)?.ast.body.find(s => s.kind === "Action");
+}
+
+/**
+ * Separa las instrucciones del nivel principal. "unready" son los datos declarados
+ * después de la primera llamada: una acción podría leerlos antes de que tengan valor.
+ */
+export function splitProgram(program: ProgramNode): { main: Statement[]; unready: Set<string> } {
+  const main = program.body.filter(s => s.kind !== "Action" && s.kind !== "Struct" && s.kind !== "Union");
+  const first = main.findIndex(hasCall);
+  const late = first < 0 ? [] : main.slice(first);
+  return { main, unready: new Set(late.flatMap(s => s.kind === "Declare" ? [s.name] : [])) };
+}

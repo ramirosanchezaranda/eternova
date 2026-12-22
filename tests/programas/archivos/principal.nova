@@ -1,0 +1,30 @@
+programa "Varios archivos"
+usar crear, sumar, creadas, Cuenta de "partes/cuentas.nova"
+usar "partes/aviso.nova"
+usar iva de "partes/precios.nova"
+usar clave_coincide, código_secreto de "seguridad"
+usar ahora de "tiempo"
+
+estructura Persona:
+  nombre: texto
+
+acción ayuda() devuelve texto:
+  devolver "la del principal"
+
+dato c = crear("Ana")
+cambiar c a sumar(c, iva)
+mostrar c
+mostrar c == Cuenta(dueño: "Ana", saldo: 121)
+mostrar creadas
+mostrar crear("Leo").dueño
+mostrar creadas
+mostrar Persona(nombre: "Eva")
+mostrar ayuda()
+mostrar largo(código_secreto())
+mostrar ahora() > 1700000000
+# Cifrada con el motor de JavaScript
+fijo cifrada = "$scrypt$ln=10,r=8,p=1$AAECAwQFBgcICQoLDA0ODw$dUDwrK7Axe36El0IEtvCDFAuJjIM3xeGRn/vSo+sxaE"
+mostrar clave_coincide("contraseña 🙂", cifrada)
+mostrar clave_coincide("contraseña", cifrada)
+mostrar clave_coincide("contraseña", "cualquier cosa")
+mostrar sumar(c, -1000)

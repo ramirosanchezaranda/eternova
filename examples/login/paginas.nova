@@ -1,0 +1,78 @@
+# Las páginas. Todo valor entre llaves se protege solo: aunque un usuario
+# escriba código en su correo, el navegador lo muestra como texto.
+
+acción armar(título: texto, contenido: html) devuelve html:
+  devolver html:
+    <!doctype html>
+    <html lang="es">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>{título}</title>
+      <style>
+        :root { color-scheme: light dark; --fondo: #f3f4f1; --texto: #1b1f1d; --suave: #56605b; --borde: #87918c; --acento: #0b5d4a; --sobre: #fff; --error: #a3231b }
+        @media (prefers-color-scheme: dark) {
+          :root { --fondo: #131715; --texto: #e9eeeb; --suave: #a2ada8; --borde: #6b7671; --acento: #7fd6bd; --sobre: #0c1f19; --error: #ff9d94 }
+        }
+        * { box-sizing: border-box }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px; background: var(--fondo); color: var(--texto); font: 16px/1.5 system-ui, sans-serif }
+        main { width: 100%; max-width: 360px }
+        h1 { font-size: 30px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 24px }
+        p { margin: 0 0 18px; overflow-wrap: anywhere }
+        label { display: block; margin: 0 0 6px; font-weight: 600 }
+        input { width: 100%; font: inherit; color: inherit; background: transparent; padding: 11px 12px; margin: 0 0 18px; border: 1px solid var(--borde); border-radius: 8px }
+        button { width: 100%; font: inherit; font-weight: 600; padding: 12px; border: 0; border-radius: 8px; background: var(--acento); color: var(--sobre); cursor: pointer }
+        a { color: var(--acento) }
+        :focus-visible { outline: 3px solid var(--acento); outline-offset: 2px }
+        .error { margin: 0 0 18px; padding: 0 0 0 12px; border-left: 3px solid var(--error); color: var(--error) }
+        .error p { margin: 0 }
+        .suave { color: var(--suave) }
+        .otro { margin: 20px 0 0; text-align: center }
+      </style>
+    </head>
+    <body>
+      <main>
+        <h1>{título}</h1>
+        {contenido}
+      </main>
+    </body>
+    </html>
+
+acción avisos(errores: lista de texto) devuelve html:
+  si largo(errores) == 0:
+    devolver html ""
+  dato líneas: lista de html = []
+  por cada error en errores:
+    agregar html "<p>{error}</p>" a líneas
+  devolver html:
+    <div class="error" role="alert">{líneas}</div>
+
+# "tipo" le dice al navegador si tiene que completar una contraseña guardada o proponer una nueva.
+acción formulario(ruta: texto, botón: texto, tipo: texto, correo: texto, errores: lista de texto) devuelve html:
+  devolver html:
+    {avisos(errores)}
+    <form method="post" action="/{ruta}">
+      <label for="correo">Correo</label>
+      <input id="correo" name="correo" type="email" autocomplete="username" required value="{correo}">
+      <label for="clave">Contraseña</label>
+      <input id="clave" name="clave" type="password" autocomplete="{tipo}" required>
+      <button>{botón}</button>
+    </form>
+
+acción página_de_ingreso(correo: texto, errores: lista de texto) devuelve html:
+  fijo contenido = html:
+    {formulario("ingresar", "Ingresar", "current-password", correo, errores)}
+    <p class="otro">¿No tenés cuenta? <a href="/crear-cuenta">Creá una</a></p>
+  devolver armar("Ingresar", contenido)
+
+acción página_de_registro(correo: texto, errores: lista de texto) devuelve html:
+  fijo contenido = html:
+    {formulario("crear-cuenta", "Crear cuenta", "new-password", correo, errores)}
+    <p class="otro">¿Ya tenés cuenta? <a href="/ingresar">Ingresá</a></p>
+  devolver armar("Crear cuenta", contenido)
+
+acción página_privada(correo: texto) devuelve html:
+  fijo contenido = html:
+    <p class="suave">Ingresaste como {correo}</p>
+    <form method="post" action="/salir"><button>Salir</button></form>
+  devolver armar("Ya estás adentro", contenido)

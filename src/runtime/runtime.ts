@@ -1,0 +1,475 @@
+import { fail, NovaError, type Diagnostic, type SourceLocation } from "../diagnostics.js";
+import { BadJson, fromJson, toJson, type Shape } from "./json.js";
+
+/**
+ * Funciones que usa el código compilado.
+ *
+ * Listas y estructuras se comportan como valores: copiarlas en otro dato nunca
+ * los deja enganchados. Para no copiar siempre, un valor guardado en dos lugares
+ * se marca como compartido ($s) y recién se copia si alguien lo modifica.
+ */
+export type Value = string | number | boolean | null | List | Dict | Struct; // null es "nada"
+export type List = Value[] & { $s?: boolean };
+export interface Struct {
+  $s: boolean;
+  $name: string;
+  $fields: string[];
+  $copy(): Struct;
+  /** Solo en las opciones: cuál es. */
+  $option?: number;
+  [field: string]: unknown;
+}
+
+export class Dict extends Map<string | number, Value> {
+  $s = false;
+}
+
+/** Una falla que el programa puede atender con "intentar" o "si falla". */
+export class NovaFailure extends Error {
+  override name = "NovaFailure";
+}
+
+/** "salir" termina el programa desde cualquier lado. */
+export class NovaExit extends Error {
+  constructor(readonly code: number) { super("salir"); }
+}
+
+export type FileTrouble = "no existe" | "sin permiso" | "carpeta" | "no es texto" | "otro";
+export class FileProblem extends Error {
+  constructor(readonly trouble: FileTrouble) { super(trouble); }
+}
+/** Archivos. Cada función avisa con FileProblem si no puede. */
+export interface Files {
+  read(path: string): string;
+  /** Lo reemplaza entero, o no toca nada. */
+  write(path: string, text: string): void;
+  append(path: string, text: string): void;
+  remove(path: string): void;
+  exists(path: string): boolean;
+  list(path: string): string[];
+  makeFolder(path: string): void;
+}
+
+export interface Host {
+  files?: Files;
+  args?: string[];
+  env?(name: string): string | undefined;
+  wait?(milliseconds: number): void;
+  exit?(code: number): void;
+  /** Ejecuta curl con esa configuración. Devuelve lo que escribió, o el código con el que falló. */
+  curl?(config: string): { out: string } | { problem: string };
+  print(line: string): void;
+  /** Hace una pregunta y espera la respuesta. undefined: no hay más entrada. */
+  ask?(question: string): string | undefined;
+  /** Atiende pedidos por la red. Lo necesita "escuchar". */
+  serve?(server: Server): void;
+  /** Un error al atender un pedido: el programa sigue, pero hay que avisar. */
+  report?(problem: Diagnostic): void;
+  /** Cifrado de claves (RFC 7914). */
+  scrypt?(password: Uint8Array, salt: Uint8Array, length: number, cost: { N: number; r: number; p: number }): Uint8Array;
+}
+
+export interface Request {
+  method: string;
+  /** Tal como llega: "/ver?id=5" */
+  target: string;
+  headers: [name: string, value: string][];
+  body: Uint8Array;
+  ip: string;
+}
+export interface Reply { status: number; headers: [name: string, value: string][]; body: string }
+
+/** Lo que recibe Host.serve. Los pedidos se atienden de a uno, enteros. */
+export interface Server {
+  port: number;
+  handle(request: Request): Reply;
+  /** Página para un pedido que la red ya rechazó: 400, 413... */
+  reject(status: number): Reply;
+  /** Error a mostrar si no se puede empezar a escuchar. */
+  failure(reason: string): NovaError;
+}
+
+const MAX_TEXT = 2 ** 28;
+const encoder = new TextEncoder();
+// Los bytes que no son texto válido se cambian por "\uFFFD"; no se descarta nada.
+const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+export const toText = (bytes: Uint8Array): string => decoder.decode(bytes);
+
+/** Reemplaza cada %C3%B1 por la letra que representa. */
+function decodePercent(text: string): string {
+  if (!text.includes("%")) return text;
+  const input = encoder.encode(text);
+  const output: number[] = [];
+  for (let i = 0; i < input.length; i++) {
+    const hex = input[i] === 37 ? String.fromCharCode(...input.subarray(i + 1, i + 3)) : "";
+    if (/^[\da-f]{2}$/i.test(hex)) {
+      output.push(parseInt(hex, 16));
+      i += 2;
+    } else output.push(input[i]);
+  }
+  return toText(Uint8Array.from(output));
+}
+
+const encodePercent = (text: string) => encodeURIComponent(text.replace(/\p{Surrogate}/gu, "\uFFFD"));
+const HTML: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, c => HTML[c]);
+
+// Letras con marca y su letra base, para ordenar como un diccionario en español. La ñ va aparte: después de la n.
+const BASES: Record<string, string> = { a: "áàâäãåāăą", c: "çćĉċč", d: "ďđ", e: "éèêëēĕėęě", g: "ĝğġģ", h: "ĥħ", i: "íìîïĩīĭįı", j: "ĵ", k: "ķ", l: "ĺļľŀł", n: "ńņňŉ", o: "óòôöõøōŏő", r: "ŕŗř", s: "śŝşš", t: "ţťŧ", u: "úùûüũūŭůűų", w: "ŵ", y: "ýÿŷ", z: "źżž" };
+const WEIGHTS = new Map(Object.entries(BASES).flatMap(([base, all]) => [...all].map(c => [c.codePointAt(0)!, base.codePointAt(0)! * 2] as const)));
+WEIGHTS.set("ñ".codePointAt(0)!, "n".codePointAt(0)! * 2 + 1);
+function weight(c: string): number {
+  const code = c.toLowerCase().codePointAt(0)!;
+  return WEIGHTS.get(code) ?? code * 2;
+}
+const compare = (a: Value, b: Value) => typeof a === "string" ? order(a, b as string) : (a as number) - (b as number);
+function plain(c: string): string {
+  const lower = c.toLowerCase();
+  const base = lower === "ñ" ? "n" : Object.keys(BASES).find(b => BASES[b].includes(lower));
+  return !base ? c : lower === c ? base : base.toUpperCase();
+}
+/** Menor que 0 si a va antes que b. Solo da 0 si son iguales. */
+export function order(a: string, b: string): number {
+  const [x, y] = [[...a], [...b]];
+  for (let i = 0; i < x.length && i < y.length; i++) {
+    const d = weight(x[i]) - weight(y[i]);
+    if (d) return d;
+  }
+  if (x.length !== y.length) return x.length - y.length;
+  const i = x.findIndex((c, j) => c !== y[j]);
+  return i < 0 ? 0 : x[i].codePointAt(0)! - y[i].codePointAt(0)!;
+}
+
+const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=+$/, "");
+// Costo recomendado por OWASP: 32 MB de memoria por intento.
+const SCRYPT = { ln: 15, r: 8, p: 3 };
+
+/** Lo que se muestra de un valor en el error de un contrato. */
+function clip(value: Value | typeof HIDDEN): string {
+  if (value === HIDDEN) return "(oculto)";
+  const letters = [...format(value, true)];
+  return letters.length > 200 ? `${letters.slice(0, 200).join("")}…` : letters.join("");
+}
+/** Ocupa el lugar de una clave, para que no termine escrita en un registro de errores. */
+const HIDDEN = Symbol("oculto");
+// Más allá de este número los enteros se redondean solos: se avisa en vez de dar un resultado falso.
+const MAX_NUMBER = Number.MAX_SAFE_INTEGER;
+const inRange = (n: number) => n <= MAX_NUMBER && n >= -MAX_NUMBER; // también descarta infinito y NaN
+
+export function format(value: Value, nested = false): string {
+  if (typeof value === "boolean") return value ? "verdadero" : "falso";
+  // Los decimales se muestran con 15 cifras: así 0.1 + 0.2 es 0.3
+  if (typeof value === "number") return String(Number.isInteger(value) ? value : Number(value.toPrecision(15)));
+  if (typeof value === "string") return nested ? JSON.stringify(value) : value;
+  if (value === null) return "nada";
+  if (value instanceof Dict) return `{${[...value].map(([k, v]) => `${format(k, true)}: ${format(v, true)}`).join(", ")}}`;
+  if (Array.isArray(value)) return `[${value.map(v => format(v, true)).join(", ")}]`;
+  if (typeof value === "function") return "acción";
+  if (value.$option !== undefined && !value.$fields.length) return value.$name;
+  return `${value.$name}(${value.$fields.map(f => `${f}: ${format(value[`f_${f}`] as Value, true)}`).join(", ")})`;
+}
+
+function equal(a: Value, b: Value): boolean {
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return a === b;
+  if (a instanceof Dict && b instanceof Dict) return a.size === b.size && [...a].every(([k, v]) => b.has(k) && equal(v, b.get(k)!));
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => equal(v, b[i]));
+  const [x, y] = [a as Struct, b as Struct];
+  return x.$option === y.$option && x.$fields.every(f => equal(x[`f_${f}`] as Value, y[`f_${f}`] as Value));
+}
+
+export function toInteger(text: string): number | undefined {
+  const value = /^\s*-?\d+\s*$/.test(text) ? Number(text) : NaN;
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+/** Acepta coma o punto decimal. "1.500" se rechaza: puede ser mil quinientos o uno y medio. */
+export function toDecimal(text: string): number | undefined {
+  const clean = text.trim();
+  if (!/^-?\d+([.,]\d+)?$/.test(clean) || /^-?[1-9]\d{0,2}\.\d{3}$/.test(clean)) return undefined;
+  const value = Number(clean.replace(",", "."));
+  return Number.isFinite(value) ? value : undefined;
+}
+
+const KINDS = {
+  entero: { parse: toInteger, what: "un número entero", help: "escribilo solo con cifras, por ejemplo 1500" },
+  decimal: { parse: toDecimal, what: "un número", help: "escribilo sin puntos de miles, por ejemplo 1500 o 3,5" }
+};
+type Kind = keyof typeof KINDS;
+
+export function createRuntime(host: Host, locations: SourceLocation[]) {
+  const share = <T extends Value>(value: T): T => {
+    if (typeof value === "object" && value !== null) (value as List | Dict | Struct).$s = true;
+    return value;
+  };
+  const tooBig = (l: number): never => fail("N402", "el resultado es demasiado grande para calcularlo con exactitud", locations[l],
+    `el máximo es ${MAX_NUMBER} (unos 9 mil billones)`);
+  const ask = (question: string, l: number): string => {
+    save();
+    if (!host.ask) fail("N405", "acá no se pueden hacer preguntas", locations[l]);
+    return host.ask(question) ?? fail("N405", "se terminó la entrada y falta una respuesta", locations[l], "el programa hizo más preguntas que las respuestas que recibió");
+  };
+  const scrypt = (password: string, salt: Uint8Array, { ln, r, p }: typeof SCRYPT, l: number): string => {
+    if (!host.scrypt) fail("N405", "acá no se pueden cifrar claves", locations[l]);
+    return toBase64(host.scrypt(encoder.encode(password), salt, 32, { N: 2 ** ln, r, p }));
+  };
+  const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
+  const text = (s: string, l: number) => s.length < MAX_TEXT ? s : fail("N402", "el texto es demasiado largo", locations[l]);
+  let listening: { port: number; l: number } | undefined;
+  const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
+  const TROUBLES: Record<FileTrouble, (path: string) => string> = {
+    "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
+    "no es texto": p => `${p} no es un archivo de texto`, otro: p => `no se pudo usar ${p}`
+  };
+  /** Hace algo con un archivo. Si no se puede, es una falla que el programa atiende. */
+  const file = <T>(path: string, l: number, work: (files: Files) => T): T => {
+    if (!host.files) return missing("archivos", l);
+    try {
+      return work(host.files);
+    } catch (error) {
+      if (error instanceof FileProblem) throw new NovaFailure(TROUBLES[error.trouble](JSON.stringify(path)));
+      throw error;
+    }
+  };
+  const read = <T>(work: () => T): T => {
+    try {
+      return work();
+    } catch (error) {
+      if (error instanceof BadJson) throw new NovaFailure(error.message);
+      throw error;
+    }
+  };
+  const dict = (entries: [string | number, Value][]) => new Dict(entries);
+
+  // Datos guardados. "last" es lo último que se escribió: está marcado como compartido, así que cambiarlo crea otro.
+  const kept: { path: string; get(): Value; set(value: Value): void; last: Value; changed: boolean; l: number }[] = [];
+  const save = () => {
+    for (const k of kept) {
+      if (!k.changed) continue;
+      const now = k.get();
+      try {
+        file(k.path, k.l, files => files.write(k.path, `${toJson(now, 0)}\n`));
+      } catch (error) {
+        if (error instanceof NovaFailure) fail("N409", `no se pudo guardar: ${error.message}`, locations[k.l]);
+        throw error;
+      }
+      k.last = share(now);
+      k.changed = false;
+    }
+  };
+  return {
+    save,
+    /** Deja todo como estaba la última vez que se guardó. */
+    restore() { for (const k of kept) { k.set(k.last); k.changed = false; } },
+    changed(path: string) { kept.find(k => k.path === path)!.changed = true; },
+    keep(path: string, shape: Shape, initial: () => Value, get: () => Value, set: (value: Value) => void, l: number): Value {
+      let value: Value;
+      if (!host.files) return missing("archivos", l);
+      if (!host.files.exists(path)) value = initial();
+      else {
+        try {
+          value = read(() => fromJson(file(path, l, files => files.read(path)), shape, dict));
+        } catch (error) {
+          if (!(error instanceof NovaFailure)) throw error;
+          fail("N409", `no se pudo leer ${JSON.stringify(path)}: ${error.message}`, locations[l], "corregí el archivo, o borralo para empezar de cero; si agregaste un campo, dale un valor por defecto");
+        }
+      }
+      kept.push({ path, get, set, last: share(value), changed: false, l });
+      return value;
+    },
+    toJson: (value: Value, level?: number) => toJson(value, level),
+    fromJson: (text: string, shape: Shape) => read(() => fromJson(text, shape, dict)),
+    readFile: (path: string, l: number) => file(path, l, files => files.read(path).replace(/^\uFEFF/, "")),
+    writeFile: (path: string, text: string, l: number) => file(path, l, files => files.write(path, text)),
+    appendFile: (path: string, text: string, l: number) => file(path, l, files => files.append(path, text)),
+    removeFile: (path: string, l: number) => file(path, l, files => files.remove(path)),
+    exists: (path: string, l: number) => file(path, l, files => files.exists(path)),
+    listFolder: (path: string, l: number): Value[] => file(path, l, files => files.list(path)).sort(order),
+    makeFolder: (path: string, l: number) => file(path, l, files => files.makeFolder(path)),
+    args: (): Value[] => [...host.args ?? []],
+    env: (name: string) => host.env?.(name) ?? null,
+    wait(seconds: number, l: number) {
+      save();
+      if (seconds > 0) (host.wait ?? (() => missing("esperar", l)))(seconds * 1000);
+    },
+    exit(code: number): never {
+      save();
+      throw new NovaExit(code);
+    },
+    zone: (seconds: number) => -new Date(seconds * 1000).getTimezoneOffset() * 60,
+    randomInt: () => { const [a, b] = crypto.getRandomValues(new Uint32Array(2)); return (a & 0xFFFFF) * 2 ** 32 + b; },
+    curl(config: string, l: number): string {
+      save();
+      const result = host.curl ? host.curl(config) : missing("internet", l);
+      if ("problem" in result) throw new NovaFailure(result.problem);
+      return result.out;
+    },
+    share, equal, format, text, HIDDEN, order,
+    concat(a: List, b: List): List {
+      const all = [...a, ...b];
+      if (typeof all[0] === "object") for (const item of all) share(item);
+      return all;
+    },
+    sort: (list: List) => share([...list]).sort(compare),
+    sortBy(list: List, key: (x: Value) => Value): List {
+      const all = list.map(x => [key(x), x] as const);
+      return all.sort((a, b) => compare(a[0], b[0])).map(([, x]) => share(x));
+    },
+    sum: (list: number[], l: number) => list.reduce((a, b) => typeof a !== "number" ? b : Number.isInteger(a + b) ? (inRange(a + b) ? a + b : tooBig(l)) : a + b, 0),
+    extreme(list: List, sign: number): Value {
+      let best: Value | undefined;
+      for (const x of list) if (best === undefined || compare(x, best) * sign > 0) best = x;
+      return best ?? null;
+    },
+    slice(value: string | List, from: number, to: number): string | List {
+      const all: Value[] = typeof value === "string" ? [...value] : value;
+      const part = all.slice(Math.max(from, 0), Math.max(to, 0));
+      if (typeof value === "string") return part.join("");
+      for (const x of part) share(x);
+      return part;
+    },
+    position(where: string | List, what: Value): Value {
+      if (typeof where !== "string") {
+        const i = where.findIndex(v => equal(v, what));
+        return i < 0 ? null : i;
+      }
+      const i = where.indexOf(what as string);
+      return i < 0 ? null : [...where.slice(0, i)].length;
+    },
+    root: (n: number, l: number) => n >= 0 ? Math.sqrt(n) : fail("N402", "un número negativo no tiene raíz cuadrada", locations[l]),
+    power(base: number, exponent: number, l: number): number {
+      let [r, b, e] = [1, base, Math.abs(exponent)];
+      for (; e > 0; e = Math.floor(e / 2)) {
+        if (e % 2 === 1) r *= b;
+        if (e > 1) b *= b;
+      }
+      if (exponent < 0 && r === 0) fail("N402", "no se puede dividir por cero", locations[l]);
+      const value = exponent < 0 ? 1 / r : r;
+      return value - value === 0 ? value : fail("N402", "el resultado es demasiado grande", locations[l]);
+    },
+    upper: (text: string) => text.toUpperCase(),
+    plain: (text: string) => [...text].map(plain).join(""),
+    code: (text: string) => text.codePointAt(0) ?? 0,
+    letter(code: number): string {
+      if (code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) throw new NovaFailure(`el código ${code} no es de ninguna letra`);
+      return String.fromCodePoint(code);
+    },
+    step: (n: number, l: number) => n !== 0 ? n : fail("N404", "el paso no puede ser 0", locations[l], "usá un número positivo para contar hacia arriba, o negativo para contar hacia abajo"),
+    listening: () => listening,
+    listen(port: number, l: number) {
+      if (port < 1 || port > 65535) fail("N407", `el puerto ${port} no existe`, locations[l], "van de 1 a 65535; para probar se suele usar 3000");
+      listening = { port, l };
+    },
+    print: (value: Value) => host.print(format(value)),
+
+    /** Da una versión que se puede modificar sin afectar a otros datos. */
+    own(value: List | Dict | Struct): List | Dict | Struct {
+      if (!value.$s) return value;
+      if (value instanceof Dict) {
+        const copy = new Dict(value);
+        for (const item of copy.values()) share(item);
+        return copy;
+      }
+      if (!Array.isArray(value)) return (value as Struct).$copy();
+      const copy = value.slice();
+      if (typeof copy[0] === "object") for (const item of copy) share(item);
+      return copy;
+    },
+
+    exact: (n: number, l: number) => inRange(n) ? n : tooBig(l),
+    finite: (n: number, l: number) => n - n === 0 ? n : fail("N402", "el resultado es demasiado grande", locations[l]),
+    divisor: (n: number, l: number) => n === 0 ? fail("N402", "no se puede dividir por cero", locations[l], "comprobá antes que el divisor sea distinto de 0")
+      : n - n === 0 ? n : fail("N402", "el resultado es demasiado grande", locations[l]),
+
+    at(list: List, i: number, l: number): Value {
+      const value = list[i];
+      if (value !== undefined) return value;
+      fail("N404", `la posición ${format(i)} no existe`, locations[l],
+        list.length ? `la lista tiene ${list.length} ${list.length === 1 ? "elemento" : "elementos"}: posiciones de 0 a ${list.length - 1}` : "la lista está vacía");
+    },
+    dict,
+    get: (dict: Dict, key: string | number) => dict.get(key) ?? null,
+    need: (dict: Dict, key: string | number, l: number): Value => dict.get(key)
+      ?? fail("N404", `la clave ${format(key, true)} no existe`, locations[l], "ponele un valor antes, o comprobala con contiene(...)"),
+    fail(message: string): never { throw new NovaFailure(message); },
+    isFailure: (error: unknown) => error instanceof NovaFailure,
+    orElse<T>(work: () => T, fallback: () => T): T {
+      try {
+        return work();
+      } catch (error) {
+        if (error instanceof NovaFailure) return fallback();
+        throw error;
+      }
+    },
+    times: (n: number, l: number) => n >= 0 ? n
+      : fail("N404", `no se puede repetir ${format(n)} veces`, locations[l], "tiene que ser 0 o más"),
+    ready: (value: Value | undefined, name: string, l: number) => value !== undefined ? value
+      : fail("N401", `"${name}" todavía no tiene valor`, locations[l], "la acción se usó antes de la línea que lo declara: mové la declaración más arriba"),
+
+    size: (value: string | List | Dict) => typeof value === "string" ? [...value].length : value instanceof Dict ? value.size : value.length,
+    contains: (where: string | List | Dict, what: Value) => where instanceof Dict ? where.has(what as string) : typeof where === "string" ? where.includes(what as string) : where.some(v => equal(v, what)),
+    lower: (text: string) => text.toLowerCase(),
+    trim: (text: string) => text.trim(),
+    split: (text: string, separator: string): Value[] => separator ? text.split(separator) : [...text],
+    join: (list: string[], separator: string, l: number) => text(list.join(separator), l),
+    replace: (where: string, what: string, other: string, l: number) => what ? text(where.split(what).join(other), l) : where,
+    starts: (text: string, start: string) => text.startsWith(start),
+    ends: (text: string, end: string) => text.endsWith(end),
+
+    // Cada valor entra en el html según dónde cae. El html ya hecho entra tal cual.
+    escape: (value: Value) => escapeHtml(format(value)),
+    address: (value: Value) => escapeHtml(encodePercent(format(value))),
+
+    // Lo que usa la biblioteca
+    decode: decodePercent,
+    encode: encodePercent,
+    location: (text: string) => text.replace(/[^\x21-\x7e]|["<>\\^`{|}]/gu, encodePercent),
+    isWord: (text: string) => /^[\w!#$%&'*+.^`|~-]+$/.test(text),
+    isVisible: (text: string) => /^[\t\x20-\x7e]*$/.test(text),
+    badReply: (reason: string, l: number): never => fail("N408", reason, locations[l], "revisá lo que devuelve esta ruta"),
+    now: () => Math.floor(Date.now() / 1000),
+    secret: () => toBase64(random(32)).replace(/\+/g, "-").replace(/\//g, "_"),
+    hash(password: string, l: number): string {
+      const salt = random(16);
+      const { ln, r, p } = SCRYPT;
+      return `$scrypt$ln=${ln},r=${r},p=${p}$${toBase64(salt)}$${scrypt(password, salt, SCRYPT, l)}`;
+    },
+    verify(password: string, stored: string, l: number): boolean {
+      const [, ln, p, salt, key] = stored.match(/^\$scrypt\$ln=(1[0-7]),r=8,p=(\d)\$([A-Za-z\d+/]{22})\$([A-Za-z\d+/]{43})$/) ?? [];
+      if (!key || p === "0") return false;
+      const actual = scrypt(password, Uint8Array.from(atob(salt), c => c.charCodeAt(0)), { ln: Number(ln), r: 8, p: Number(p) }, l);
+      // Compara siempre todo: el tiempo que tarda no revela cuánto coincide.
+      let difference = 0;
+      for (let i = 0; i < key.length; i++) difference |= key.charCodeAt(i) ^ actual.charCodeAt(i);
+      return difference === 0;
+    },
+    // La mitad se aleja del cero: 2.5 → 3 y -2.5 → -3
+    round: (n: number, l: number) => {
+      const value = Math.sign(n) * Math.round(Math.abs(n));
+      return inRange(value) ? value : tooBig(l);
+    },
+    ask,
+    askNumber(kind: Kind, question: string, l: number): number {
+      const { parse, what, help } = KINDS[kind];
+      for (;;) {
+        const value = parse(ask(question, l));
+        if (value !== undefined) return value;
+        host.print(`Eso no es ${what}: ${help}.`);
+      }
+    },
+    number(kind: Kind, text: string): number {
+      const { parse, what } = KINDS[kind];
+      const value = parse(text);
+      if (value === undefined) throw new NovaFailure(`${JSON.stringify(text)} no es ${what}`);
+      return value;
+    },
+    isNumber: (kind: Kind, text: string) => KINDS[kind].parse(text) !== undefined,
+
+    // Si falla "requiere", la culpa es de quien llama. Si falla "asegura", de la acción.
+    requires: (action: string, text: string, names: string[], values: (Value | typeof HIDDEN)[], l: number) =>
+      fail("N501", `"${action}" requiere que se cumpla: ${text}`, locations[l],
+        names.length ? `revisá los valores; recibió ${names.map((n, i) => `${n} = ${clip(values[i])}`).join(", ")}` : undefined),
+    ensures: (action: string, text: string, result: Value | undefined, l: number) =>
+      fail("N502", `"${action}" no cumplió lo que asegura: ${text}`, locations[l],
+        result !== undefined ? `revisá la acción; devolvió ${clip(result)}` : "revisá la acción")
+  };
+}

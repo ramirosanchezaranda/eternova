@@ -1,0 +1,126 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { nodeHost } from "../src/node.js";
+import { NovaError, build, type Diagnostic, type ReadFile, type Reply, type Server } from "../src/index.js";
+
+export const program = (...lines: string[]) => lines.join("\n");
+
+/** Busca los archivos en memoria. */
+export const from = (files: Record<string, string>): ReadFile => path => Object.hasOwn(files, path) ? files[path] : undefined;
+
+const newFolder = () => mkdtempSync(join(tmpdir(), "eternova-"));
+
+function inside<T>(folder: string, work: () => T): T {
+  const home = process.cwd();
+  process.chdir(folder);
+  try {
+    return work();
+  } finally {
+    process.chdir(home);
+  }
+}
+
+/** Hace algo en una carpeta vacía: los programas de prueba pueden crear archivos sin ensuciar el proyecto. */
+export function inFolder<T>(work: () => T): T {
+  const folder = newFolder();
+  try {
+    return inside(folder, work);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+interface Options { answers?: string[]; files?: Record<string, string>; file?: string }
+
+/** Ejecuta un programa en una carpeta vacía y sin red: si escucha, le hace un pedido a "/" y guarda los errores que dé. */
+export const run = (source: string, options: Options = {}) => inFolder(() => runHere(source, options));
+
+function runHere(source: string, { answers = [], files = {}, file = "principal.nova" }: Options) {
+  const lines: string[] = [];
+  const { program, diagnostics, sources } = build(source, file, from(files));
+  if (program) {
+    try {
+      program.run({
+        ...nodeHost(d => diagnostics.push(d), line => lines.push(line)),
+        ask: () => answers.shift(),
+        serve: server => { visit(server, "GET /"); }
+      });
+    } catch (error) {
+      if (!(error instanceof NovaError)) throw error;
+      diagnostics.push(error.diagnostic);
+    }
+  }
+  return { lines, diagnostics, sources };
+}
+
+export interface Visit { headers?: Record<string, string>; form?: Record<string, string>; body?: string }
+
+/** Las cabeceras y el cuerpo que mandaría un navegador. En un formulario, "<gato.txt>miau" es un archivo. */
+export function payload({ headers = {}, form, body }: Visit): { headers: Record<string, string>; body?: string } {
+  if (!form) return { headers, body };
+  const fileOf = (value: string) => value.match(/^<([^>]+)>([\s\S]*)$/);
+  if (!Object.values(form).some(fileOf)) return { headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(form).toString() };
+  const parts = Object.entries(form).map(([name, value]) => {
+    const file = fileOf(value);
+    return `--limite\r\nContent-Disposition: form-data; name="${name}"${file ? `; filename="${file[1]}"\r\nContent-Type: text/plain` : ""}\r\n\r\n${file ? file[2] : value}\r\n`;
+  });
+  return { headers: { "content-type": "multipart/form-data; boundary=limite", ...headers }, body: `${parts.join("")}--limite--\r\n` };
+}
+
+/** Le hace un pedido al programa, como si llegara por la red: visit(server, "POST /ingresar", { form }). */
+export function visit(server: Server, route: string, options: Visit = {}): Reply & { header(name: string): string | undefined } {
+  const [method, target] = route.split(" ");
+  const { headers, body } = payload(options);
+  const reply = server.handle({ method, target, headers: Object.entries({ host: "localhost:3000", ...headers }), body: new TextEncoder().encode(body), ip: "127.0.0.1" });
+  return { ...reply, header: name => reply.headers.find(([n]) => n.toLowerCase() === name)?.[1] };
+}
+
+/** Inicia un programa que atiende rutas, en una carpeta propia, y devuelve cómo hacerle pedidos. */
+export function start(source: string, files: Record<string, string> = {}, file = "principal.nova") {
+  const problems: Diagnostic[] = [];
+  let server!: Server;
+  const { program, diagnostics } = build(source, file, from(files));
+  if (!program) throw new Error(diagnostics.map(d => `${d.code} ${d.location.file}:${d.location.line} ${d.message}`).join("\n"));
+  const folder = newFolder();
+  process.once("exit", () => rmSync(folder, { recursive: true, force: true }));
+  inside(folder, () => program.run({ ...nodeHost(d => problems.push(d), () => {}), serve: s => { server = s; } }));
+  return { problems, folder, visit: (route: string, options?: Visit) => inside(folder, () => visit(server, route, options)) };
+}
+
+export interface Example {
+  line: number;
+  source: string;
+  answers: string[];
+  /** Los demás archivos del documento, por nombre. */
+  files: Record<string, string>;
+  file?: string;
+  error?: string;
+  /** Lo que muestra o, si hay un pedido, lo que responde. */
+  output?: string;
+  request?: { route: string } & Visit;
+  /** En vez de ejecutarse, el programa pasa por una herramienta: "probar", "formatear" o "avisos". */
+  tool?: string;
+}
+
+/** Los bloques "nova" de un documento. Lo que sigue a "nova" dice cómo probarlos: ver docs/como-funciona.md. */
+export function examples(markdown: string): Example[] {
+  const files: Record<string, string> = {};
+  const blocks = [...markdown.matchAll(/^```(\S*) ?(.*)\n([\s\S]*?)^```$/gm)];
+  return blocks.flatMap(([, kind, options, text], i) => {
+    if (kind !== "nova") return [];
+    const option = (name: string) => options.match(new RegExp(`^${name}:? (.*)`))?.[1];
+    const [, route, sent = ""] = option("pedido")?.match(/^(\S+ \S+) ?(.*)$/) ?? [];
+    const json = /^[{[]/.test(sent);
+    const file = option("archivo");
+    if (file) files[file] = text;
+    return [{
+      line: markdown.slice(0, blocks[i].index).split("\n").length, source: text.trimEnd(), files, file,
+      answers: option("respuestas")?.split(" | ") ?? [],
+      error: option("error"),
+      output: blocks[i + 1]?.[1] === "salida" ? blocks[i + 1][3].trimEnd() : undefined,
+      tool: options.match(/^(probar|formatear|avisos)$/)?.[1],
+      request: route ? { route, form: sent && !json ? Object.fromEntries(new URLSearchParams(sent)) : undefined, ...(json && { body: sent, headers: { "content-type": "application/json" } }) } : undefined
+    }];
+  });
+}

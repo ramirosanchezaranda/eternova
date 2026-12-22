@@ -1,0 +1,144 @@
+import type { SourceLocation } from "../diagnostics.js";
+
+export type NovaType =
+  | "texto" | "entero" | "decimal" | "booleano" | "html"
+  | { list: NovaType }
+  | { struct: string; args?: NovaType[] }   // estructura u opciones, por su nombre
+  | { variable: string }                     // la A de "acción primero de A"
+  | { params: NovaType[]; returns: NovaType } // acción
+  | { key: NovaType; value: NovaType } // diccionario
+  | { optional: NovaType }
+  | "nada"         // acción que no devuelve valor
+  | "desconocido"; // lista vacía, o expresión que ya dio error
+
+interface Base { location: SourceLocation }
+
+export type BinaryOp =
+  | "+" | "-" | "*" | "/" | "%"
+  | "==" | "!=" | ">" | "<" | ">=" | "<="
+  | "y" | "o";
+
+export interface NameExpr extends Base { kind: "Name"; name: string }
+/** "callee" lo completa el revisor: el identificador de la acción. Sin él, es una acción incluida en el lenguaje. */
+export interface CallExpr extends Base { kind: "Call"; name: string; callee?: string; /** Qué es cada tipo variable en esta llamada. */ bound?: Record<string, NovaType>; args: Expression[]; /** Escrita con punto: valor.acción() */ dotted?: boolean }
+
+/** Dónde cae un valor dentro del html: decide cómo se lo protege. */
+export type Place = "html" | "texto" | "dirección";
+export interface HtmlValue { value: Expression; place: Place }
+
+export interface FieldValue extends Base { name: string; value: Expression }
+
+export interface DictEntry { key: Expression; value: Expression }
+
+/**
+ * Lo completa el revisor y lo usan los compiladores.
+ * "type" es el tipo del valor; "as", el del lugar donde se guarda, si hay que convertirlo.
+ */
+export type Expression = { type?: NovaType; as?: NovaType } & (
+  | (Base & { kind: "Literal"; value: string | number | boolean; decimal?: boolean })
+  | (Base & { kind: "Template"; parts: (string | Expression)[] })
+  | (Base & { kind: "Html"; parts: (string | HtmlValue)[] })
+  | (Base & { kind: "List"; items: Expression[] })
+  | (Base & { kind: "Dict"; entries: DictEntry[] })
+  | (Base & { kind: "Nothing" })
+  | (Base & { kind: "IfMissing" | "IfFails"; value: Expression; fallback: Expression })
+  | (Base & { kind: "Choose"; condition: Expression; then: Expression; otherwise: Expression })
+  | (Base & { kind: "Unary"; op: "-" | "no" | "hay"; operand: Expression })
+  | (Base & { kind: "Binary"; op: BinaryOp; left: Expression; right: Expression })
+  | (Base & { kind: "Index"; target: Expression; index: Expression })
+  | (Base & { kind: "Field"; target: Expression; name: string })
+  | (Base & { kind: "Create"; name: string; option?: string; fields: FieldValue[] })
+  | (Base & { kind: "Is"; value: Expression; option: string })
+  | (Base & { kind: "Lambda"; params: { name: string; location: SourceLocation }[]; body: Expression })
+  | (Base & { kind: "ActionValue"; id: string })
+  | (Base & { kind: "FromJson"; value: Expression; target: NovaType })
+  | (Base & { kind: "Apply"; target: Expression; args: Expression[] })
+  | NameExpr
+  | CallExpr
+);
+
+export interface Parameter extends Base { name: string; type: NovaType; default?: Expression }
+export interface Contract extends Base { condition: Expression; text: string }
+
+/** "GET /ver/{id}" es { method: "GET", path: ["ver", null] }: null es una parte que cambia. */
+export interface Route { method: string; path: (string | null)[] }
+
+export interface ActionNode extends Base {
+  kind: "Action";
+  name: string;
+  /** Nombre único entre todos los archivos. Lo completa el revisor. */
+  id: string;
+  /** Tipos variables: "acción primero de A(...)". */
+  variables: string[];
+  /** Solo en las rutas de "atender", que son acciones que reciben un pedido. */
+  route?: Route;
+  params: Parameter[];
+  returns: NovaType;
+  fails: boolean;
+  requires: Contract[];
+  ensures: Contract[];
+  body: Statement[];
+}
+
+export interface StructNode extends Base {
+  kind: "Struct";
+  name: string;
+  /** Nombre único entre todos los archivos. Lo completa el revisor. */
+  id: string;
+  variables: string[];
+  fields: Parameter[];
+}
+
+export interface OptionNode extends Base { name: string; fields: Parameter[] }
+export interface UnionNode extends Base {
+  kind: "Union";
+  name: string;
+  id: string;
+  variables: string[];
+  options: OptionNode[];
+}
+
+/** "caso tarjeta(cuotas: c):" o "caso "a", "b":" */
+export interface CaseNode extends Base {
+  options: { name: string; location: SourceLocation }[];
+  binds: { field: string; name: string; location: SourceLocation }[];
+  values: Expression[];
+  body: Statement[];
+}
+
+export type Statement =
+  | (Base & { kind: "Declare"; name: string; mutable: boolean; type?: NovaType; value: Expression; /** guardado en "archivo.json" */ saved?: { path: string; location: SourceLocation } })
+  | (Base & { kind: "Change"; target: Expression; value: Expression })
+  | (Base & { kind: "Append"; target: Expression; value: Expression })
+  | (Base & { kind: "Print"; value: Expression })
+  | (Base & { kind: "Return"; value?: Expression })
+  | (Base & { kind: "If"; condition: Expression; then: Statement[]; otherwise?: Statement[] })
+  | (Base & { kind: "IfPresent"; name: string; value: Expression; then: Statement[]; otherwise?: Statement[] })
+  | (Base & { kind: "Try"; body: Statement[]; error?: string; handler: Statement[] })
+  | (Base & { kind: "Fail"; value: Expression })
+  | (Base & { kind: "Remove"; target: Expression })
+  | (Base & { kind: "While"; condition: Expression; body: Statement[] })
+  | (Base & { kind: "Repeat"; count: Expression; body: Statement[] })
+  | (Base & { kind: "ForEach"; name: string; valueName?: string; list: Expression; body: Statement[] })
+  | (Base & { kind: "Count"; name: string; from: Expression; to: Expression; step?: Expression; body: Statement[] })
+  | (Base & { kind: "Break" | "Continue" })
+  | (Base & { kind: "Match"; value: Expression; cases: CaseNode[]; otherwise?: Statement[] })
+  | (Base & { kind: "Expression"; value: Expression })
+  | (Base & { kind: "Listen"; port: Expression })
+  | ActionNode
+  | StructNode
+  | UnionNode;
+
+/** usar a, b de "archivo.nova" */
+export interface UseNode extends Base {
+  names: { name: string; location: SourceLocation }[];
+  path: string;
+}
+
+export interface ProgramNode {
+  name?: string;
+  uses: UseNode[];
+  /** Tipos con nombre propio que aparecen en el código. El revisor cambia el nombre por el identificador. */
+  typeRefs: { name: string; type: { struct: string; args?: NovaType[] }; location: SourceLocation }[];
+  body: Statement[];
+}

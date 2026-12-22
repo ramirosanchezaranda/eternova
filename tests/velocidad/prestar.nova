@@ -1,0 +1,10 @@
+acción poner(xs: lista de entero, n: entero) devuelve lista de entero:
+  dato r = xs
+  agregar n a r
+  devolver r
+acción armar(n: entero) devuelve lista de entero:
+  dato xs: lista de entero = []
+  por cada i desde 1 hasta n:
+    cambiar xs a poner(xs, i)
+  devolver xs
+mostrar largo(armar(40000))

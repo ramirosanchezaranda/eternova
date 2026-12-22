@@ -1,0 +1,2496 @@
+# Especificación de eterNova 1.0
+
+Dice exactamente qué tiene que hacer eterNova, además de lo que ya hacía la 0.6, para estar completo. Es la referencia de los planes de [`docs/plans`](plans/README.md).
+
+**Los ejemplos son pruebas.** `npm run progreso` ejecuta todos los de este documento y dice qué porcentaje anda. Debajo del título, **✓ Hecho** quiere decir que esa sección anda en los dos motores: `npm test` la vigila para que no se rompa. Se escribe a mano, al terminarla.
+
+| Parte | Versión | Estado |
+|---|---|---|
+| [1. Escribir cómodo](#1-escribir-cómodo), [2. Tipos](#2-tipos-completos), [3. Datos](#3-datos-y-mundo-exterior), [6. Velocidad](#6-velocidad) | 0.9 | Anda; falta endurecerlo y explicarlo en el manual |
+| [4. Web](#4-web) | 0.10 | Por hacer |
+| [5. Herramientas](#5-herramientas) | 0.11 | Por hacer |
+| [7. Programas](#7-programas-de-la-10) | 1.0 | Por hacer |
+
+## Qué significa "completo"
+
+eterNova llega a la 1.0 cuando se cumplen las cuatro cosas:
+
+1. `npm run progreso` y `npm run progreso -- --nativo` dan **100%**.
+2. Los programas de la [parte 7](#7-programas-de-la-10) se escriben enteros en eterNova.
+3. Alguien que no conoce el proyecto lo instala con un comando, escribe un programa y lo publica siguiendo el manual.
+4. `npm test` y `npm run test:nativo` pasan en Windows y en Linux.
+
+### Lo que queda afuera
+
+Ningún lenguaje tiene todo. Esto no entra en la 1.0, a propósito:
+
+| Afuera | Por qué |
+|---|---|
+| Clases y herencia | `estructura`, `opciones` y las acciones con punto cubren lo mismo con menos reglas. |
+| Tareas a la vez (`async`, hilos) | Los pedidos se atienden de a uno. Simplifica mucho y alcanza para miles de pedidos por segundo. |
+| Paquetes de terceros | Primero tiene que haber gente que los escriba. Por ahora se comparte copiando archivos. |
+| Expresiones regulares | Son otro lenguaje adentro del lenguaje. `separar`, `posición` y `tramo` cubren lo común. |
+| WebSockets y video en vivo | Necesitan atender a muchos a la vez. |
+| Compilador escrito en eterNova | Lindo desafío, pero no le cambia nada a quien lo usa. |
+
+## Reglas generales
+
+- **No se rompe nada.** Todo programa de la 0.6 sigue andando igual. Las palabras nuevas valen como palabra del lenguaje solo en su lugar: un dato todavía puede llamarse `hasta`, `caso` u `opciones`. Hay dos excepciones: `según` pasa a ser palabra reservada, y lo que empieza con `_` deja de poder usarse desde otro archivo.
+- **Los dos motores muestran lo mismo**, letra por letra, errores incluidos.
+- **Cada error** tiene problema, solución y una explicación en `src/explain.ts`.
+- **Nada de paquetes:** ni en el JavaScript que se ejecuta ni en el Rust generado.
+- En los ejemplos, `nova error N311` quiere decir que el programa da ese error. Lo que sigue a `nova` se explica en [Cómo funciona](como-funciona.md#la-documentación-también-se-prueba).
+
+Errores nuevos:
+
+| Código | Título | Lo trae |
+|---|---|---|
+| N208 | Cortar o seguir fuera de un bucle | [1.3](#13-cortar-y-seguir) |
+| N209 | Valor por defecto no válido | [1.6](#16-valores-por-defecto) |
+| N311 | Casos incompletos o repetidos | [2.1](#21-opciones) |
+| N406 | Acá no se puede | [3.2](#32-archivos) |
+| N409 | Problema con los datos guardados | [3.3](#33-datos-guardados) |
+| N503 | No se cumplió una comprobación | [5.1](#51-pruebas) |
+| N601 | Aviso: algo que no se usa | [5.3](#53-avisos) |
+| N602 | Aviso: código que nunca se ejecuta | [5.3](#53-avisos) |
+| N603 | Aviso: un dato que podría ser fijo | [5.3](#53-avisos) |
+
+---
+
+## 1. Escribir cómodo
+
+Plan: [versión 0.9](plans/2026-12-22-0.9-cerrar-lo-adelantado.md).
+
+### 1.1 Varias líneas
+
+✓ Hecho
+
+Mientras haya un `(`, `[` o `{` sin cerrar, la instrucción sigue en la línea de abajo. También sigue si la línea de abajo está más adentro y empieza con un punto ([1.7](#17-llamar-con-punto)).
+
+- Las líneas que siguen van más adentro que la primera. La que empieza cerrando puede volver al nivel de la primera.
+- Adentro puede haber comentarios y renglones vacíos.
+- Se admite una coma de más antes de cerrar.
+- Si falta cerrar, el error N201 señala el signo que quedó abierto, no el final del archivo.
+- Un texto entre comillas sigue ocupando una sola línea. Para varias está el bloque `texto:`.
+
+```nova
+estructura Producto:
+  nombre: texto
+  precio: entero
+
+dato productos = [
+  Producto(nombre: "Pan", precio: 900), # el más pedido
+
+  Producto(
+    nombre: "Queso",
+    precio: 4000,
+  ),
+]
+mostrar largo(productos)
+mostrar productos[1].precio
+```
+
+```salida
+2
+4000
+```
+
+```nova
+dato stock = {
+  "Pan": 12,
+  "Queso": 3
+}
+acción hay_de(
+  nombre: texto,
+  mínimo: entero,
+) devuelve booleano:
+  devolver (stock[nombre] si falta 0) >= mínimo
+
+si (hay_de("Pan", 5)
+    y no hay_de("Queso", 5)):
+  mostrar "Falta queso"
+```
+
+```salida
+Falta queso
+```
+
+Una condición de `requiere` también puede ocupar varias líneas. El error la muestra en una sola:
+
+```nova error N501
+acción mitad(n: entero) devuelve decimal:
+  requiere (n > 0
+    y n < 100)
+  devolver n / 2
+mostrar mitad(200)
+```
+
+```nova error N201
+dato notas = [7, 9
+mostrar notas
+```
+
+```nova error N201
+dato notas = [
+  7,
+  9
+mostrar notas
+```
+
+### 1.2 Contar
+
+✓ Hecho
+
+`por cada i desde A hasta B:` recorre los enteros de A a B, **incluidos los dos**. `de a P` cambia el paso.
+
+- A, B y P son enteros y se calculan una sola vez, al empezar.
+- Sin `de a`, el paso es 1. Si A es mayor que B, no hace ninguna vuelta.
+- Con un paso negativo cuenta hacia abajo.
+- Un paso 0 da el error N404: `el paso no puede ser 0`.
+- `i` no se puede cambiar adentro del bucle.
+
+```nova
+por cada i desde 1 hasta 3:
+  mostrar i
+por cada i desde 10 hasta 1 de a -4:
+  mostrar i
+por cada i desde 0 hasta 10 de a 5:
+  mostrar i
+por cada i desde 5 hasta 1:
+  mostrar "nunca"
+```
+
+```salida
+1
+2
+3
+10
+6
+2
+0
+5
+10
+```
+
+Los límites se calculan una vez:
+
+```nova
+dato fin = 3
+por cada i desde 1 hasta fin:
+  cambiar fin a 100
+  mostrar i
+dato desde = 7
+mostrar desde
+```
+
+```salida
+1
+2
+3
+7
+```
+
+```nova error N404
+dato paso = 0
+por cada i desde 1 hasta 3 de a paso:
+  mostrar i
+```
+
+```nova error N304
+por cada i desde 1 hasta 3:
+  cambiar i a 5
+```
+
+```nova error N303
+por cada i desde 1 hasta 2.5:
+  mostrar i
+```
+
+### 1.3 Cortar y seguir
+
+✓ Hecho
+
+`cortar` termina el bucle más cercano. `seguir` pasa a la vuelta siguiente. Van solos en su línea.
+
+- Sirven en `mientras`, `repetir` y `por cada`.
+- Fuera de un bucle dan el error N208.
+- `mientras verdadero:` sin ningún `cortar` propio no termina nunca, así que después de él no hace falta `devolver`.
+
+```nova
+por cada n en [3, 8, 5, 9]:
+  si n == 5:
+    seguir
+  si n > 8:
+    cortar
+  mostrar n
+```
+
+```salida
+3
+8
+```
+
+Solo afectan al bucle más cercano, también adentro de `intentar`:
+
+```nova
+por cada i desde 1 hasta 3:
+  mientras verdadero:
+    intentar:
+      si entero("{i}") == 2:
+        cortar
+    si falla:
+      mostrar "nunca"
+    mostrar i
+    cortar
+```
+
+```salida
+1
+3
+```
+
+```nova
+por cada i desde 1 hasta 10 de a 3:
+  si i == 4:
+    seguir
+  mostrar i
+```
+
+```salida
+1
+7
+10
+```
+
+```nova
+acción primer_cuadrado_mayor(límite: entero) devuelve entero:
+  dato n = 1
+  mientras verdadero:
+    si n * n > límite:
+      devolver n * n
+    cambiar n a n + 1
+mostrar primer_cuadrado_mayor(50)
+```
+
+```salida
+64
+```
+
+```nova error N208
+acción probar():
+  cortar
+probar()
+```
+
+```nova error N306
+acción buscar() devuelve entero:
+  mientras verdadero:
+    cortar
+mostrar buscar()
+```
+
+### 1.4 Elegir un valor
+
+✓ Hecho
+
+`A si condición si no B` vale A o B. Solo se calcula el que corresponde.
+
+- Se pueden encadenar: `A si c1 si no B si c2 si no C`.
+- `sino` vale igual que `si no`.
+- A y B tienen que ser del mismo tipo, con las reglas de siempre: entero y decimal dan decimal; un valor y `nada` dan un opcional.
+- Tiene la misma prioridad que `si falta` y `si falla`: la más baja.
+
+```nova
+dato edad = 20
+mostrar "mayor" si edad >= 18 si no "menor"
+dato nota = 7
+mostrar "excelente" si nota > 8 si no "bien" si nota > 5 si no "a recuperar"
+mostrar "{"abierto" si edad > 30 sino "cerrado"}"
+mostrar (1 si edad > 30 si no 2.5) * 2
+```
+
+```salida
+mayor
+bien
+cerrado
+5
+```
+
+```nova
+dato divisor = 0
+mostrar 0 si divisor == 0 si no 10 / divisor
+dato apodo: opcional texto = "Anita" si divisor == 0 si no nada
+mostrar apodo si falta "sin apodo"
+```
+
+```salida
+0
+Anita
+```
+
+El valor elegido se copia, como siempre:
+
+```nova
+dato a = [1]
+dato b = a si verdadero si no [2]
+agregar 5 a b
+mostrar a
+mostrar b
+```
+
+```salida
+[1]
+[1, 5]
+```
+
+```nova error N303
+dato x = 1 si verdadero si no "dos"
+```
+
+```nova error N201
+dato x = 1 si verdadero
+```
+
+### 1.5 Textos y listas
+
+✓ Hecho
+
+**Recorrer un texto** da sus letras, una por una:
+
+```nova
+por cada letra en "añ🙂":
+  mostrar letra
+```
+
+```salida
+a
+ñ
+🙂
+```
+
+**Comparar textos** con `<`, `>`, `<=` y `>=` usa el orden de un diccionario en español: no importan las mayúsculas ni las tildes, y la `ñ` va después de la `n`. Si dos textos solo se diferencian en eso, decide el código de cada letra, así nunca quedan empatados dos textos distintos. El algoritmo está en el plan.
+
+```nova
+mostrar "ana" < "Beto"
+mostrar "árbol" < "azul"
+mostrar "nube" < "ñandú"
+mostrar "ñandú" < "oso"
+mostrar "Ana" == "ana"
+mostrar "Ana" < "ana"
+mostrar "casa" < "casamiento"
+mostrar "10" < "9"
+```
+
+```salida
+verdadero
+verdadero
+verdadero
+verdadero
+falso
+verdadero
+verdadero
+verdadero
+```
+
+**Sumar listas** con `+` da una lista nueva. Las dos guardan el mismo tipo:
+
+```nova
+dato pares = [2, 4]
+dato todos = [1] + pares + []
+agregar 9 a todos
+mostrar todos
+mostrar pares
+```
+
+```salida
+[1, 2, 4, 9]
+[2, 4]
+```
+
+Adentro de la lista nueva también vale la regla de copiar:
+
+```nova
+dato filas = [[1]]
+dato más = filas + [[2]]
+agregar 7 a más[0]
+mostrar más
+mostrar filas
+```
+
+```salida
+[[1, 7], [2]]
+[[1]]
+```
+
+```nova error N303
+mostrar [1] + ["a"]
+```
+
+```nova error N303
+dato pares = [2, 4]
+mostrar [1.5] + pares
+```
+
+```nova error N303
+mostrar "a" < 1
+```
+
+### 1.6 Valores por defecto
+
+✓ Hecho
+
+Un parámetro o un campo puede tener un valor por defecto. Quien no lo escribe recibe ese.
+
+- El valor es uno escrito ahí mismo: número, texto sin llaves, `verdadero`, `falso`, `nada`, una estructura o una opción creada con esos valores, o listas y diccionarios de ellos. Otra cosa da N209.
+- Los parámetros con valor por defecto van al final. Si no, N209.
+- En las estructuras puede ir en cualquier campo.
+- Desde JavaScript (`load`) siempre se pasan todos los valores de una acción.
+
+```nova
+acción saludar(nombre: texto, saludo: texto = "Hola", veces: entero = 1):
+  repetir veces veces:
+    mostrar "{saludo}, {nombre}"
+saludar("Ana")
+saludar("Leo", "Chau")
+saludar("Zoe", "Ey", 2)
+```
+
+```salida
+Hola, Ana
+Chau, Leo
+Ey, Zoe
+Ey, Zoe
+```
+
+```nova
+estructura Config:
+  puerto: entero = 3000
+  nombre: texto
+  etiquetas: lista de texto = []
+  apodo: opcional texto = nada
+  margen: decimal = -2
+
+dato c = Config(nombre: "web")
+agregar "nueva" a c.etiquetas
+mostrar c
+mostrar Config(nombre: "otra", puerto: 80)
+```
+
+```salida
+Config(puerto: 3000, nombre: "web", etiquetas: ["nueva"], apodo: nada, margen: -2)
+Config(puerto: 80, nombre: "otra", etiquetas: [], apodo: nada, margen: -2)
+```
+
+```nova error N209
+dato base = 5
+acción sumar(a: entero, b: entero = base) devuelve entero:
+  devolver a + b
+mostrar sumar(1)
+```
+
+```nova error N209
+acción mal(a: entero = 1, b: entero):
+  mostrar a + b
+mal(1, 2)
+```
+
+```nova error N303
+acción mal(a: entero = "uno"):
+  mostrar a
+mal()
+```
+
+```nova error N305
+acción saludar(nombre: texto, saludo: texto = "Hola"):
+  mostrar "{saludo}, {nombre}"
+saludar()
+```
+
+### 1.7 Llamar con punto
+
+✓ Hecho
+
+`valor.acción(a, b)` es otra forma de escribir `acción(valor, a, b)`. Sirve con las acciones tuyas, las incluidas y las de la biblioteca, y permite leer una cadena de pasos de izquierda a derecha.
+
+- El valor de la izquierda es el primer parámetro.
+- Si la estructura tiene un campo con ese nombre que guarda una acción, se usa el campo ([2.3](#23-acciones-como-valores)).
+- También sirve como instrucción: `ana.saludar()`.
+
+```nova
+estructura Persona:
+  nombre: texto
+  edad: entero
+
+acción saludar(p: Persona, saludo: texto = "Hola"):
+  mostrar "{saludo}, {p.nombre}"
+
+acción cumplir(p: Persona) devuelve Persona:
+  dato otra = p
+  cambiar otra.edad a p.edad + 1
+  devolver otra
+
+dato ana = Persona(nombre: "Ana", edad: 30)
+ana.saludar()
+ana.cumplir().cumplir().saludar("Chau")
+mostrar ana.cumplir().edad
+mostrar ana.nombre.largo()
+mostrar " Hola ".recortar().minúsculas()
+mostrar [1, 2].largo()
+```
+
+```salida
+Hola, Ana
+Chau, Ana
+31
+3
+hola
+2
+```
+
+Una cadena larga se puede cortar antes de cada punto:
+
+```nova
+fijo limpio = "  Hola, Mundo  "
+  .recortar()
+  # los comentarios no molestan
+  .minúsculas()
+  .reemplazar(",", "")
+mostrar limpio
+```
+
+```salida
+hola mundo
+```
+
+```nova error N301
+dato edad = 30
+mostrar edad.duplicar()
+```
+
+```nova error N303
+acción doble(n: entero) devuelve entero:
+  devolver n * 2
+mostrar "hola".doble()
+```
+
+### 1.8 Nombres privados
+
+✓ Hecho
+
+Un nombre que empieza con `_` solo se puede usar en su archivo. Traerlo con `usar` da N301, y la explicación dice que es privado.
+
+```nova archivo: caja.nova
+dato _saldo = 100
+
+acción saldo() devuelve entero:
+  devolver _saldo
+
+acción sacar(monto: entero):
+  requiere monto <= _saldo
+  cambiar _saldo a _saldo - monto
+```
+
+```nova
+usar saldo, sacar de "caja.nova"
+sacar(30)
+mostrar saldo()
+```
+
+```salida
+70
+```
+
+```nova error N301
+usar _saldo de "caja.nova"
+mostrar _saldo
+```
+
+### 1.9 Campos con cualquier nombre
+
+✓ Hecho
+
+Los campos de una estructura pueden llamarse como palabras del lenguaje, porque van siempre después de un punto o antes de `:`. Así se puede escribir `p.x` y `p.y`.
+
+- Un dato, un parámetro o una acción siguen sin poder (N204).
+- Lo mismo vale para los datos de una opción ([2.1](#21-opciones)). En un `caso` hay que darles otro nombre: `caso punto(x, y: alto):`.
+
+```nova
+estructura Punto:
+  x: decimal
+  y: decimal
+
+dato p = Punto(x: 1, y: 2)
+cambiar p.y a p.y + 5
+mostrar p
+mostrar p.x + p.y
+```
+
+```salida
+Punto(x: 1, y: 7)
+8
+```
+
+```nova error N204
+dato y = 2
+```
+
+---
+
+## 2. Tipos completos
+
+Plan: [versión 0.9](plans/2026-12-22-0.9-cerrar-lo-adelantado.md).
+
+### 2.1 Opciones
+
+✓ Hecho
+
+`opciones` define un tipo que puede ser una de varias cosas. Cada una puede llevar sus propios datos.
+
+- Se definen en el nivel principal, como las estructuras, y se traen de otro archivo con `usar`.
+- Una opción puede ser el valor por defecto de un campo: `estado: Estado = Estado.pendiente`. Una estructura con todos sus campos escritos, también.
+- Se crean con el nombre del tipo, un punto y la opción: `Pago.efectivo`, `Pago.tarjeta(cuotas: 3)`. Los datos van por nombre, se completan todos y pueden tener valor por defecto.
+- Al mostrarlas se ve la opción sin el nombre del tipo: `tarjeta(cuotas: 3)`.
+- Dos son iguales si son la misma opción con los mismos datos.
+- No se modifican por partes: se guarda una nueva.
+- Pueden contenerse a sí mismas, si alguna opción permite terminar. Si no, N308.
+
+```nova
+opciones Pago:
+  efectivo
+  tarjeta(número: texto, cuotas: entero = 1)
+
+dato pago = Pago.efectivo
+mostrar pago
+cambiar pago a Pago.tarjeta(número: "4417", cuotas: 3)
+mostrar pago
+mostrar pago == Pago.tarjeta(cuotas: 3, número: "4417")
+mostrar [Pago.efectivo, Pago.tarjeta(número: "1")]
+```
+
+```salida
+efectivo
+tarjeta(número: "4417", cuotas: 3)
+verdadero
+[efectivo, tarjeta(número: "1", cuotas: 1)]
+```
+
+**`según`** elige qué hacer. Cada `caso` nombra una opción y, entre paréntesis, los datos que quiere usar:
+
+- Tienen que estar **todas** las opciones, o un `si no:` al final. Si falta una, N311 dice cuál. Si están todas y sobra el `si no`, también es N311.
+- Un `caso` puede juntar varias opciones con coma, pero entonces no puede traer datos.
+- Con `caso tarjeta(cuotas: c)` el dato se llama `c`: sirve si `cuotas` ya existe.
+- Lo que trae un caso no se puede cambiar.
+- `cortar` y `seguir` adentro de un `según` se refieren al bucle que lo contiene.
+
+```nova
+opciones Pago:
+  efectivo
+  tarjeta(número: texto, cuotas: entero)
+  transferencia(banco: texto)
+
+acción describir(pago: Pago) devuelve texto:
+  según pago:
+    caso efectivo:
+      devolver "en efectivo"
+    caso tarjeta(cuotas):
+      devolver "en {cuotas} cuotas"
+    caso transferencia(banco: b):
+      devolver "desde {b}"
+
+mostrar describir(Pago.efectivo)
+mostrar describir(Pago.tarjeta(número: "4417", cuotas: 3))
+mostrar describir(Pago.transferencia(banco: "Nación"))
+```
+
+```salida
+en efectivo
+en 3 cuotas
+desde Nación
+```
+
+`es` pregunta por una sola opción:
+
+```nova
+opciones Estado:
+  pendiente
+  pagado(monto: entero)
+  cancelado
+
+dato total = 0
+por cada e en [Estado.pagado(monto: 10), Estado.cancelado, Estado.pendiente, Estado.pagado(monto: 5)]:
+  si e es cancelado:
+    seguir
+  según e:
+    caso pagado(monto):
+      cambiar total a total + monto
+    caso pendiente, cancelado:
+      cortar
+mostrar total
+mostrar Estado.pendiente es pendiente y no (Estado.pendiente es pagado)
+```
+
+```salida
+10
+verdadero
+```
+
+Con textos, números y booleanos, los casos son valores escritos. Hace falta el `si no`, salvo con los booleanos si están los dos:
+
+```nova
+acción tipo_de_día(día: texto) devuelve texto:
+  según día:
+    caso "sábado", "domingo":
+      devolver "descanso"
+    si no:
+      devolver "trabajo"
+mostrar tipo_de_día("domingo")
+mostrar tipo_de_día("lunes")
+
+según 3 > 2:
+  caso verdadero:
+    mostrar "sí"
+  caso falso:
+    mostrar "no"
+según -1:
+  caso -1, 1:
+    mostrar "uno"
+  si no:
+    mostrar "otro"
+```
+
+```salida
+descanso
+trabajo
+sí
+uno
+```
+
+Una opción se puede contener a sí misma:
+
+```nova
+opciones Cuenta:
+  número(valor: decimal)
+  suma(a: Cuenta, b: Cuenta)
+  producto(a: Cuenta, b: Cuenta)
+
+acción calcular(c: Cuenta) devuelve decimal:
+  según c:
+    caso número(valor):
+      devolver valor
+    caso suma(a, b):
+      devolver calcular(a) + calcular(b)
+    caso producto(a, b):
+      devolver calcular(a) * calcular(b)
+
+fijo c = Cuenta.suma(a: Cuenta.número(valor: 2), b: Cuenta.producto(a: Cuenta.número(valor: 3), b: Cuenta.número(valor: 4)))
+mostrar calcular(c)
+mostrar c
+```
+
+```salida
+14
+suma(a: número(valor: 2), b: producto(a: número(valor: 3), b: número(valor: 4)))
+```
+
+```nova
+opciones Estado:
+  pendiente
+  pagado(x: entero, y: entero = 1)
+estructura Pedido:
+  cliente: texto
+  estado: Estado = Estado.pendiente
+dato p = Pedido(cliente: "Ana")
+mostrar p
+cambiar p.estado a Estado.pagado(x: 5)
+según p.estado:
+  caso pagado(x, y: otro):
+    mostrar x + otro
+  caso pendiente:
+    mostrar "nunca"
+```
+
+```salida
+Pedido(cliente: "Ana", estado: pendiente)
+6
+```
+
+```nova error N311
+opciones Luz:
+  roja
+  amarilla
+  verde
+dato luz = Luz.roja
+según luz:
+  caso roja:
+    mostrar "Frená"
+  caso verde:
+    mostrar "Seguí"
+```
+
+```nova error N311
+según "a":
+  caso "a":
+    mostrar 1
+  caso "a":
+    mostrar 2
+  si no:
+    mostrar 3
+```
+
+```nova error N311
+opciones Luz:
+  roja
+  verde
+según Luz.roja:
+  caso roja:
+    mostrar 1
+  caso verde:
+    mostrar 2
+  si no:
+    mostrar 3
+```
+
+```nova error N307
+opciones Luz:
+  roja
+  verde
+mostrar Luz.azul
+```
+
+```nova error N307
+opciones Pago:
+  tarjeta(cuotas: entero)
+mostrar Pago.tarjeta
+```
+
+```nova error N308
+opciones Nodo:
+  rama(izquierda: Nodo, derecha: Nodo)
+```
+
+```nova error N303
+opciones Luz:
+  roja
+  verde
+mostrar 5 es roja
+```
+
+### 2.2 Tipos variables
+
+✓ Hecho
+
+`de A` después del nombre hace que una acción sirva para cualquier tipo. `A` es un nombre que elegís vos y vale adentro de esa definición.
+
+- Con dos, se escribe `de A a B`, como en `diccionario de texto a entero`. No hay más de dos.
+- El tipo se deduce de los valores que se pasan. No se escribe al llamar.
+- Cada variable tiene que aparecer en algún parámetro. Si no, N203.
+- Con un valor de tipo `A` se puede: guardarlo, pasarlo, devolverlo, mostrarlo y compararlo con `==`. Nada más: `A` puede ser cualquier tipo. Otra cosa da N303.
+- `A` no puede ser una acción. Tampoco un opcional, si la acción usa `opcional A` o `diccionario de ... a A`.
+
+```nova
+acción repetido de A(valor: A, veces: entero) devuelve lista de A:
+  dato r: lista de A = []
+  repetir veces veces:
+    agregar valor a r
+  devolver r
+
+acción primero de A(xs: lista de A) devuelve opcional A:
+  si largo(xs) == 0:
+    devolver nada
+  devolver xs[0]
+
+mostrar repetido("ja", 3)
+mostrar repetido([1], 2)
+mostrar (primero([4, 5]) si falta 0) + 1
+mostrar primero(["a"]) si falta "vacía"
+```
+
+```salida
+["ja", "ja", "ja"]
+[[1], [1]]
+5
+a
+```
+
+```nova
+acción invertir_claves de A a B(d: diccionario de texto a A, otro: B) devuelve lista de A:
+  dato r: lista de A = []
+  por cada _, valor en d:
+    si valor == valor:
+      agregar valor a r
+  mostrar "{otro}"
+  devolver r
+mostrar invertir_claves({"x": 1.5, "y": 2}, verdadero)
+```
+
+```salida
+verdadero
+[1.5, 2]
+```
+
+```nova error N303
+acción sumar de A(a: A, b: A) devuelve A:
+  devolver a + b
+mostrar sumar(1, 2)
+```
+
+```nova error N303
+acción iguales de A(a: A, b: A) devuelve booleano:
+  devolver a == b
+mostrar iguales(1, "1")
+```
+
+```nova error N203
+acción vacía de A() devuelve lista de A:
+  devolver []
+```
+
+### 2.3 Acciones como valores
+
+✓ Hecho
+
+Una acción se puede guardar, pasar y devolver. Su tipo se escribe `acción(texto, entero) devuelve booleano`; si no devuelve nada, `acción(texto)`.
+
+Hay dos formas de obtener una:
+
+- El **nombre** de una acción tuya, sin paréntesis: `es_mayor`.
+- **`con x: cuenta`**, que crea una en el momento: recibe `x` y devuelve la cuenta. Con varios datos, `con a, b: a + b`. El cuerpo es una sola expresión.
+
+Reglas:
+
+- El nombre solo vale como acción donde se espera una. En otro lado sigue dando N301 (`es una acción: se usa así: doble(...)`), que es lo que ayuda a quien se olvidó los paréntesis.
+- Los tipos de `con` se deducen del lugar donde se usa. Si no hay de dónde deducirlos, N303 pide escribirlos.
+- `con` se lleva una **copia** de los datos locales que nombra. Los del nivel principal los lee en el momento.
+- No sirven como valor las acciones que pueden fallar, las que tienen `de A` y las incluidas en el lenguaje: se envuelven con `con x: ...`. Usarlas igual da N303.
+- No se comparan con `==` y no se ponen en el html. Al mostrarlas se ve `acción`.
+- Si el campo de una estructura guarda una acción, se llama con punto: `botón.al_tocar("hola")`.
+- Si no se cumple el `requiere` de una acción usada como valor, el error señala dónde se pasó.
+
+```nova
+acción aplicar(xs: lista de entero, f: acción(entero) devuelve entero) devuelve lista de entero:
+  dato r: lista de entero = []
+  por cada x en xs:
+    agregar f(x) a r
+  devolver r
+
+acción doble(n: entero) devuelve entero:
+  devolver n * 2
+
+mostrar aplicar([1, 2, 3], doble)
+mostrar aplicar([1, 2, 3], con n: n * n)
+fijo sumar: acción(entero, entero) devuelve entero = con a, b: a + b
+mostrar sumar(2, 3)
+mostrar sumar
+```
+
+```salida
+[2, 4, 6]
+[1, 4, 9]
+5
+acción
+```
+
+`con` copia lo local y lee en el momento lo del nivel principal:
+
+```nova
+dato extra = 10
+
+acción sumador(cuánto: entero) devuelve acción(entero) devuelve entero:
+  dato base = cuánto
+  fijo f: acción(entero) devuelve entero = con n: n + base + extra
+  cambiar base a 1000
+  devolver f
+
+fijo más_cinco = sumador(5)
+mostrar más_cinco(1)
+cambiar extra a 0
+mostrar más_cinco(1)
+```
+
+```salida
+16
+6
+```
+
+```nova
+estructura Botón:
+  nombre: texto
+  al_tocar: acción(texto)
+
+acción avisar(quién: texto):
+  mostrar "Tocó {quién}"
+
+dato b = Botón(nombre: "Enviar", al_tocar: avisar)
+b.al_tocar("Ana")
+dato cuentas: lista de acción(entero) devuelve entero = [con n: n + 1, con n: n * 10]
+mostrar cuentas[1](4)
+por cada f en cuentas:
+  mostrar f(1)
+```
+
+```salida
+Tocó Ana
+40
+2
+10
+```
+
+Junto con los tipos variables:
+
+```nova
+acción convertir de A a B(xs: lista de A, f: acción(A) devuelve B) devuelve lista de B:
+  dato r: lista de B = []
+  por cada x en xs:
+    agregar f(x) a r
+  devolver r
+
+mostrar ["Ana", "Leandro"].convertir(con t: t.largo())
+mostrar [1, 2].convertir(con n: "n{n}")
+mostrar [1, 2].convertir(con n: [n, n]).convertir(con par: par.largo())
+```
+
+```salida
+[3, 7]
+["n1", "n2"]
+[2, 2]
+```
+
+```nova error N303
+fijo f = con n: n + 1
+```
+
+```nova error N303
+acción leer(t: texto) devuelve entero o falla:
+  devolver entero(t)
+fijo f: acción(texto) devuelve entero = leer
+```
+
+```nova error N501
+acción mitad(n: entero) devuelve entero:
+  requiere n % 2 == 0
+  devolver cociente(n, 2)
+fijo f: acción(entero) devuelve entero = mitad
+mostrar f(3)
+```
+
+```nova error N303
+acción aplicar(f: acción(entero) devuelve entero):
+  mostrar f(1)
+aplicar(con a, b: a)
+```
+
+```nova error N403
+dato f: acción(entero) devuelve entero = con n: n
+cambiar f a con n: f(n) + 1
+mostrar f(1)
+```
+
+### 2.4 Estructuras y opciones con tipos variables
+
+✓ Hecho
+
+`estructura Caja de A:` y `opciones Resultado de A a B:` sirven para cualquier tipo. El tipo completo se escribe `Caja de entero` o `Resultado de texto a entero`.
+
+- Al crearlas, el tipo se deduce de los campos o del lugar donde se guardan. Si no alcanza, N303.
+- Cada variable tiene que aparecer en algún campo. Si no, N203.
+
+```nova
+estructura Pila de A:
+  elementos: lista de A = []
+
+acción apilar de A(p: Pila de A, valor: A) devuelve Pila de A:
+  dato otra = p
+  agregar valor a otra.elementos
+  devolver otra
+
+acción tope de A(p: Pila de A) devuelve opcional A:
+  fijo n = largo(p.elementos)
+  devolver nada si n == 0 si no p.elementos[n - 1]
+
+dato p: Pila de texto = Pila()
+cambiar p a p.apilar("a").apilar("b")
+mostrar p
+mostrar p.tope() si falta "vacía"
+```
+
+```salida
+Pila(elementos: ["a", "b"])
+b
+```
+
+```nova
+opciones Árbol de A:
+  hoja
+  rama(izquierda: Árbol de A, valor: A, derecha: Árbol de A)
+
+acción contar de A(árbol: Árbol de A) devuelve entero:
+  según árbol:
+    caso hoja:
+      devolver 0
+    caso rama(izquierda, derecha):
+      devolver contar(izquierda) + 1 + contar(derecha)
+
+dato todo: Árbol de entero = Árbol.hoja
+por cada n desde 1 hasta 3:
+  cambiar todo a Árbol.rama(izquierda: todo, valor: n, derecha: Árbol.hoja)
+mostrar contar(todo)
+```
+
+```salida
+3
+```
+
+```nova
+estructura Par de A a B:
+  uno: A
+  otro: B
+
+fijo p = Par(uno: "edad", otro: 30)
+mostrar p.otro + 1
+fijo pares: lista de Par de texto a entero = [p]
+mostrar pares[0].uno
+```
+
+```salida
+31
+edad
+```
+
+```nova error N303
+estructura Caja de A:
+  cosas: lista de A = []
+dato c = Caja()
+```
+
+```nova error N203
+estructura Caja de A:
+  nombre: texto
+```
+
+```nova error N303
+estructura Caja de A:
+  valor: A
+dato c: Caja de texto = Caja(valor: 5)
+```
+
+### 2.5 Listas
+
+✓ Hecho
+
+`usar filtrar, convertir de "listas"`. Todas devuelven algo nuevo: ninguna modifica la lista que recibe.
+
+| Acción | Qué da |
+|---|---|
+| `filtrar(xs, cumple)` | Los elementos que cumplen |
+| `convertir(xs, f)` | Una lista con el resultado de cada uno |
+| `acumular(xs, inicial, f)` | Un solo valor: `f(acumulado, x)` con cada uno |
+| `buscar(xs, cumple)` | El primero que cumple, opcional |
+| `alguno(xs, cumple)`, `todos(xs, cumple)` | Un booleano |
+| `contar(xs, cumple)` | Cuántos cumplen |
+| `ordenar(xs)` | De menor a mayor. Solo enteros, decimales y textos |
+| `ordenar_por(xs, clave)` | De menor a mayor según lo que devuelve `clave` |
+| `invertir(xs)` | Al revés |
+| `tramo(xs, desde, hasta)` | Desde una posición hasta otra, **sin incluir** la última. También con textos |
+| `posición(xs, x)` | Dónde está por primera vez, opcional. También con textos |
+| `suma(xs)` | La suma. De enteros da entero |
+| `mayor(xs)`, `menor(xs)` | Opcional, porque la lista puede estar vacía |
+| `sin_repetir(xs)` | Deja el primero de cada uno |
+| `agrupar(xs, clave)` | Un diccionario de texto a lista |
+
+- El orden es estable: dos elementos iguales quedan como estaban.
+- `tramo` no falla: si los límites se pasan, da lo que haya.
+- `posición` y `tramo` cuentan letras, no bytes.
+
+```nova
+usar filtrar, convertir, acumular, buscar, alguno, todos, contar de "listas"
+
+estructura Persona:
+  nombre: texto
+  edad: entero
+
+fijo personas = [
+  Persona(nombre: "Ana", edad: 30),
+  Persona(nombre: "Leo", edad: 12),
+  Persona(nombre: "Zoe", edad: 41),
+]
+mostrar personas.filtrar(con p: p.edad >= 18).convertir(con p: p.nombre)
+mostrar personas.acumular(0, con total, p: total + p.edad)
+si hay menor = personas.buscar(con p: p.edad < 18):
+  mostrar menor.nombre
+mostrar personas.alguno(con p: p.edad > 40)
+mostrar personas.todos(con p: p.edad > 18)
+mostrar personas.contar(con p: p.edad > 18)
+```
+
+```salida
+["Ana", "Zoe"]
+83
+Leo
+verdadero
+falso
+2
+```
+
+```nova
+usar ordenar, ordenar_por, invertir, tramo, posición, suma, mayor, menor, sin_repetir, agrupar de "listas"
+
+mostrar ordenar([3, 1, 2])
+mostrar ordenar(["oso", "Ñandú", "árbol", "nube"])
+mostrar ["aaa", "b", "cc", "d"].ordenar_por(con t: largo(t))
+mostrar invertir([1, 2, 3])
+mostrar tramo([10, 20, 30, 40], 1, 3)
+mostrar tramo("añ🙂o", 1, 3)
+mostrar tramo([1, 2], -5, 99)
+mostrar tramo([1, 2], 2, 1)
+mostrar posición(["a", "b", "b"], "b") si falta -1
+mostrar posición("añ🙂o", "o") si falta -1
+mostrar posición([1], 5) si falta -1
+mostrar suma([1, 2, 3])
+mostrar suma([0.5, 1])
+mostrar mayor([3, 9, 2]) si falta 0
+mostrar menor(["pera", "Ajo"]) si falta ""
+mostrar sin_repetir([1, 2, 1, 3, 2])
+mostrar agrupar(["ana", "leo", "alma"], con t: tramo(t, 0, 1))
+dato vacía: lista de entero = []
+mostrar suma(vacía)
+mostrar mayor(vacía) si falta -1
+```
+
+```salida
+[1, 2, 3]
+["árbol", "nube", "Ñandú", "oso"]
+["b", "d", "cc", "aaa"]
+[3, 2, 1]
+[20, 30]
+ñ🙂
+[1, 2]
+[]
+1
+3
+-1
+6
+1.5
+9
+Ajo
+[1, 2, 3]
+{"a": ["ana", "alma"], "l": ["leo"]}
+0
+-1
+```
+
+```nova error N303
+usar ordenar de "listas"
+mostrar ordenar([verdadero, falso])
+```
+
+### 2.6 Textos y números
+
+✓ Hecho
+
+Los textos admiten una secuencia más: `\r`, el retorno de carro que usan los archivos de Windows.
+
+`usar mayúsculas de "textos"`:
+
+| Acción | Qué da |
+|---|---|
+| `mayúsculas(t)` | Todo en mayúsculas |
+| `sin_tildes(t)` | `"Ñandú árbol"` → `"Nandu arbol"` |
+| `repetir_texto(t, veces)` | El texto varias veces |
+| `completar(t, ancho, relleno)` | Agrega adelante hasta llegar al ancho: `completar("7", 3, "0")` → `"007"` |
+| `renglones(t)` | Lista con cada renglón, sin el vacío del final |
+| `código_de(letra)` | Su número en Unicode |
+| `letra_de(código)` | La letra de ese número. Puede fallar |
+
+`usar raíz de "números"`:
+
+| Acción | Qué da |
+|---|---|
+| `absoluto(n)`, `máximo(a, b)`, `mínimo(a, b)` | De enteros dan entero |
+| `piso(n)`, `techo(n)` | El entero de abajo, o el de arriba |
+| `raíz(n)` | Raíz cuadrada. Requiere `n >= 0` |
+| `potencia(base, exponente)` | Con exponente entero. De un decimal o con exponente negativo da decimal |
+| `con_formato(n, decimales)` | `"1.234,50"`: como se escribe en español |
+| `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` | En radianes. El último dígito puede variar entre motores |
+| `pi` | 3.14159265358979 |
+
+```nova
+usar mayúsculas, sin_tildes, repetir_texto, completar, renglones, código_de, letra_de de "textos"
+
+mostrar mayúsculas("añil")
+mostrar sin_tildes("Ñandú árbol")
+mostrar repetir_texto("ab", 3)
+mostrar completar("7", 3, "0")
+mostrar completar("1234", 3, "0")
+mostrar renglones("a\nb\n")
+mostrar código_de("ñ")
+mostrar letra_de(241) si falla "?"
+mostrar letra_de(-1) si falla "?"
+```
+
+```salida
+AÑIL
+Nandu arbol
+ababab
+007
+1234
+["a", "b"]
+241
+ñ
+?
+```
+
+```nova
+usar absoluto, máximo, mínimo, piso, techo, raíz, potencia, con_formato, pi de "números"
+
+mostrar absoluto(-5)
+mostrar absoluto(-2.5)
+mostrar máximo(3, 9)
+mostrar mínimo(3, 2.5)
+mostrar piso(-2.5)
+mostrar techo(2.1)
+mostrar raíz(2)
+mostrar potencia(2, 10)
+mostrar potencia(2, -1)
+mostrar potencia(1.5, 2)
+mostrar con_formato(1234567.891, 2)
+mostrar con_formato(-0.5, 0)
+mostrar con_formato(1000, 0)
+mostrar pi
+```
+
+```salida
+5
+2.5
+9
+2.5
+-3
+3
+1.4142135623731
+1024
+0.5
+2.25
+1.234.567,89
+-1
+1.000
+3.14159265358979
+```
+
+---
+
+## 3. Datos y mundo exterior
+
+Plan: [versión 0.9](plans/2026-12-22-0.9-cerrar-lo-adelantado.md).
+
+### 3.1 JSON
+
+✓ Hecho
+
+`usar a_json, de_json de "json"`.
+
+- `a_json(valor)` da el texto en una línea. `a_json_legible(valor)` lo da con dos espacios por nivel.
+- `de_json(texto) como Tipo` lee un texto y comprueba que tenga esa forma. Puede fallar, y el motivo dice qué está mal y dónde.
+- Sirven con todo, menos html y acciones (N303).
+
+| eterNova | JSON |
+|---|---|
+| `texto`, `entero`, `decimal`, `booleano` | igual; los decimales con todas sus cifras |
+| `lista de A` | `[...]` |
+| `diccionario de ... a A` | `{...}`; las claves enteras van entre comillas |
+| Estructura | `{"campo": valor}`, en el orden de la definición |
+| `nada` | un campo se omite; en una lista va `null` |
+| Opción sin datos | `"efectivo"` |
+| Opción con datos | `{"tarjeta": {"cuotas": 3}}` |
+
+Al leer:
+
+- Los campos de más se ignoran. Si uno está repetido, vale el último.
+- Si falta un campo se usa su valor por defecto, o `nada` si es opcional. Si no tiene ninguno, falla.
+- `30.0` y `3e1` valen como entero; `30.5` no.
+- Se admiten hasta 100 niveles.
+
+```nova
+usar a_json, a_json_legible, de_json de "json"
+
+estructura Persona:
+  nombre: texto
+  edad: entero
+  apodo: opcional texto = nada
+  notas: lista de decimal = []
+
+fijo ana = Persona(nombre: "Ana \"la\" Paz", edad: 30, notas: [7.5, 10])
+fijo t = a_json(ana)
+mostrar t
+mostrar (de_json(t) como Persona si falla Persona(nombre: "", edad: 0)) == ana
+mostrar a_json([nada, 0.1 + 0.2])
+mostrar a_json({1: "a\nb", 2: "ñ🙂"})
+mostrar a_json_legible({"vacía": [], "llena": [1, 2]})
+```
+
+```salida
+{"nombre":"Ana \"la\" Paz","edad":30,"notas":[7.5,10]}
+verdadero
+[null,0.30000000000000004]
+{"1":"a\nb","2":"ñ🙂"}
+{
+  "vacía": [],
+  "llena": [
+    1,
+    2
+  ]
+}
+```
+
+```nova
+usar a_json, de_json de "json"
+
+opciones Pago:
+  efectivo
+  tarjeta(cuotas: entero, banco: texto = "Nación")
+
+fijo pagos = [Pago.efectivo, Pago.tarjeta(cuotas: 3)]
+mostrar a_json(pagos)
+mostrar de_json("[\"efectivo\", \{\"tarjeta\": \{\"cuotas\": 6}}]") como lista de Pago si falla []
+```
+
+```salida
+["efectivo",{"tarjeta":{"cuotas":3,"banco":"Nación"}}]
+[efectivo, tarjeta(cuotas: 6, banco: "Nación")]
+```
+
+```nova
+usar de_json de "json"
+
+estructura Persona:
+  nombre: texto
+  edad: entero
+
+opciones Luz:
+  roja
+  verde
+
+acción probar(t: texto):
+  intentar:
+    mostrar de_json(t) como lista de Persona
+  si falla motivo:
+    mostrar motivo
+
+probar("[\{\"nombre\": \"Ana\", \"edad\": 3e1, \"otra\": true}]")
+probar("[\{\"nombre\": \"Ana\"}]")
+probar("[\{\"nombre\": \"Ana\", \"edad\": \"30\"}]")
+probar("[\{\"nombre\": \"Ana\", \"edad\": 30.5}]")
+probar("[\{\"nombre\": 5, \"edad\": 30}]")
+probar("\{}")
+probar("[1,]")
+probar("")
+intentar:
+  mostrar de_json("\{\"pan\": \{\"a b\": 1}}") como diccionario de texto a diccionario de texto a booleano
+si falla motivo:
+  mostrar motivo
+intentar:
+  mostrar de_json("\"azul\"") como Luz
+si falla motivo:
+  mostrar motivo
+```
+
+```salida
+[Persona(nombre: "Ana", edad: 30)]
+falta "edad" en [0]
+[0].edad tiene que ser un entero
+[0].edad tiene que ser un entero
+[0].nombre tiene que ser un texto
+tiene que ser una lista
+el JSON está mal escrito en la posición 3
+el JSON está mal escrito en la posición 0
+pan["a b"] tiene que ser verdadero o falso (true o false)
+tiene que ser una de estas opciones: roja, verde
+```
+
+```nova error N201
+usar de_json de "json"
+mostrar de_json("1") si falla 0
+```
+
+```nova error N303
+usar a_json de "json"
+mostrar a_json(html "<b>x</b>")
+```
+
+```nova error N309
+usar de_json de "json"
+mostrar de_json("1") como entero
+```
+
+### 3.2 Archivos
+
+✓ Hecho
+
+`usar leer_archivo de "archivos"`. Las ubicaciones se cuentan desde la carpeta donde se ejecuta el programa.
+
+| Acción | Qué hace |
+|---|---|
+| `leer_archivo(ruta)` | Devuelve el texto. Saca la marca inicial (BOM) si la tiene |
+| `escribir_archivo(ruta, contenido)` | Lo crea o lo reemplaza entero. Si algo falla, el anterior queda intacto |
+| `agregar_a_archivo(ruta, contenido)` | Agrega al final; si no existe, lo crea |
+| `borrar_archivo(ruta)` | Lo borra |
+| `existe(ruta)` | Un booleano. También con carpetas. No falla |
+| `listar_carpeta(ruta)` | Los nombres de lo que hay adentro, ordenados como en `ordenar` |
+| `crear_carpeta(ruta)` | La crea, con las de arriba. No falla si ya existe |
+
+Todas menos `existe` pueden fallar. Los motivos son siempre estos, sin textos del sistema operativo: `no existe "x"`, `no hay permiso para usar "x"`, `"x" es una carpeta`, `"x" no es un archivo de texto`, `no se pudo usar "x"`.
+
+Donde no hay archivos, como en el navegador, dan el error N406.
+
+```nova
+usar leer_archivo, escribir_archivo, agregar_a_archivo, borrar_archivo, existe, listar_carpeta, crear_carpeta de "archivos"
+
+intentar:
+  crear_carpeta("notas/viejas")
+  crear_carpeta("notas")
+  escribir_archivo("notas/b.txt", "uno\n")
+  agregar_a_archivo("notas/b.txt", "dos ñ🙂")
+  escribir_archivo("notas/a.txt", "")
+  mostrar leer_archivo("notas/b.txt")
+  mostrar listar_carpeta("notas")
+  borrar_archivo("notas/a.txt")
+  mostrar existe("notas/a.txt")
+  mostrar existe("notas")
+  mostrar leer_archivo("notas/a.txt")
+si falla motivo:
+  mostrar motivo
+intentar:
+  mostrar leer_archivo("notas")
+si falla motivo:
+  mostrar motivo
+```
+
+```salida
+uno
+dos ñ🙂
+["a.txt", "b.txt", "viejas"]
+falso
+verdadero
+no existe "notas/a.txt"
+"notas" es una carpeta
+```
+
+### 3.3 Datos guardados
+
+✓ Hecho
+
+`dato x: Tipo = inicial guardado en "archivo.json"` recuerda su valor entre una ejecución y la siguiente.
+
+- Al llegar a esa línea se lee el archivo. Si no existe, vale el inicial.
+- **Se guarda solo**, si cambió: al terminar cada instrucción del nivel principal, antes de cada pregunta o espera, al terminar cada pedido de una web y al salir.
+- **Si un pedido termina en error**, todos los datos guardados vuelven a como estaban antes de ese pedido.
+- Se escribe a un archivo aparte y después se reemplaza: un corte de luz no deja uno a medias.
+- El archivo es JSON legible: se puede mirar y corregir a mano.
+- Si el contenido no coincide con el tipo, el programa no arranca (N409) y dice qué está mal. Para agregar un campo a una estructura ya guardada, se le pone un valor por defecto.
+- Solo con `dato`, en el nivel principal, con el tipo escrito, y con tipos que se puedan pasar a JSON. Cada uno en su propio archivo.
+- Se guarda entero cada vez: sirve para miles de elementos, no para millones. Un solo programa a la vez puede usar el archivo.
+
+```nova
+usar leer_archivo de "archivos"
+
+dato visitas: diccionario de texto a entero = {} guardado en "visitas.json"
+mostrar leer_archivo("visitas.json") si falla "todavía no"
+cambiar visitas["Ana"] a 1
+cambiar visitas["Leo"] a 2
+mostrar leer_archivo("visitas.json") si falla "todavía no"
+```
+
+```salida
+todavía no
+{
+  "Ana": 1,
+  "Leo": 2
+}
+```
+
+```nova
+usar escribir_archivo, leer_archivo de "archivos"
+estructura Config:
+  puerto: entero
+  nombre: texto = "web"
+
+intentar:
+  escribir_archivo("config.json", "\{\"puerto\": 80}")
+si falla motivo:
+  mostrar motivo
+dato config: Config = Config(puerto: 3000) guardado en "config.json"
+dato intentos: entero = 0 guardado en "intentos.json"
+mostrar config
+acción anotar():
+  cambiar intentos a intentos + 1
+  cambiar config.nombre a "nueva"
+repetir 3 veces:
+  anotar()
+mostrar recortar(leer_archivo("intentos.json") si falla "?")
+mostrar de_config()
+acción de_config() devuelve texto:
+  devolver leer_archivo("config.json") si falla "?"
+```
+
+```salida
+Config(puerto: 80, nombre: "web")
+3
+{
+  "puerto": 80,
+  "nombre": "nueva"
+}
+```
+
+```nova error N409
+usar escribir_archivo de "archivos"
+intentar:
+  escribir_archivo("edades.json", "\{\"Ana\": \"treinta\"}")
+si falla:
+  mostrar "no"
+dato edades: diccionario de texto a entero = {} guardado en "edades.json"
+```
+
+```nova error N201
+fijo x: entero = 1 guardado en "x.json"
+```
+
+```nova error N202
+acción mal():
+  dato x: entero = 1 guardado en "x.json"
+mal()
+```
+
+```nova error N203
+dato x = 1 guardado en "x.json"
+```
+
+```nova error N302
+dato a: entero = 1 guardado en "x.json"
+dato b: entero = 1 guardado en "x.json"
+```
+
+### 3.4 Sistema
+
+✓ Hecho
+
+`usar argumentos de "sistema"`:
+
+| Acción | Qué hace |
+|---|---|
+| `argumentos()` | Lo que se escribió después del nombre del programa, como lista de textos |
+| `variable(nombre)` | Una variable de entorno, opcional. Es donde van las claves de servicios |
+| `esperar(segundos)` | Se detiene ese tiempo |
+| `salir(código)` | Termina el programa. 0 quiere decir que salió bien |
+
+```nova
+usar argumentos, variable, esperar, salir de "sistema"
+mostrar argumentos()
+mostrar variable("ETERNOVA_NO_EXISTE") si falta "no está"
+esperar(0.01)
+mostrar "listo"
+salir(0)
+mostrar "nunca"
+```
+
+```salida
+[]
+no está
+listo
+```
+
+### 3.5 Fechas
+
+✓ Hecho
+
+`usar hoy, sumar_días de "fechas"`. Trae dos estructuras: `Fecha` (`año`, `mes`, `día`) y `Momento` (`fecha`, `hora`, `minuto`, `segundo`).
+
+| Acción | Qué da |
+|---|---|
+| `hoy()`, `momento_actual()` | La fecha o el momento de ahora, en la hora local |
+| `crear_fecha(año, mes, día)` | Una fecha. Falla si no existe |
+| `fecha_de_texto(t)` | Lee `21/12/2026` o `2026-12-21`. Puede fallar |
+| `fecha_a_texto(f)`, `fecha_iso(f)`, `fecha_larga(f)` | `21/12/2026`, `2026-12-21`, `lunes 21 de diciembre de 2026` |
+| `sumar_días(f, n)`, `sumar_meses(f, n)` | Otra fecha. Un mes más desde el 31 da el último día |
+| `días_entre(a, b)` | Cuántos días faltan de `a` a `b`. Negativo si `b` es anterior |
+| `día_de_semana(f)` | De 1 (lunes) a 7 (domingo) |
+| `momento_de(segundos)` | Pasa los segundos de `ahora()` a un momento local |
+
+Para comparar dos fechas: `fecha_iso(a) < fecha_iso(b)`, o `días_entre`.
+
+```nova
+usar crear_fecha, fecha_de_texto, fecha_a_texto, fecha_iso, fecha_larga, sumar_días, sumar_meses, días_entre, día_de_semana de "fechas"
+
+intentar:
+  fijo f = crear_fecha(2026, 12, 21)
+  mostrar f
+  mostrar fecha_a_texto(f)
+  mostrar fecha_iso(f)
+  mostrar fecha_larga(f)
+  mostrar fecha_a_texto(sumar_días(f, 15))
+  mostrar fecha_a_texto(sumar_días(f, -356))
+  mostrar fecha_a_texto(sumar_meses(crear_fecha(2024, 1, 31), 1))
+  mostrar fecha_a_texto(sumar_meses(crear_fecha(2024, 1, 31), -2))
+  mostrar días_entre(f, crear_fecha(2027, 1, 1))
+  mostrar días_entre(f, crear_fecha(2000, 2, 29))
+  mostrar día_de_semana(f)
+  mostrar día_de_semana(crear_fecha(1969, 12, 28))
+  mostrar fecha_iso(fecha_de_texto("1/3/2024"))
+  mostrar fecha_iso(fecha_de_texto("2024-02-29"))
+  mostrar fecha_iso(crear_fecha(2026, 2, 29))
+si falla motivo:
+  mostrar motivo
+intentar:
+  mostrar fecha_iso(fecha_de_texto("mañana"))
+si falla motivo:
+  mostrar motivo
+```
+
+```salida
+Fecha(año: 2026, mes: 12, día: 21)
+21/12/2026
+2026-12-21
+lunes 21 de diciembre de 2026
+05/01/2027
+30/12/2025
+29/02/2024
+30/11/2023
+11
+-9792
+1
+7
+2024-03-01
+2024-02-29
+no existe el 29/2/2026
+"mañana" no es una fecha: se escribe 21/12/2026
+```
+
+```nova
+usar hoy, momento_actual, momento_de, fecha_iso de "fechas"
+usar ahora de "tiempo"
+fijo antes = momento_de(ahora())
+fijo m = momento_actual()
+mostrar fecha_iso(hoy()) >= fecha_iso(antes.fecha)
+mostrar m.hora >= 0 y m.hora < 24 y m.minuto < 60 y m.segundo < 60
+```
+
+```salida
+verdadero
+verdadero
+```
+
+### 3.6 Azar
+
+✓ Hecho
+
+`usar entero_al_azar de "azar"`: `entero_al_azar(desde, hasta)` incluye los dos, `decimal_al_azar()` va de 0 a 1 sin incluir el 1, `elegir(lista)` y `mezclar(lista)`. Usan el mismo azar seguro que las sesiones.
+
+```nova
+usar entero_al_azar, decimal_al_azar, elegir, mezclar de "azar"
+usar ordenar, todos de "listas"
+
+dato tiradas: lista de entero = []
+repetir 200 veces:
+  agregar entero_al_azar(1, 6) a tiradas
+mostrar tiradas.todos(con n: n >= 1 y n <= 6)
+mostrar contiene(tiradas, 1) y contiene(tiradas, 6)
+mostrar ordenar(mezclar([3, 1, 2]))
+mostrar elegir(["a"])
+fijo d = decimal_al_azar()
+mostrar d >= 0 y d < 1
+mostrar entero_al_azar(5, 5)
+```
+
+```salida
+verdadero
+verdadero
+[1, 2, 3]
+a
+verdadero
+5
+```
+
+```nova error N501
+usar elegir de "azar"
+dato nada_de_nada: lista de entero = []
+mostrar elegir(nada_de_nada)
+```
+
+### 3.7 Internet
+
+✓ Hecho
+
+`usar pedir de "internet"` pide datos a otras webs.
+
+- `pedir(dirección)` devuelve una `RespuestaWeb` con `estado`, `cabeceras` (en minúsculas) y `cuerpo`. Puede fallar.
+- `consultar(Consulta(...))` permite elegir todo. `Consulta` tiene `dirección`, y con valor por defecto `método` (`"GET"`), `cabeceras`, `cuerpo` y `segundos` (10).
+- Una respuesta con error, como 404, no es una falla: se mira el `estado`.
+- Sigue hasta 5 redirecciones, acepta hasta 10 MB y solo `http://` o `https://`.
+- Mientras espera, el programa no hace otra cosa. Una web no atiende a nadie más en ese rato.
+- Usa `curl`, que ya viene con Windows 10 y 11, macOS y casi todos los Linux. Si no está, falla y lo dice.
+
+```nova
+usar pedir, consultar, Consulta de "internet"
+
+acción probar(dirección: texto):
+  intentar:
+    mostrar pedir(dirección).estado
+  si falla motivo:
+    mostrar motivo
+
+probar("ftp://ejemplo.com")
+probar("http://127.0.0.1:1/")
+intentar:
+  mostrar consultar(Consulta(dirección: "http://127.0.0.1:1/", cabeceras: {"Mala\nX": "1"})).estado
+si falla motivo:
+  mostrar motivo
+```
+
+```salida
+la dirección tiene que empezar con http:// o https://
+no se pudo conectar con 127.0.0.1:1
+"Mala\nX" no sirve como nombre de cabecera
+```
+
+---
+
+## 4. Web
+
+Plan: [versión 0.10](plans/2026-12-22-0.10-web.md).
+
+### 4.1 Responder JSON
+
+`usar json de "web"`: `json(contenido, estado = 200)` arma una respuesta con un texto JSON. Así se hace una API para una app o para un front en React.
+
+```nova pedido: GET /api/productos/2
+usar json de "web"
+usar a_json de "json"
+usar buscar de "listas"
+
+estructura Producto:
+  id: entero
+  nombre: texto
+  precio: decimal
+
+fijo productos = [
+  Producto(id: 1, nombre: "Pan", precio: 1500),
+  Producto(id: 2, nombre: "Leche", precio: 1800.5)
+]
+
+atender "GET /api/productos/{id}":
+  si hay p = productos.buscar(con p: "{p.id}" == id):
+    devolver json(a_json(p))
+  devolver json(a_json({"error": "no hay un producto {id}"}), 404)
+
+escuchar 3000
+```
+
+```salida
+{"id":2,"nombre":"Leche","precio":1800.5}
+```
+
+```nova pedido: POST /api/productos {"nombre": "Pan", "precio": "caro"}
+usar json de "web"
+usar a_json, de_json de "json"
+
+estructura Nuevo:
+  nombre: texto
+  precio: decimal
+
+atender "POST /api/productos" con pedido:
+  intentar:
+    fijo nuevo = de_json(pedido.cuerpo) como Nuevo
+    devolver json(a_json(nuevo), 201)
+  si falla motivo:
+    devolver json(a_json({"error": motivo}), 400)
+
+escuchar 3000
+```
+
+```salida
+{"error":"precio tiene que ser un número"}
+```
+
+### 4.2 Publicar archivos
+
+`publicar "publico"` entrega los archivos de esa carpeta: estilos, imágenes, o un front ya armado.
+
+- Va en el nivel principal, una sola vez. La carpeta se cuenta desde donde se ejecuta el programa. Si no existe, no arranca (N407).
+- **Primero se prueban las rutas**; si ninguna coincide, se busca el archivo. Solo con GET y HEAD.
+- `/` y `/algo/` entregan su `index.html`. `/algo`, si es una carpeta con `index.html`, redirige a `/algo/` (301).
+- **Nunca se entrega** algo que esté fuera de la carpeta, ni siquiera por un enlace, ni nada que empiece con punto: dan 404.
+- El tipo sale de la extensión. Las que no conoce van como `application/octet-stream`.
+- Van con `ETag` y `Cache-Control: no-cache`: el navegador pregunta siempre, y si no cambió recibe un 304 sin contenido.
+- Los archivos grandes se mandan de a partes, sin cargarlos enteros en memoria.
+- Con `publicar`, un programa puede no tener ninguna ruta.
+
+`usar enviar_archivo de "web"`: `enviar_archivo(ruta, nombre = "")` responde con un archivo cualquiera. Con `nombre`, el navegador lo descarga con ese nombre. Puede fallar.
+
+```nova pedido: GET /estilos.css
+usar escribir_archivo, crear_carpeta de "archivos"
+
+intentar:
+  crear_carpeta("publico")
+  escribir_archivo("publico/estilos.css", "h1 \{ color: red }")
+si falla motivo:
+  mostrar motivo
+
+publicar "publico"
+
+atender "GET /":
+  devolver html "<h1>Hola</h1>"
+
+escuchar 3000
+```
+
+```salida
+h1 { color: red }
+```
+
+```nova pedido: GET /informe
+usar enviar_archivo, responder de "web"
+usar escribir_archivo de "archivos"
+
+intentar:
+  escribir_archivo("ventas.csv", "día,total\n1,1500")
+si falla motivo:
+  mostrar motivo
+
+atender "GET /informe":
+  intentar:
+    devolver enviar_archivo("ventas.csv", "ventas de diciembre.csv")
+  si falla motivo:
+    devolver responder(404, html "<p>{motivo}</p>")
+
+escuchar 3000
+```
+
+```salida
+día,total
+1,1500
+```
+
+```nova error N407
+publicar "no-existe"
+escuchar 3000
+```
+
+```nova error N302
+publicar "a"
+publicar "b"
+escuchar 3000
+```
+
+```nova error N207
+publicar "publico"
+```
+
+### 4.3 Recibir archivos
+
+Un formulario con `enctype="multipart/form-data"` puede traer archivos. Llegan en `pedido.archivos`, una lista de `ArchivoSubido`:
+
+| Campo | Qué es |
+|---|---|
+| `campo` | El `name` del formulario |
+| `nombre` | Cómo se llamaba en la computadora del visitante, sin carpetas |
+| `tipo` | Lo que dijo el navegador, por ejemplo `image/png`. No es de confiar |
+| `tamaño` | En bytes |
+| `temporal` | Dónde está guardado mientras dura el pedido. Después se borra solo |
+
+- `archivo_de(pedido, "foto")` da el primero de ese campo, opcional. `guardar_subido(archivo, destino)` lo guarda; puede fallar.
+- Los demás campos llegan en `pedido.formulario`, como siempre, y `pedido.cuerpo` queda vacío.
+- Un campo de archivo sin elegir no llega.
+- Hasta 20 MB y 20 archivos por pedido, y 200 MB entre todos los pedidos a la vez. Si se pasa: 413 o 503.
+- El destino lo elige el programa. Usar `archivo.nombre` como destino deja que un visitante pise archivos.
+
+`usar copiar_archivo de "archivos"`: `copiar_archivo(desde, hasta)` copia cualquier archivo, no solo los de texto. Puede fallar.
+
+```nova pedido: POST /subir nota=hola&foto=<gato.txt>miau
+usar archivo_de, guardar_subido de "web"
+usar leer_archivo de "archivos"
+
+atender "POST /subir" con pedido:
+  fijo nota = pedido.formulario["nota"] si falta ""
+  si hay foto = archivo_de(pedido, "foto"):
+    intentar:
+      guardar_subido(foto, "guardada.txt")
+      fijo contenido = leer_archivo("guardada.txt")
+      devolver html "<p>{nota}: {foto.nombre} pesa {foto.tamaño} y dice {contenido}</p>"
+    si falla motivo:
+      devolver html "<p>{motivo}</p>"
+  devolver html "<p>Falta la foto</p>"
+
+escuchar 3000
+```
+
+```salida
+<p>hola: gato.txt pesa 4 y dice miau</p>
+```
+
+### 4.4 Permitir otra web
+
+El navegador no deja que la página de una web lea datos de otra, salvo que esa otra lo permita. `permitir "https://mi-front.com"` lo permite. Hace falta cuando el front está en otra dirección, por ejemplo `http://localhost:5173`.
+
+- Va en el nivel principal, y puede haber varios. `permitir "*"` acepta cualquier web.
+- La dirección va completa y sin barra final: `https://mi-front.com` (N407).
+- Los envíos desde esas webs dejan de rechazarse, y las respuestas llevan `Access-Control-Allow-Origin` y `Vary: Origin`.
+- La pregunta previa del navegador (`OPTIONS`) se contesta sola: 204, con los métodos de esa ruta, las cabeceras `Content-Type` y `Authorization`, y 10 minutos de validez.
+- **Las cookies no viajan entre webs.** Para saber quién es, el front manda su código en la cabecera `Authorization`.
+
+```nova pedido: GET /datos
+usar json de "web"
+permitir "http://localhost:5173"
+permitir "https://mi-front.com"
+
+atender "GET /datos":
+  devolver json("[1,2]")
+
+escuchar 3000
+```
+
+```salida
+[1,2]
+```
+
+```nova error N407
+usar json de "web"
+permitir "mi-front.com/"
+
+atender "GET /datos":
+  devolver json("[1,2]")
+
+escuchar 3000
+```
+
+### 4.5 Escuchar en la red
+
+`escuchar 3000` atiende solo a esta computadora. `escuchar 3000 en "0.0.0.0"` atiende a toda la red: hace falta en un contenedor o en un servidor casero.
+
+- El puerto y la dirección pueden salir de una cuenta: `escuchar puerto en dirección`.
+- Una dirección que no es de esta computadora da N407.
+- `X-Forwarded-For` y `X-Forwarded-Proto` se creen solo si el que conecta está en una red privada (`127.*`, `10.*`, `172.16.*` a `172.31.*`, `192.168.*`, `::1`, `fc*`, `fd*`, `fe80*`), que es donde vive un proxy. Así un visitante no puede inventar su dirección.
+- Las cookies llevan `Secure` salvo que la web se use sin HTTPS: en `localhost`, en una dirección de red privada, en un nombre que termina en `.local`, o si el proxy dice `X-Forwarded-Proto: http`.
+
+```nova pedido: GET /
+usar variable de "sistema"
+fijo puerto = entero(variable("ETERNOVA_NO_EXISTE") si falta "3000") si falla 3000
+fijo dirección = "127.0.0.1"
+
+atender "GET /":
+  devolver html "<p>Puerto {puerto}</p>"
+
+escuchar puerto en dirección
+```
+
+```salida
+<p>Puerto 3000</p>
+```
+
+```nova error N303
+atender "GET /":
+  devolver html "<p>Hola</p>"
+
+escuchar 3000 en 80
+```
+
+### 4.6 Sesiones que duran
+
+`usar huella de "seguridad"`: `huella(texto)` da siempre el mismo resultado para el mismo texto, y del resultado no se puede volver al texto (SHA-256, en 43 letras). Sirve para guardar códigos de sesión: si alguien roba el archivo, no puede entrar con lo que encuentra. **Para claves no sirve:** es demasiado rápida. Para eso está `cifrar_clave`.
+
+`examples/login` guarda así sus cuentas y sus sesiones: cerrar el programa y volver a abrirlo no saca a nadie.
+
+```nova
+usar huella de "seguridad"
+mostrar huella("abc")
+mostrar huella("")
+mostrar huella("ñ🙂") == huella("ñ🙂")
+```
+
+```salida
+ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0
+47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU
+verdadero
+```
+
+---
+
+## 5. Herramientas
+
+Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
+
+### 5.1 Pruebas
+
+`prueba "nombre":` comprueba que el programa haga lo que tiene que hacer. `eternova probar archivo.nova` ejecuta las de un archivo; con una carpeta, o sin nada, las de todos los `.nova` que tenga adentro.
+
+- Va en el nivel principal. Al ejecutar o compilar el programa, las pruebas se revisan pero no se ejecutan.
+- Adentro va cualquier instrucción, y además `comprobar condición` y `comprobar falla acción(...)`. Las dos existen solo ahí (N202).
+- **Cada prueba empieza de cero:** el programa se ejecuta de nuevo hasta el final, sin mostrar nada, y después la prueba.
+- **No tocan nada de verdad.** Los archivos son de mentira y empiezan vacíos, `escuchar` no abre ningún puerto, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas.
+- Una falla que nadie atiende hace que la prueba salga mal.
+- Termina con código 1 si alguna salió mal.
+
+```nova probar
+acción dividir(a: entero, b: entero) devuelve decimal o falla:
+  si b == 0:
+    fallar "no se puede dividir por cero"
+  devolver a / b
+
+dato veces = 0
+mostrar "esto no se ve"
+
+prueba "divide":
+  comprobar dividir(10, 4) == 2.5
+  comprobar falla dividir(1, 0)
+  cambiar veces a veces + 1
+
+prueba "cada prueba empieza de cero":
+  comprobar veces == 0
+
+prueba "esta está mal":
+  comprobar dividir(10, 2) == 4.0
+
+prueba "esta falla":
+  mostrar dividir(1, 0)
+```
+
+```salida
+principal.nova
+  ✓ divide
+  ✓ cada prueba empieza de cero
+  ✗ esta está mal
+  ✗ esta falla
+
+Error N503 en principal.nova, línea 18, columna 13
+
+  18 |   comprobar dividir(10, 2) == 4.0
+     |             ^^^^^^^^^^^^^^^^^^^^^
+
+Problema: no se cumple: dividir(10, 2) == 4.0
+Solución: a la izquierda dio 5 y a la derecha 4
+Más detalle: eternova explicar N503
+
+Error N503 en principal.nova, línea 20, columna 8
+
+  20 | prueba "esta falla":
+     |        ^^^^^^^^^^^^
+
+Problema: la prueba falló: no se puede dividir por cero
+Solución: si tenía que fallar, escribí: comprobar falla ...
+Más detalle: eternova explicar N503
+
+4 pruebas: 2 bien, 2 mal
+```
+
+`usar visitar de "pruebas"` le hace un pedido al programa sin pasar por la red: `visitar(ruta, formulario = {}, cookies = {}, cabeceras = {}, cuerpo = "")`. Devuelve una `Respuesta`. Las cookies no se recuerdan de una visita a otra: se pasan.
+
+```nova probar
+usar visitar de "pruebas"
+usar redirigir de "web"
+
+dato nombres: lista de texto = [] guardado en "nombres.json"
+
+atender "GET /":
+  devolver html "<p>{nombres}</p>"
+
+atender "POST /anotar" con pedido:
+  agregar pedido.formulario["nombre"] si falta "?" a nombres
+  dato r = redirigir("/")
+  devolver r
+
+prueba "anota un nombre":
+  fijo r = visitar("POST /anotar", {"nombre": "Ana & Leo"})
+  comprobar r.estado == 303
+  comprobar r.cabeceras["Location"] == "/"
+  comprobar contiene(visitar("GET /").cuerpo, "Ana &amp; Leo")
+
+prueba "no existe":
+  comprobar visitar("GET /otra").estado == 404
+
+escuchar 3000
+```
+
+```salida
+principal.nova
+  ✓ anota un nombre
+  ✓ no existe
+
+2 pruebas: 2 bien
+```
+
+```nova error N202
+comprobar 1 == 1
+```
+
+```nova error N302
+prueba "a":
+  comprobar 1 == 1
+
+prueba "a":
+  comprobar 2 == 2
+```
+
+```nova error N309
+prueba "a":
+  comprobar falla 1 + 1
+```
+
+### 5.2 Formato
+
+`eternova formatear archivo.nova` deja el código parejo, sin cambiar lo que hace. Con una carpeta, o sin nada, arregla todos los que tenga adentro. `--revisar` no cambia nada: avisa cuáles están desparejos y termina con código 1.
+
+- Dos espacios por nivel. Acepta tabuladores y cualquier cantidad de espacios, mientras sea pareja.
+- Un espacio a cada lado de los signos y después de `,` y `:`. Ninguno pegado al lado de adentro de `(`, `[` y `{`.
+- Las palabras del lenguaje llevan su tilde: `accion` pasa a `acción`.
+- Una línea vacía antes y después de cada definición del nivel principal. En el resto, las que haya, hasta una.
+- Los comentarios se acomodan con su bloque, y al final de una línea quedan a dos espacios.
+- No parte ni une líneas. No toca lo que hay adentro de los textos ni del html.
+- Formatear dos veces da lo mismo que una.
+- Si el programa tiene un error al leerlo, no lo toca y muestra el error.
+
+```nova formatear
+accion   sumar( a:entero,b : entero ) devuelve entero:
+    devolver a+b   #la suma
+dato lista=[ 1,2 , -3 ]
+
+
+
+si lista[0]>0 y no falso:
+	mostrar "hola   {sumar( 1,2 )}"
+# final
+```
+
+```salida
+acción sumar(a: entero, b: entero) devuelve entero:
+  devolver a + b  # la suma
+
+dato lista = [1, 2, -3]
+
+si lista[0] > 0 y no falso:
+  mostrar "hola   {sumar( 1,2 )}"
+# final
+```
+
+```nova formatear
+programa "Tienda"
+usar ordenar de "listas"
+estructura Producto:
+   nombre: texto
+   precio: decimal=0
+
+   # en gramos
+   peso: entero
+
+
+fijo productos = [
+     Producto(nombre:"Pan",peso:500),
+  Producto( nombre: "Té", precio: -1.5, peso: 100 )
+     ]
+fijo baratos = productos
+      .largo( )
+fijo página = html:
+   <ul>
+     <li>  dos   espacios </li>
+   </ul>
+mostrar baratos
+```
+
+```salida
+programa "Tienda"
+usar ordenar de "listas"
+
+estructura Producto:
+  nombre: texto
+  precio: decimal = 0
+
+  # en gramos
+  peso: entero
+
+fijo productos = [
+  Producto(nombre: "Pan", peso: 500),
+  Producto(nombre: "Té", precio: -1.5, peso: 100)
+]
+fijo baratos = productos
+  .largo()
+fijo página = html:
+  <ul>
+    <li>  dos   espacios </li>
+  </ul>
+mostrar baratos
+```
+
+### 5.3 Avisos
+
+`eternova revisar` muestra, además de los errores, lo que anda pero seguro no era la idea. No impiden ejecutar, y el programa común no los muestra.
+
+| Aviso | Cuándo |
+|---|---|
+| N601 | Un `dato` o `fijo` de adentro de una acción, o algo traído con `usar`, que nunca se usa |
+| N602 | Instrucciones después de `devolver`, `fallar`, `cortar` o `seguir` en el mismo bloque |
+| N603 | Un `dato` de adentro de una acción que nunca cambia |
+
+Lo que empieza con `_` no da avisos.
+
+```nova avisos
+usar redirigir, página de "web"
+
+acción calcular(a: entero) devuelve entero:
+  dato sin_uso = 1
+  dato quieto = a
+  dato _aparte = 2
+  dato total = 0
+  cambiar total a quieto
+  devolver total
+  mostrar "nunca"
+  mostrar "tampoco"
+
+mostrar calcular(1)
+mostrar redirigir("/").estado
+```
+
+```salida
+N601 línea 1: "página" no se usa
+N601 línea 4: "sin_uso" no se usa
+N603 línea 5: "quieto" nunca cambia: puede ser fijo
+N602 línea 10: esto nunca se ejecuta
+```
+
+### 5.4 Proyecto nuevo
+
+`eternova nuevo tienda` crea la carpeta `tienda` con `principal.nova` (un programa corto, con una prueba), `LEEME.md` (cómo ejecutarlo, probarlo y compilarlo) y `.gitignore`. Con `--web`, el programa es una web con una página, un formulario y `publico/estilos.css`.
+
+Lo que crea anda sin tocar nada: `eternova probar` da todo bien y `eternova formatear --revisar` no encuentra nada. Si la carpeta existe y tiene algo adentro, no la toca y termina con código 2.
+
+### 5.5 Editor
+
+Una extensión para VS Code, en `editor/vscode`:
+
+- Colores para todo el lenguaje, incluido lo que va entre llaves en los textos y el html.
+- Los errores y avisos, subrayados mientras se escribe, con la solución al pasar el mouse.
+- Formatear el documento, a mano o al guardar.
+- Completar las palabras del lenguaje y lo que trae la biblioteca.
+- Un botón para ejecutar el archivo en la terminal.
+
+Funciona sin instalar nada más: lleva el compilador adentro. Se instala desde un archivo `.vsix`.
+
+### 5.6 En el navegador
+
+Una página para probar eterNova sin instalar nada, en `sitio`:
+
+- Editor con colores, resultado al lado y los errores señalados en la línea.
+- Ejemplos para elegir y un enlace para compartir el programa, que lleva el código en la misma dirección.
+- Se puede frenar un programa que no termina.
+- Las preguntas se contestan en la página. Los archivos son de mentira. Una web escrita en eterNova se puede visitar desde la misma página.
+- Son archivos sueltos: se publica en cualquier lado, sin servidor.
+
+### 5.7 Instalar
+
+`npm install -g eternova` deja el comando `eternova`. `npx eternova programa.nova` lo usa sin instalar.
+
+- El paquete no depende de ningún otro y pesa menos de 1 MB.
+- `eternova --versión` dice cuál es. `eternova --ayuda` muestra los comandos, igual que `eternova` solo.
+
+---
+
+## 6. Velocidad
+
+### 6.1 No copiar de más
+
+✓ Hecho
+
+Pasarle una lista, un diccionario, un texto o una estructura a una acción no lo copia si quien lo pasa no lo vuelve a usar. Sin esto, armar una lista de a un elemento con una acción tardaría cien veces más cada vez que la lista es diez veces más grande.
+
+```nova
+acción poner(xs: lista de entero, n: entero) devuelve lista de entero:
+  dato r = xs
+  agregar n a r
+  devolver r
+
+acción armar(hasta_dónde: entero) devuelve lista de entero:
+  dato xs: lista de entero = []
+  por cada i desde 1 hasta hasta_dónde:
+    cambiar xs a poner(xs, i)
+  devolver xs
+
+mostrar largo(armar(60000))
+```
+
+```salida
+60000
+```
+
+### 6.2 Metas
+
+✓ Hecho
+
+`npm run medir` mide los programas de `tests/velocidad`. Contra Rust escrito a mano y sin ningún control, en la misma máquina:
+
+| Programa | Qué hace | eterNova nativo | Rust a mano |
+|---|---|---|---|
+| `suma` | 100 millones de vueltas con cuentas | 90 ms | 98 ms |
+| `palabras` | 3 millones de lecturas y cambios en un diccionario | 328 ms | 255 ms |
+| `criba` | Números primos hasta 20 millones | 202 ms | 135 ms |
+| `fib` | 330 millones de llamadas a una acción | 470 ms | 200 ms |
+| `puntos` | 10 millones de cuentas con decimales en una lista de estructuras | 71 ms | 9 ms |
+
+La diferencia es el precio de los controles: ninguna cuenta se pasa del límite sin avisar, ninguna lista se lee afuera y ninguna acción agota la memoria. En `puntos` es mayor porque, sin controles, Rust hace varias cuentas en un solo paso.
+
+La meta es no perder esto: ningún cambio puede empeorar una medición más de un 20% respecto de la guardada en la misma máquina.
+
+---
+
+## 7. Programas de la 1.0
+
+Plan: [versión 1.0](plans/2026-12-22-1.0-lanzamiento.md).
+
+Son la prueba de que alcanza para cosas de verdad. Cada uno va en su carpeta de `examples`, entero en eterNova, con sus pruebas (`eternova probar`) y su `LEEME.md`. Si para escribir uno hace falta algo que el lenguaje no tiene, falta en esta especificación.
+
+### 7.1 Stock y ventas
+
+`examples/stock`, en la terminal. Un menú para cargar productos, sumar stock, vender y ver el resumen del día.
+
+- Los datos quedan guardados. Los precios van en centavos (`entero`), y se muestran como `$1.500,50`.
+- No deja vender más de lo que hay, y avisa cuando un producto baja de su mínimo.
+- El resumen da el total del día, cuánto entró por cada medio de pago (`opciones`) y los tres más vendidos.
+
+### 7.2 Tareas con cuenta
+
+`examples/tareas`, una web. Cada uno crea su cuenta, entra y maneja sus tareas.
+
+- Parte de `examples/login`, con usuarios y sesiones guardados: cerrar el programa no saca a nadie.
+- Tareas con título, vencimiento, estado (`opciones`) y un archivo adjunto opcional.
+- Nadie puede ver ni tocar lo de otro, tampoco adivinando la dirección del adjunto.
+- Los estilos están en `publico`.
+
+### 7.3 API para un front
+
+`examples/api`: crear, leer, cambiar y borrar productos en JSON, para usar desde React.
+
+- Errores con el estado que corresponde (400, 401, 404) y el motivo en JSON.
+- Los cambios piden un código en `Authorization`, que sale de una variable de entorno.
+- Permite un front en `http://localhost:5173`, y trae un archivo con ejemplos de `fetch`.
+
+### 7.4 Clima
+
+`examples/clima`, en la terminal: `eternova clima.nova "Buenos Aires"` muestra el tiempo de hoy y de mañana, con [Open-Meteo](https://open-meteo.com): no pide clave y es gratis para uso no comercial, pero hay que nombrarlo.
+
+- Guarda las respuestas 30 minutos, para no pedir de más.
+- Sin internet, muestra lo último que sabe y de cuándo es.
+- Al final dice de dónde salen los datos: `Datos de Open-Meteo.com (CC BY 4.0)`.
+
+### 7.5 Buscar en archivos
+
+`examples/buscar`, en la terminal: `eternova buscar.nova carpeta "texto"` muestra cada línea que lo tiene, con su archivo y número.
+
+- Entra en las subcarpetas. `--sin-tildes` busca `accion` y encuentra `acción`.
+- Compilado a nativo, recorre 1.000 archivos de texto en menos de un segundo.
+
+### 7.6 Preguntas
+
+`examples/preguntas`, en la terminal: un juego de preguntas con niveles.
+
+- Las preguntas están en un archivo JSON, y las opciones salen mezcladas.
+- Guarda los mejores puntajes con nombre y fecha.
+
+### 7.7 Publicación
+
+- `npm test`, `npm run test:nativo`, `npm run progreso -- --nativo` y `npm run azar` pasan en Windows y en Linux.
+- El manual explica todo, y la guía `docs/publicar.md` lleva una web hasta internet con su propia dirección.
+- El paquete está en npm y la página, en internet.
+- Una persona que no conoce el proyecto instala, escribe un programa y lo ejecuta en menos de 10 minutos, siguiendo solo el README.

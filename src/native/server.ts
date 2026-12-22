@@ -1,0 +1,201 @@
+/**
+ * Servidor web de los programas nativos: lee pedidos HTTP/1.1 y escribe respuestas.
+ * Cada conexión tiene su hilo, pero el programa atiende los pedidos de a uno.
+ * Qué se hace con cada pedido lo decide la biblioteca "web", igual que en JavaScript.
+ */
+export const SERVER = String.raw`
+// ---------- servidor web ----------
+
+use std::io::{BufReader, Read};
+use std::net::{Shutdown, TcpListener, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::AtomicUsize;
+use std::time::{Duration, Instant};
+
+const MAX_HEAD: usize = 16_384;
+const MAX_BODY: usize = 1_000_000;
+const MAX_CONNECTIONS: usize = 256;
+
+struct Raw { method: String, target: String, headers: Vec<(String, String)>, body: Vec<u8>, ip: String, problem: i64 }
+struct Reply { status: i64, headers: Vec<(String, String)>, body: String }
+
+fn rejected(problem: i64) -> Raw {
+    Raw { method: "GET".into(), target: "/".into(), headers: Vec::new(), body: Vec::new(), ip: String::new(), problem }
+}
+
+/// Solo escucha en esta máquina: para publicar una web hace falta adelante un servidor con HTTPS.
+fn serve(g: &mut G, port: i64, l: usize) {
+    if port < 1 || port > 65535 { fail("N407", &format!("el puerto {} no existe", port), l, "van de 1 a 65535; para probar se suele usar 3000") }
+    let listener = TcpListener::bind(("127.0.0.1", port as u16)).unwrap_or_else(|e| fail("N407", &match e.kind() {
+        io::ErrorKind::AddrInUse => format!("el puerto {} ya está en uso", port),
+        io::ErrorKind::PermissionDenied => format!("no hay permiso para usar el puerto {}", port),
+        _ => format!("no se pudo abrir el puerto {}: {}", port, e),
+    }, l, "elegí otro puerto, o cerrá el programa que lo está usando"));
+    write_out(&format!("Escuchando en http://localhost:{}\n", port));
+    flush();
+    SERVING.store(true, Ordering::Relaxed);
+    accept(listener, Arc::new(Program(Mutex::new(g))));
+}
+
+/// El programa, compartido por los hilos de las conexiones.
+struct Program(Mutex<*mut G>);
+// Los datos de G no se pueden usar desde dos hilos a la vez: solo se tocan en "answer", con el turno tomado.
+unsafe impl Send for Program {}
+unsafe impl Sync for Program {}
+
+const DEPTH: usize = 8 << 20;
+
+fn answer(program: &Program, raw: Raw) -> Reply {
+    let mut turn = program.0.lock().unwrap_or_else(|e| e.into_inner());
+    let g = unsafe { &mut **turn };
+    let mark = 0u8;
+    unsafe { LIMIT = &mark as *const u8 as usize - DEPTH }
+    // Un error corta ese pedido, no el servidor: "fail" ya lo mostró.
+    let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let r = dispatch(g, raw); save(g); r })).unwrap_or_else(|_| { restore(g); dispatch(g, rejected(500)) });
+    flush();
+    reply
+}
+
+/// El lugar que ocupa una conexión: se libera solo cuando termina, pase lo que pase.
+struct Place(Arc<AtomicUsize>);
+impl Drop for Place { fn drop(&mut self) { self.0.fetch_sub(1, Ordering::Relaxed); } }
+
+fn accept(listener: TcpListener, program: Arc<Program>) {
+    let open = Arc::new(AtomicUsize::new(0));
+    for stream in listener.incoming() {
+        let Ok(mut stream) = stream else { std::thread::sleep(Duration::from_millis(20)); continue };
+        if open.load(Ordering::Relaxed) >= MAX_CONNECTIONS {
+            let _ = stream.write_all(b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            continue;
+        }
+        open.fetch_add(1, Ordering::Relaxed);
+        let (program, place) = (program.clone(), Place(open.clone()));
+        let _ = std::thread::Builder::new().stack_size(DEPTH + (4 << 20)).spawn(move || {
+            let _place = place;
+            attend(stream, &program)
+        });
+    }
+}
+
+/// Lee de la red, pero nunca más allá de "until": un visitante lento no ocupa su lugar para siempre.
+struct Timed { stream: TcpStream, until: Instant }
+impl Read for Timed {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() { return Err(io::ErrorKind::TimedOut.into()) }
+        self.stream.set_read_timeout(Some(left))?;
+        self.stream.read(buf)
+    }
+}
+type Input = BufReader<Timed>;
+
+fn attend(stream: TcpStream, program: &Program) -> io::Result<()> {
+    let ip = stream.peer_addr()?.ip().to_string();
+    stream.set_nodelay(true)?;
+    stream.set_write_timeout(Some(Duration::from_secs(10)))?;
+    let mut out = stream.try_clone()?;
+    let mut input = BufReader::new(Timed { stream, until: Instant::now() });
+    loop {
+        input.get_mut().until = Instant::now() + Duration::from_secs(5);
+        if input.fill_buf()?.is_empty() { return Ok(()) }
+        input.get_mut().until = Instant::now() + Duration::from_secs(10);
+        let (raw, keep) = receive(&mut input, &mut out, &ip)?.unwrap_or_else(|problem| (rejected(problem), false));
+        let head = raw.method == "HEAD";
+        write_reply(&mut out, &answer(program, raw), head, keep)?;
+        if !keep {
+            // Termina de leer lo que falte: cerrar de golpe haría que la respuesta no llegue.
+            out.shutdown(Shutdown::Write)?;
+            input.get_mut().until = Instant::now() + Duration::from_secs(2);
+            let _ = io::copy(&mut input.take(4_000_000), &mut io::sink());
+            return Ok(());
+        }
+    }
+}
+
+/// Una línea terminada en \r\n. Err es el estado con el que hay que rechazar el pedido.
+fn read_line(input: &mut Input, left: &mut usize) -> io::Result<Result<Vec<u8>, i64>> {
+    let mut line = Vec::new();
+    Read::take(&mut *input, *left as u64).read_until(b'\n', &mut line)?;
+    *left -= line.len();
+    if line.last() != Some(&b'\n') { return Ok(Err(if *left == 0 { 431 } else { 400 })) }
+    line.pop();
+    if line.pop() != Some(b'\r') { return Ok(Err(400)) }
+    Ok(Ok(line))
+}
+
+fn receive(input: &mut Input, out: &mut TcpStream, ip: &str) -> io::Result<Result<(Raw, bool), i64>> {
+    macro_rules! line { ($left:expr) => { match read_line(input, $left)? { Ok(l) => l, Err(problem) => return Ok(Err(problem)) } } }
+    let text = |bytes: &[u8]| bytes.iter().map(|b| *b as char).collect::<String>();
+    let mut left = MAX_HEAD;
+    let mut first = line!(&mut left);
+    if first.is_empty() { first = line!(&mut left) }
+    let first = text(&first);
+    let words: Vec<&str> = first.split(' ').collect();
+    let [method, target, version] = words[..] else { return Ok(Err(400)) };
+    let old = version == "HTTP/1.0";
+    if !old && version != "HTTP/1.1" { return Ok(Err(400)) }
+    if method.is_empty() || !method.bytes().all(|b| b.is_ascii_uppercase()) { return Ok(Err(400)) }
+    if !target.starts_with('/') || !target.bytes().all(|b| b > 32 && b < 127) { return Ok(Err(400)) }
+
+    let mut headers: Vec<(String, String)> = Vec::new();
+    loop {
+        let line = line!(&mut left);
+        if line.is_empty() { break }
+        let Some(colon) = line.iter().position(|b| *b == b':') else { return Ok(Err(400)) };
+        let (name, value) = (text(&line[..colon]), &line[colon + 1..]);
+        if !is_word(&name) || value.iter().any(|b| (*b < 32 && *b != 9) || *b == 127) { return Ok(Err(400)) }
+        headers.push((name, text(value).trim_matches(|c| c == ' ' || c == '\t').to_string()));
+    }
+    let all = |name: &str| headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+    let hosts = all("host").len();
+    if hosts > 1 || (hosts == 0 && !old) { return Ok(Err(400)) }
+    if !all("transfer-encoding").is_empty() { return Ok(Err(411)) }
+    let size = match all("content-length")[..] {
+        [] => 0,
+        [n] if !n.is_empty() && n.len() < 16 && n.bytes().all(|b| b.is_ascii_digit()) => n.parse::<usize>().unwrap_or(usize::MAX),
+        _ => return Ok(Err(400)),
+    };
+    if size > MAX_BODY { return Ok(Err(413)) }
+    if size > 0 && all("expect").iter().any(|v| v.eq_ignore_ascii_case("100-continue")) { out.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")? }
+    let close = all("connection").iter().any(|v| v.split(',').any(|x| x.trim().eq_ignore_ascii_case("close")));
+    input.get_mut().until += Duration::from_secs(20);
+    let mut body = vec![0; size];
+    input.read_exact(&mut body)?;
+    let raw = Raw { method: method.into(), target: target.into(), headers, body, ip: ip.into(), problem: 0 };
+    Ok(Ok((raw, !old && !close)))
+}
+
+fn write_reply(out: &mut TcpStream, r: &Reply, head: bool, keep: bool) -> io::Result<()> {
+    let reason = match r.status {
+        200 => "OK", 201 => "Created", 204 => "No Content", 301 => "Moved Permanently", 302 => "Found", 303 => "See Other", 304 => "Not Modified",
+        400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 405 => "Method Not Allowed", 409 => "Conflict",
+        411 => "Length Required", 413 => "Payload Too Large", 415 => "Unsupported Media Type", 422 => "Unprocessable Entity", 429 => "Too Many Requests",
+        431 => "Request Header Fields Too Large", 500 => "Internal Server Error", 503 => "Service Unavailable", _ => "",
+    };
+    let empty = r.status == 204 || r.status == 304;
+    let mut text = format!("HTTP/1.1 {} {}\r\n", r.status, reason);
+    for (name, value) in &r.headers { text.push_str(&format!("{}: {}\r\n", name, value)) }
+    if !empty { text.push_str(&format!("Content-Length: {}\r\n", r.body.len())) }
+    text.push_str(&format!("Date: {}\r\n{}\r\n\r\n", date(), if keep { "Connection: keep-alive\r\nKeep-Alive: timeout=5" } else { "Connection: close" }));
+    let mut bytes = text.into_bytes();
+    if !head && !empty { bytes.extend_from_slice(r.body.as_bytes()) }
+    out.write_all(&bytes)
+}
+
+/// La fecha como la pide HTTP: "Mon, 21 Dec 2026 22:15:00 GMT"
+fn date() -> String {
+    let t = now();
+    let (days, s) = (t / 86400, t % 86400);
+    let z = days + 719468;
+    let era = z / 146097;
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let m = (5 * doy + 2) / 153;
+    let day = doy - (153 * m + 2) / 5 + 1;
+    let year = yoe + era * 400 + if m >= 10 { 1 } else { 0 };
+    let month = ["Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"][m as usize];
+    let name = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][(days % 7) as usize];
+    format!("{}, {:02} {} {} {:02}:{:02}:{:02} GMT", name, day, month, year, s / 3600, s / 60 % 60, s % 60)
+}
+`;

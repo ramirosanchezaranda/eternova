@@ -1,0 +1,21 @@
+mostrar ["comillas \" barra \\ salto \n tab \t", "ñandú 🙂", ""]
+mostrar largo("ñandú 🙂")
+mostrar minúsculas("ÁRBOL Ñ ΣΑΣ")
+mostrar "[{recortar("  hola  ")}]"
+mostrar contiene("murciélago", "cié")
+dato s = "a"
+dato copia = s
+repetir 3 veces:
+  cambiar s a s + "b" + s
+cambiar s a s + s
+mostrar s
+mostrar copia
+dato doble = "x"
+acción sumar() devuelve texto:
+  cambiar doble a doble + "!"
+  devolver doble
+mostrar doble + sumar() + doble
+cambiar doble a doble + sumar()
+mostrar doble
+mostrar "{doble}{sumar()}{doble}"
+mostrar "a" == "a" y "a" != "b"

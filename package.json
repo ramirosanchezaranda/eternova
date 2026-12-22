@@ -1,0 +1,27 @@
+{
+  "name": "eternova",
+  "version": "0.9.0-borrador",
+  "private": true,
+  "description": "eterNova: lenguaje de programación en español, con tipos estáticos y contratos",
+  "type": "module",
+  "bin": { "eternova": "dist/src/cli.js" },
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:nativo": "tsx tests/nativo.ts",
+    "progreso": "tsx tests/progreso.ts",
+    "azar": "tsx tests/azar.ts",
+    "romper": "tsx tests/romper.ts",
+    "medir": "tsx tests/medir.ts",
+    "nova": "tsx src/cli.ts",
+    "docs": "tsx docs/generar.ts",
+    "login": "tsx src/cli.ts examples/login/login.nova"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
+  }
+}

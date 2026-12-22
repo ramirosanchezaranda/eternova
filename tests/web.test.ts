@@ -1,0 +1,199 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { load } from "../src/index.js";
+import { program, run, start } from "./ayuda.js";
+
+const html = (...lines: string[]) => {
+  const result = run(program(...lines));
+  expect(result.diagnostics).toEqual([]);
+  return result.lines.join("\n");
+};
+const errors = (...lines: string[]) => run(program(...lines)).diagnostics.map(d => `${d.code}@${d.location.line}`);
+
+describe("html", () => {
+  const evil = `dato x = "<b a='1' c=\\"2\\">&"`;
+  it("protege los textos según dónde caen", () => {
+    expect(html(evil, 'mostrar html "<p>{x}</p>"')).toBe("<p>&lt;b a=&#39;1&#39; c=&quot;2&quot;&gt;&amp;</p>");
+    expect(html(evil, `mostrar html "<p title='{x}' data-href='{x}'>"`)).toBe("<p title='&lt;b a=&#39;1&#39; c=&quot;2&quot;&gt;&amp;' data-href='&lt;b a=&#39;1&#39; c=&quot;2&quot;&gt;&amp;'>");
+    expect(html(evil, `mostrar html "<a href='/ver/{x}?q={"ñ /"}'>"`)).toBe("<a href='/ver/%3Cb%20a%3D&#39;1&#39;%20c%3D%222%22%3E%26?q=%C3%B1%20%2F'>");
+    expect(html("mostrar html \"{1 + 1} {2.5} {verdadero}\"")).toBe("2 2.5 verdadero");
+  });
+  it("el html ya hecho entra tal cual, solo o en listas", () => {
+    expect(html("dato filas: lista de html = []", 'por cada n en ["a", "<"]:', '  agregar html "<li>{n}</li>" a filas', 'dato pie = html "<hr>"', 'mostrar html "<ul>{filas}</ul>{pie}" + pie')).toBe("<ul><li>a</li><li>&lt;</li></ul><hr><hr>");
+  });
+  it("los bloques conservan la sangría, y en el css las llaves son llaves", () => {
+    expect(html("dato c = \"<\"", "acción página() devuelve html:", "  devolver html:", "    <style>", "      p { color: red } /* {c} */", "    </style>", "", "    <!-- {c} -->", "    <p>{c}</p>", "mostrar página()"))
+      .toBe("<style>\n  p { color: red } /* {c} */\n</style>\n\n<!-- {c} -->\n<p>&lt;</p>");
+  });
+  it.each([
+    ["nombre de etiqueta", "<{x}>"], ["nombre de atributo", "<p {x}>"], ["sin comillas", "<p title={x}>"], ["evento", "<p onclick='f({x})'>"], ["style", "<p style='{x}'>"], ["srcdoc", "<iframe srcdoc='{x}'></iframe>"],
+    ["comienzo de una dirección", "<a href='{x}'>"], ["dirección con espacios adelante", "<a href=' {x}'>"], ["javascript:", "<a href='javascript:f({x})'>"], ["data:", "<img src='data:{x}'>"], ["con mayúsculas", "<A HREF='{x}'>"],
+    ["animación", "<svg><set to='{x}'></svg>"], ["sin cerrar la etiqueta", "<p title='{x}'"], ["sin cerrar style", "<style>"], ["sin cerrar un comentario", "<!-- a"], ["etiqueta en title", "<title><b>{x}</b></title>"],
+    ["CDATA", "<svg><![CDATA[ {x} ]]></svg>"], ["comentario en script", "<script><!-- </script>"]
+  ])("rechaza: %s", (_, source) => expect(errors('dato x = "a"', `mostrar html "${source}"`)[0]).toBe("N104@2"));
+  it.each([
+    ["una lista", 'html "{[1]}"', "N303@1"], ["un opcional", 'html "{{"a": 1}["a"]}"', "N310@1"], ["html en un atributo", `html "<p title='{html "a"}'>"`, "N303@1"], ["html en title", 'html "<title>{html "a"}</title>"', "N303@1"],
+    ["sumar texto", 'html "a" + "b"', "N303@1"]
+  ])("no mezcla: %s", (_, source, expected) => expect(errors(`mostrar ${source}`)).toEqual([expected]));
+  it("un texto no sirve como html", () => expect(errors('dato h: html = "<b>"')).toEqual(["N303@1"]));
+});
+
+const siteSource = readFileSync(new URL("./programas/web/sitio.nova", import.meta.url), "utf8");
+const lineOf = (text: string) => siteSource.split("\n").findIndex(l => l.includes(text)) + 1;
+const site = start(siteSource);
+const { visit, problems } = site;
+
+describe("rutas", () => {
+  it("elige la más precisa y pasa las partes que cambian", () => {
+    expect(visit("GET /ver/5").body).toBe("<p>ver 5</p>");
+    expect(visit("GET /ver/nuevo").body).toBe("<p>nuevo</p>");
+    expect(visit("GET /ver/a%2Fb/fotos/%C3%B1+%zz").body).toBe("a/b|ñ+%zz");
+    expect(visit("GET /ver/%3Cb%3E").body).toBe("<p>ver &lt;b&gt;</p>");
+    expect(visit("POST /ver/7")).toMatchObject({ status: 201, body: "creado 7" });
+  });
+  it("lo que no existe: 404, o 405 con los métodos que sí", () => {
+    for (const path of ["/", "/ver", "/ver/", "/ver/1/", "/otra", "//ver/1"]) expect(visit(`GET ${path}`).status).toBe(404);
+    expect(visit("DELETE /ver/1")).toMatchObject({ status: 405 });
+    expect(visit("DELETE /ver/1").header("allow")).toBe("GET, POST, HEAD");
+  });
+  it("lee consulta, formulario, cookies y cabeceras", () => {
+    expect(visit("GET /datos?a=1&b=dos+tres&a=9&c&=x&d=%26%3D", { headers: { cookie: "u=1; dos = a%20b ;u=9; mal", "X-A": "hola", "x-forwarded-for": "1.1.1.1, 2.2.2.2" } }).body)
+      .toBe('GET /datos {"a": "1", "b": "dos tres", "c": "", "": "x", "d": "&="} {"u": "1", "dos": "a b", "mal": ""} 2.2.2.2 hola');
+    expect(visit("POST /datos", { form: { "nombre y": "Ana & <Paz>=ñ" } }).body).toBe('{"nombre y": "Ana & <Paz>=ñ"}|nombre+y=Ana+%26+%3CPaz%3E%3D%C3%B1');
+    expect(visit("POST /datos", { body: '{"a":1}', headers: { "content-type": "application/json" } }).body).toBe('{}|{"a":1}');
+    expect(visit("POST /datos", { headers: { "content-type": "multipart/form-data; boundary=x" } }).status).toBe(415);
+  });
+  it("HEAD responde como GET", () => expect(visit("HEAD /ver/5").status).toBe(200));
+  it("cada respuesta lleva cabeceras seguras, y se pueden reemplazar", () => {
+    const { headers } = visit("GET /cabecera");
+    expect(headers).toEqual([["X-Content-Type-Options", "nosniff"], ["Cache-Control", "no-store"], ["Content-Type", "text/html; charset=utf-8"], ["x-frame-options", "DENY"], ["X-A", "1"]]);
+  });
+  it("las cookies salen protegidas; con https, además Secure", () => {
+    const cookie = "uno=a%3B%20b%3D%C3%B1; Max-Age=60; Path=/; HttpOnly; SameSite=Lax";
+    expect(visit("GET /cookie").header("set-cookie")).toBe(cookie);
+    expect(visit("GET /cookie").header("location")).toBe("/a%C3%B1o%20nuevo");
+    expect(visit("GET /cookie", { headers: { host: "mi-web.com" } }).header("set-cookie")).toBe(`${cookie}; Secure`);
+  });
+});
+
+describe("ataques a la web", () => {
+  it("rechaza envíos desde otra web, pero no los propios ni los de programas", () => {
+    const send = (headers: Record<string, string>) => visit("POST /ver/1", { headers }).status;
+    expect(send({ origin: "http://malo.com" })).toBe(403);
+    expect(send({ origin: "null" })).toBe(403);
+    expect(send({ origin: "http://localhost:3000.malo.com" })).toBe(403);
+    expect(send({ "sec-fetch-site": "cross-site", origin: "http://localhost:3000" })).toBe(403);
+    expect(send({ "sec-fetch-site": "same-site" })).toBe(403);
+    expect(send({ origin: "http://localhost:3000" })).toBe(201);
+    expect(send({ "sec-fetch-site": "same-origin", origin: "null" })).toBe(201);
+    expect(send({})).toBe(201);
+    expect(visit("GET /ver/1", { headers: { "sec-fetch-site": "cross-site" } }).status).toBe(200);
+  });
+  it("redirigir no puede sacar a otra web", () => {
+    for (const to of ["//malo.com", "https://malo.com", "malo.com", ""]) {
+      problems.length = 0;
+      expect(visit(`GET /ir?a=${encodeURIComponent(to)}`).status).toBe(500);
+      expect(problems.map(p => `${p.code}@${p.location.line}`)).toEqual([`N501@${lineOf("devolver redirigir(p.consulta")}`]);
+    }
+    expect(visit("GET /ir?a=/%5Cmalo.com").header("location")).toBe("/%5Cmalo.com");
+    expect(visit("GET /ir?a=/%09/malo.com").header("location")).toBe("/%09/malo.com");
+    expect(visit("GET /ir?a=/x%0d%0aSet-Cookie:a=1").header("location")).toBe("/x%0D%0ASet-Cookie:a=1");
+  });
+  it.each([
+    ["salto de línea en el valor", "/cabecera?v=a%0d%0aSet-Cookie:x=1"], ["letra con tilde", "/cabecera?v=%C3%B1"], ["nombre con espacio", "/cabecera?n=a%20b"], ["nombre vacío", "/cabecera?n="],
+    ["cabecera del servidor", "/cabecera?n=Content-Length"], ["estado imposible", "/estado/99"], ["estado grande", "/estado/600"]
+  ])("no envía una respuesta inválida: %s", (_, target) => {
+    problems.length = 0;
+    expect(visit(`GET ${target}`)).toMatchObject({ status: 500 });
+    expect(problems.map(p => p.code)).toEqual(["N408"]);
+    expect(problems[0].location.file).toBe("principal.nova");
+  });
+  it("los datos quedan de un pedido al otro", () => {
+    expect(["ana", "leo", "ana"].map(who => visit(`GET /visitas/${who}`).body)).toEqual(["1", "1", "2"]);
+  });
+  it("un error en una ruta da 500 sin contar detalles, y sigue atendiendo", () => {
+    problems.length = 0;
+    const reply = visit("GET /error");
+    expect(reply.status).toBe(500);
+    expect(reply.body).not.toContain("cero");
+    expect(problems.map(p => `${p.code}@${p.location.line}`)).toEqual([`N402@${lineOf("1 / 0")}`]);
+    expect(visit("GET /sin-fin").status).toBe(500);
+    expect(problems.at(-1)!.code).toBe("N403");
+    expect(visit("GET /ver/5").status).toBe(200);
+  });
+});
+
+describe("errores en las rutas", () => {
+  const ok = ['atender "GET /":', '  devolver html ""'];
+  it.each([
+    ["sin escuchar", ok, "N207@1"],
+    ["escuchar sin rutas", ["escuchar 3000"], "N207@1"],
+    ["escuchar no es lo último", [...ok, "escuchar 3000", "mostrar 1"], "N207@3"],
+    ["método en minúsculas", ['atender "get /":', '  devolver html ""', "escuchar 3000"], "N207@1"],
+    ["con consulta", ['atender "GET /a?b":', '  devolver html ""', "escuchar 3000"], "N207@1"],
+    ["valor mezclado con texto", ['atender "GET /a-{id}":', '  devolver html ""', "escuchar 3000"], "N207@1"],
+    ["valor que no es un nombre", ['atender "GET /{1 + 1}":', '  devolver html ""', "escuchar 3000"], "N207@1"],
+    ["ruta repetida", ['atender "GET /{a}":', '  devolver html ""', 'atender "GET /{b}":', '  devolver html ""', "escuchar 3000"], "N302@3"],
+    ["valor repetido", ['atender "GET /{a}/{a}":', '  devolver html ""', "escuchar 3000"], "N302@1"],
+    ["devolver un texto", ['atender "GET /":', '  devolver "hola"', "escuchar 3000"], "N303@2"],
+    ["no siempre devuelve", ['atender "GET /":', "  si verdadero:", '    devolver html ""', "escuchar 3000"], "N306@1"],
+    ["devolver sin valor", ['atender "GET /":', "  devolver", "escuchar 3000"], "N306@2"],
+    ["falla sin atender", ['atender "GET /{n}":', '  devolver html "{entero(n)}"', "escuchar 3000"], "N309@2"],
+    ["en un bloque", ["si verdadero:", '  atender "GET /":', '    devolver html ""', ...ok, "escuchar 3000"], "N202@2"],
+    ["puerto que no es entero", [...ok, 'escuchar "3000"'], "N303@3"]
+  ])("%s", (_, lines, expected) => expect(errors(...lines)).toEqual([expected]));
+  it("una acción propia no puede reemplazar lo interno", () => {
+    const { visit } = start(program("acción _despachar(x: entero):", "  mostrar x", "estructura Pedido:", "  a: entero", 'atender "GET /" con p:', '  devolver html "{p.ruta} {Pedido(a: 1).a}"', "escuchar 3000"));
+    expect(visit("GET /").body).toBe("/ 1");
+  });
+  it("las rutas pueden estar en varios archivos; escuchar, solo en el principal", () => {
+    const { visit } = start(program('usar "a.nova"', 'usar "b.nova"', "escuchar 3000"), { "a.nova": 'atender "GET /a":\n  devolver html "a"', "b.nova": 'atender "GET /b":\n  devolver html "b"' });
+    expect([visit("GET /a").body, visit("GET /b").body]).toEqual(["a", "b"]);
+    expect(run('usar "a.nova"\nescuchar 3000', { files: { "a.nova": 'atender "GET /a":\n  devolver html "a"\nescuchar 3000' } }).diagnostics.map(d => `${d.code} ${d.location.file}`)).toEqual(["N207 a.nova"]);
+  });
+});
+
+describe("login de ejemplo", () => {
+  const read = (name: string) => readFileSync(new URL(`../examples/login/${name}.nova`, import.meta.url), "utf8");
+  const files = Object.fromEntries(["reglas", "cuentas", "paginas"].map(name => [`${name}.nova`, read(name)]));
+  const { visit, problems } = start(read("login"), files, "login.nova");
+  const own = { origin: "http://localhost:3000" };
+  const send = (path: string, correo: string, clave: string) => visit(`POST ${path}`, { headers: own, form: { correo, clave } });
+  const session = (reply: ReturnType<typeof visit>) => reply.header("set-cookie")!.split(";")[0];
+
+  it("crear cuenta, ver la página privada, salir y volver a entrar", () => {
+    expect(visit("GET /").header("location")).toBe("/ingresar");
+    const created = send("/crear-cuenta", " Ana@Mail.com", "una clave larga");
+    expect(created).toMatchObject({ status: 303 });
+    const cookie = session(created);
+    expect(visit("GET /", { headers: { cookie } }).body).toContain("Ingresaste como ana@mail.com");
+    expect(session(visit("POST /salir", { headers: { ...own, cookie } }))).toBe("sesion=");
+    expect(visit("GET /", { headers: { cookie } }).status).toBe(303); // la cookie vieja ya no sirve
+    expect(send("/crear-cuenta", "ana@mail.com", "otra clave larga").body).toContain("Ya hay una cuenta");
+    expect(send("/ingresar", "ana@mail.com", "otra clave larga").status).toBe(401);
+    expect(session(send("/ingresar", "ana@mail.com", "una clave larga"))).toMatch(/^sesion=[\w-]{43}$/);
+  });
+  it("avisa lo que falta, y muestra lo escrito sin ejecutarlo", () => {
+    expect(send("/ingresar", "", "").body).toMatch(/Escribí tu correo.*Escribí tu contraseña/);
+    const { body } = send("/ingresar", '"><script>alert(1)</script>@x', "x");
+    expect(body).toContain('value="&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;@x"');
+    expect(body).not.toContain("<script>");
+    expect(send("/crear-cuenta", "leo@mail.com", "corta").body).toContain("al menos 10");
+  });
+  it("bloquea al quinto fallo, y ni con la clave correcta se entra", () => {
+    send("/crear-cuenta", "eva@mail.com", "una clave larga");
+    for (let i = 0; i < 5; i++) expect(send("/ingresar", "eva@mail.com", "mala").body).toContain("Correo o contraseña incorrectos");
+    expect(send("/ingresar", "eva@mail.com", "una clave larga")).toMatchObject({ status: 401, body: expect.stringContaining("Probá de nuevo en 15 min") });
+    expect(problems).toEqual([]);
+  });
+  it("las reglas, solas: el bloqueo vence, y los fallos viejos se olvidan", () => {
+    const rules = load(read("reglas")).actions!;
+    expect(rules.decidir_ingreso({ fallos: 5, hasta: 1900 }, true, 1899)).toMatchObject({ permitido: false });
+    expect(rules.decidir_ingreso({ fallos: 5, hasta: 1900 }, true, 1900)).toMatchObject({ permitido: true, intentos: { fallos: 0, hasta: 0 } });
+    expect(rules.decidir_ingreso({ fallos: 4, hasta: 1900 }, false, 1950)).toMatchObject({ intentos: { fallos: 1, hasta: 2850 } });
+  });
+  it("el contrato frena un cambio que dejaría entrar sin la clave", () => {
+    const broken = load(read("reglas").replace("si clave_correcta:", "si clave_correcta o verdadero:")).actions!;
+    expect(() => broken.decidir_ingreso({ fallos: 0, hasta: 0 }, false, 0)).toThrow("no resultado.permitido o clave_correcta");
+  });
+});

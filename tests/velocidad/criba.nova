@@ -1,0 +1,16 @@
+acción criba(tope: entero) devuelve entero:
+  dato primo: lista de booleano = []
+  repetir tope veces:
+    agregar verdadero a primo
+  dato total = 0
+  dato i = 2
+  mientras i < tope:
+    si primo[i]:
+      cambiar total a total + 1
+      dato j = i * i
+      mientras j < tope:
+        cambiar primo[j] a falso
+        cambiar j a j + i
+    cambiar i a i + 1
+  devolver total
+mostrar criba(20000000)

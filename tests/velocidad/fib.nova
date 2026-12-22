@@ -1,0 +1,5 @@
+acción fib(n: entero) devuelve entero:
+  si n < 2:
+    devolver n
+  devolver fib(n - 1) + fib(n - 2)
+mostrar fib(40)

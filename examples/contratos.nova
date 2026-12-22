@@ -1,0 +1,15 @@
+programa "Contratos"
+
+# requiere: lo que tiene que cumplir quien llama a la acción
+# asegura:  lo que la acción promete sobre su resultado
+
+acción descontar(precio: decimal, porcentaje: decimal) devuelve decimal:
+  requiere precio es mayor o igual que 0
+  requiere porcentaje >= 0 y porcentaje <= 100
+  asegura resultado <= precio
+  devolver precio - precio * porcentaje / 100
+
+mostrar "Con 20% de descuento: {descontar(5000, 20)}"
+
+# Esta llamada rompe el contrato y corta el programa:
+mostrar descontar(5000, 150)

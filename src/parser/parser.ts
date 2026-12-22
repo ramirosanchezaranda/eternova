@@ -1,0 +1,850 @@
+import {
+  NovaError, fail, fold, linesOf, suggest, type Diagnostic, type SourceLocation
+} from "../diagnostics.js";
+import type {
+  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, ProgramNode, Statement, StructNode, UseNode
+} from "../ast/nodes.js";
+import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
+
+export interface ParseResult {
+  ast?: ProgramNode;
+  diagnostics: Diagnostic[];
+}
+
+// Palabras que no pueden usarse como nombres (sin tildes: ver fold).
+export const RESERVED = new Set([
+  "programa", "dato", "fijo", "cambiar", "agregar", "mostrar", "accion", "estructura", "devolver", "requiere", "asegura",
+  "si", "no", "sino", "mientras", "repetir", "por", "y", "o", "es", "verdadero", "falso", "resultado", "largo",
+  "nada", "hay", "falta", "falla", "fallar", "intentar", "quitar", "usar", "atender", "escuchar", "segun"
+]);
+const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "cortar", "seguir", "opciones", "según"];
+const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+class Parser {
+  private index = 0;
+  private depth = 0; // bloques abiertos: las acciones solo van en el nivel principal
+  readonly diagnostics: Diagnostic[] = [];
+  private readonly typeRefs: ProgramNode["typeRefs"] = [];
+  /** Tipos variables de lo que se está leyendo. */
+  private variables: string[] = [];
+
+  constructor(private readonly tokens: Token[], private readonly lines: string[]) {}
+
+  program(): ProgramNode {
+    let name: string | undefined;
+    if (this.word("programa")) {
+      name = this.expect("STRING", "el nombre del programa entre comillas").value.slice(1, -1);
+      this.endLine();
+    }
+    const uses = this.uses();
+    const body = this.statements();
+    return { name, uses, body, typeRefs: this.typeRefs };
+  }
+
+  /** usar a, b de "archivo.nova"   o   usar "archivo.nova" */
+  private uses(): UseNode[] {
+    const uses: UseNode[] = [];
+    while (this.isWord("usar")) {
+      const start = this.index;
+      try {
+        this.advance();
+        const names: UseNode["names"] = [];
+        if (!this.is("STRING")) {
+          do {
+            const { value, location } = this.name("el nombre de lo que querés usar");
+            names.push({ name: value, location });
+          } while (this.punct(","));
+          this.expectWord("de", 'se escribe: usar nombre de "archivo.nova"');
+        }
+        const token = this.expect("STRING", "el nombre del archivo entre comillas");
+        const [path] = token.parts!;
+        if (token.parts!.length > 1 || typeof path !== "string") fail("N206", "el nombre del archivo no puede llevar valores", token.location);
+        this.endLine();
+        uses.push({ names, path, location: token.location });
+      } catch (error) {
+        this.note(error, start);
+      }
+    }
+    return uses;
+  }
+
+  // ---------- instrucciones ----------
+
+  private statements(): Statement[] {
+    const body: Statement[] = [];
+    while (!this.is("EOF") && !this.is("DEDENT")) {
+      const start = this.index;
+      try {
+        body.push(this.statement());
+      } catch (error) {
+        this.note(error, start);
+      }
+    }
+    return body;
+  }
+
+  private statement(): Statement {
+    const token = this.current();
+    const location = token.location;
+    if (token.kind === "INDENT") fail("N201", "indentación inesperada", location, "este bloque no pertenece a ninguna instrucción");
+
+    if (this.isWord("dato") || this.isWord("fijo")) {
+      const mutable = fold(this.advance().value) === "dato";
+      const name = this.name("el nombre del dato");
+      const type = this.punct(":") ? this.type() : undefined;
+      this.expectPunct("=", "todo dato necesita un valor inicial");
+      const value = this.expression();
+      let saved: { path: string; location: SourceLocation } | undefined;
+      if (this.word("guardado")) {
+        this.expectWord("en", 'se escribe: guardado en "cuentas.json"');
+        const file = this.expect("STRING", "el nombre del archivo entre comillas");
+        if (file.parts!.length > 1 || typeof file.parts![0] !== "string") fail("N201", "el nombre del archivo no puede llevar valores", file.location);
+        if (!mutable) fail("N201", "un dato fijo no se guarda: siempre vale lo mismo", file.location, 'declaralo con "dato"');
+        if (this.depth > 0) fail("N202", "los datos guardados se declaran en el nivel principal", file.location, "sacalo fuera de este bloque");
+        if (!type) fail("N203", `falta el tipo de "${name.value}"`, name.location, `un dato guardado lo necesita, por ejemplo: dato ${name.value}: diccionario de texto a entero = {} guardado en "${file.parts![0]}"`);
+        saved = { path: file.parts![0] as string, location: file.location };
+      }
+      this.endLine();
+      return { kind: "Declare", name: name.value, mutable, type, value, saved, location: name.location };
+    }
+    if (this.word("cambiar")) {
+      const target = this.place();
+      this.expectWord("a", "se escribe: cambiar nombre a valor");
+      const value = this.expression();
+      this.endLine();
+      return { kind: "Change", target, value, location };
+    }
+    if (this.word("agregar")) {
+      const value = this.expression();
+      this.expectWord("a", "se escribe: agregar valor a lista");
+      const target = this.place();
+      this.endLine();
+      return { kind: "Append", target, value, location };
+    }
+    if (this.word("quitar")) {
+      const target = this.place();
+      if (target.kind !== "Index") fail("N201", "falta decir qué quitar", target.location, 'se escribe: quitar notas[0] o quitar edades["Ana"]');
+      this.endLine();
+      return { kind: "Remove", target, location };
+    }
+    if (this.word("fallar")) {
+      const value = this.expression();
+      this.endLine();
+      return { kind: "Fail", value, location };
+    }
+    if (this.word("intentar")) {
+      const body = this.block();
+      if (!this.isWord("si") || !this.isWord("falla", 1)) {
+        fail("N201", 'falta "si falla:" después de "intentar"', this.current().location, "escribí qué hacer si algo falla, con la misma indentación que intentar");
+      }
+      this.advance(); this.advance();
+      const error = this.is("WORD") ? this.name("el nombre del error").value : undefined;
+      return { kind: "Try", body, error, handler: this.block(), location };
+    }
+    if (this.word("mostrar")) {
+      const value = this.expression();
+      this.endLine();
+      return { kind: "Print", value, location };
+    }
+    if (this.word("devolver")) {
+      const value = this.is("LINE") ? undefined : this.expression();
+      this.endLine();
+      return { kind: "Return", value, location };
+    }
+    if (this.isWord("accion")) return this.action();
+    if (this.isWord("atender")) return this.route();
+    if (this.word("escuchar")) {
+      if (this.depth > 0) fail("N202", "escuchar va en el nivel principal", location, "ponelo al final del programa, sin indentación");
+      const port = this.expression();
+      this.endLine();
+      return { kind: "Listen", port, location };
+    }
+    if (this.isWord("usar")) fail("N201", '"usar" va al principio del archivo', location, "movelo arriba de todo, antes de las demás instrucciones");
+    if (this.isWord("estructura")) return this.struct();
+    if (this.isWord("opciones") && this.tokens[this.index + 1].kind === "WORD") return this.union();
+    if (this.word("segun")) return this.match(location);
+    if (this.isElse()) fail("N201", '"si no" sin un "si" antes', location, "tiene que ir justo después del bloque del si, con la misma indentación");
+    if (this.isWord("si") && this.isWord("falla", 1)) fail("N201", '"si falla" sin un "intentar" antes', location, "tiene que ir justo después del bloque de intentar, con la misma indentación");
+    if (this.word("si")) return this.conditional(location);
+    if (this.word("mientras")) {
+      const condition = this.expression();
+      return { kind: "While", condition, body: this.block(), location };
+    }
+    if (this.word("repetir")) {
+      const count = this.expression();
+      this.expectWord("veces", "se escribe: repetir 3 veces:");
+      return { kind: "Repeat", count, body: this.block(), location };
+    }
+    if (this.word("por")) {
+      this.expectWord("cada", "se escribe: por cada elemento en lista:");
+      const name = this.name("el nombre del elemento");
+      if (this.word("desde")) {
+        const from = this.expression();
+        this.expectWord("hasta", "se escribe: por cada i desde 1 hasta 10:");
+        const to = this.expression();
+        let step: Expression | undefined;
+        if (this.word("de")) {
+          this.expectWord("a", "se escribe: por cada i desde 1 hasta 10 de a 2:");
+          step = this.expression();
+        }
+        return { kind: "Count", name: name.value, from, to, step, body: this.block(), location: name.location };
+      }
+      const valueName = this.punct(",") ? this.name("el nombre del valor").value : undefined;
+      this.expectWord("en", "se escribe: por cada elemento en lista:");
+      const list = this.expression();
+      return { kind: "ForEach", name: name.value, valueName, list, body: this.block(), location: name.location };
+    }
+    if (this.isWord("requiere") || this.isWord("asegura")) {
+      fail("N201", `"${token.value}" va al principio de una acción`, location);
+    }
+
+    const next = this.tokens[this.index + 1];
+    if ((this.isWord("cortar") || this.isWord("seguir")) && next?.kind === "LINE") {
+      const kind = fold(this.advance().value) === "cortar" ? "Break" : "Continue";
+      this.endLine();
+      return { kind, location };
+    }
+    if (token.kind === "WORD" && next?.kind === "PUNCT" && next.value === "(") {
+      const value = this.expression();
+      this.endLine();
+      if (value.kind !== "Call") fail("N201", "este valor se crea pero no se usa", value.location, 'usá "mostrar" o guardalo con "dato"');
+      return { kind: "Expression", value, location };
+    }
+    // ana.saludar()
+    if (token.kind === "WORD" && next?.kind === "PUNCT" && (next.value === "." || next.value === "[")) {
+      const start = this.index;
+      const value = this.postfix();
+      if (value.kind === "Call" || value.kind === "Apply") {
+        this.endLine();
+        return { kind: "Expression", value, location };
+      }
+      this.index = start;
+    }
+    if (token.kind === "WORD" && next?.kind === "PUNCT" && ["=", ".", "["].includes(next.value)) {
+      fail("N201", `falta una palabra antes de "${token.value}"`, location,
+        next.value === "=" ? `usá "dato ${token.value} = ..." para crearlo o "cambiar ${token.value} a ..." para modificarlo`
+          : `para modificarlo se escribe: cambiar ${token.value}${next.value}... a valor`);
+    }
+    fail("N201", "instrucción no reconocida", location, token.kind === "WORD" ? suggest(token.value, STATEMENTS) : undefined);
+  }
+
+  private conditional(location: SourceLocation): Statement {
+    const present = this.binding();
+    const condition = present ? present.value : this.expression();
+    const then = this.block();
+    let otherwise: Statement[] | undefined;
+    if (this.isElse()) {
+      if (!this.word("sino")) { this.advance(); this.advance(); }
+      const nested = this.current().location;
+      otherwise = this.word("si") ? [this.conditional(nested)] : this.block();
+    }
+    return present ? { kind: "IfPresent", ...present, then, otherwise, location: present.location }
+      : { kind: "If", condition, then, otherwise, location };
+  }
+
+  /** "si hay x:" o "si hay x = valor:" crean x adentro del bloque, ya comprobado. */
+  private binding(): { name: string; value: Expression; location: SourceLocation } | undefined {
+    const [, name, next] = this.tokens.slice(this.index, this.index + 3);
+    if (!this.isWord("hay") || name?.kind !== "WORD" || next?.kind !== "PUNCT" || (next.value !== ":" && next.value !== "=")) return undefined;
+    this.advance();
+    const token = this.name("el nombre de un dato");
+    const { value, location } = token;
+    return { name: value, location, value: this.punct("=") ? this.expression() : { kind: "Name", name: value, location } };
+  }
+
+  /** "si no:" es la alternativa; "si no activo:" es una condición negada. */
+  private isElse(): boolean {
+    if (this.isWord("sino")) return true;
+    if (!this.isWord("si") || !this.isWord("no", 1)) return false;
+    const next = this.tokens[this.index + 2];
+    return (next?.kind === "PUNCT" && next.value === ":") || this.isWord("si", 2);
+  }
+
+  private action(): ActionNode {
+    const keyword = this.advance();
+    if (this.depth > 0) fail("N202", "las acciones solo se definen en el nivel principal", keyword.location, "sacala fuera de este bloque");
+    const name = this.name("el nombre de la acción");
+    const variables = this.typeVariables();
+    this.expectPunct("(", `se escribe: acción ${name.value}():`);
+    const params = this.parameters("el nombre del parámetro");
+    const returns = this.word("devuelve") ? this.type() : "nada";
+    const fails = this.word("o");
+    if (fails) this.expectWord("falla", `se escribe: acción ${name.value}(...) o falla:`);
+    const requires: Contract[] = [];
+    const ensures: Contract[] = [];
+    const body = this.block(() => {
+      while (this.isWord("requiere") || this.isWord("asegura")) {
+        const list = fold(this.advance().value) === "requiere" ? requires : ensures;
+        const condition = this.expression();
+        this.endLine();
+        list.push({ condition, location: condition.location, text: this.textOf(condition.location) });
+      }
+    });
+    this.variables = [];
+    return { kind: "Action", name: name.value, id: "", variables, params, returns, fails, requires, ensures, body, location: name.location };
+  }
+
+  /** atender "GET /ver/{id}" con pedido: es una acción que recibe el pedido y las partes de la ruta que cambian. */
+  private route(): ActionNode {
+    const keyword = this.advance();
+    if (this.depth > 0) fail("N202", "las rutas solo se definen en el nivel principal", keyword.location, "sacala fuera de este bloque");
+    const token = this.expect("STRING", 'el método y la ruta, por ejemplo "GET /"');
+    const bad = (message: string, help: string): never => fail("N207", message, token.location, help);
+
+    const values: Parameter[] = [];
+    let text = "";
+    for (const part of token.parts!) {
+      if (typeof part === "string") {
+        text += part;
+        continue;
+      }
+      const name = part.source.trim();
+      if (!/^[\p{L}_][\p{L}\p{Nd}_]*$/u.test(name) || RESERVED.has(fold(name))) {
+        bad(`"{${part.source}}" no es un nombre`, "entre llaves va cómo querés llamar a esa parte de la ruta, por ejemplo {id}");
+      }
+      const { file } = token.location;
+      values.push({ name, type: "texto", location: { file, line: part.line, column: part.column + 1, endLine: part.line, endColumn: part.column + 1 + part.source.length } });
+      text += "\0";
+    }
+    const [, method, address] = text.match(/^(\S+) \/(\S*)$/) ?? bad("la ruta está mal escrita", 'lleva el método, un espacio y la dirección: atender "GET /ver/{id}":');
+    if (!METHODS.includes(method)) bad(`el método "${method}" no existe`, `los métodos son ${METHODS.join(", ")}, en mayúsculas`);
+    if (address.includes("?")) bad('la ruta no lleva "?"', "lo que sigue al ? llega en pedido.consulta");
+    const path = address.split("/").map(part => part === "\0" ? null : part);
+    if (path.some(part => part?.includes("\0"))) bad("un valor tiene que ocupar toda una parte de la ruta", "por ejemplo: /ver/{id} o /ver/{id}/fotos");
+
+    // "@" no se puede escribir en un nombre: si el pedido no se pide, no choca con nada.
+    const request = this.word("con") ? this.name("cómo querés llamar al pedido") : { value: "pedido@", location: token.location };
+    const params: Parameter[] = [{ name: request.value, type: "desconocido", location: request.location }, ...values];
+    const body = this.block();
+    let n = 0;
+    const name = `${method} /${path.map(part => part ?? `{${values[n++].name}}`).join("/")}`;
+    return {
+      kind: "Action", name, id: "", variables: [], route: { method, path },
+      params, returns: "desconocido", fails: false, requires: [], ensures: [], body, location: token.location
+    };
+  }
+
+  private struct(): StructNode {
+    const keyword = this.advance();
+    if (this.depth > 0) fail("N202", "las estructuras solo se definen en el nivel principal", keyword.location, "sacala fuera de este bloque");
+    const name = this.name("el nombre de la estructura");
+    const variables = this.typeVariables();
+    this.expectPunct(":", `se escribe: estructura ${name.value}:`);
+    this.endLine();
+    if (!this.is("INDENT")) fail("N201", "la estructura no tiene campos", name.location, "escribí los campos debajo, por ejemplo:   nombre: texto");
+    this.advance();
+    const fields: Parameter[] = [];
+    while (!this.is("DEDENT") && !this.is("EOF")) {
+      fields.push(this.parameter("el nombre de un campo", true));
+      this.endLine();
+    }
+    this.advance();
+    this.variables = [];
+    return { kind: "Struct", name: name.value, id: "", variables, fields, location: name.location };
+  }
+
+  /** "de A" o "de A a B", después del nombre de una definición. */
+  private typeVariables(): string[] {
+    this.variables = [];
+    if (this.word("de")) {
+      do this.variables.push(this.name("el nombre del tipo variable").value); while (this.word("a") && this.variables.length < 2);
+    }
+    return this.variables;
+  }
+
+  private parameters(what: string, field = false): Parameter[] {
+    const params: Parameter[] = [];
+    if (this.punct(")")) return params;
+    do params.push(this.parameter(what, field)); while (this.punct(",") && !this.isPunct(")"));
+    this.expectPunct(")");
+    return params;
+  }
+
+  private union(): UnionNode {
+    const keyword = this.advance();
+    if (this.depth > 0) fail("N202", "las opciones solo se definen en el nivel principal", keyword.location, "sacala fuera de este bloque");
+    const name = this.name("el nombre del tipo");
+    const variables = this.typeVariables();
+    this.expectPunct(":", `se escribe: opciones ${name.value}:`);
+    this.endLine();
+    if (!this.is("INDENT")) fail("N201", "no hay ninguna opción", name.location, "escribí las opciones debajo, una por línea");
+    this.advance();
+    const options: OptionNode[] = [];
+    while (!this.is("DEDENT") && !this.is("EOF")) {
+      const option = this.name("el nombre de una opción");
+      options.push({ name: option.value, location: option.location, fields: this.punct("(") ? this.parameters("el nombre de un dato", true) : [] });
+      this.endLine();
+    }
+    this.advance();
+    this.variables = [];
+    return { kind: "Union", name: name.value, id: "", variables, options, location: name.location };
+  }
+
+  private match(location: SourceLocation): Statement {
+    const value = this.expression();
+    this.expectPunct(":", 'los bloques empiezan con ":" al final de la línea');
+    this.endLine();
+    if (!this.is("INDENT")) fail("N201", "según no tiene ningún caso", location, "escribí cada caso debajo, con dos espacios más: caso ...:");
+    this.advance();
+    const cases: CaseNode[] = [];
+    while (this.isWord("caso")) cases.push(this.case());
+    let otherwise: Statement[] | undefined;
+    if (this.isElse()) {
+      if (!this.word("sino")) { this.advance(); this.advance(); }
+      otherwise = this.block();
+    }
+    if (!this.is("DEDENT") && !this.is("EOF")) fail("N201", 'adentro de "según" solo van "caso" y, al final, "si no"', this.current().location);
+    this.advance();
+    return { kind: "Match", value, cases, otherwise, location };
+  }
+
+  private case(): CaseNode {
+    const { location } = this.advance();
+    const node: CaseNode = { options: [], binds: [], values: [], body: [], location };
+    do {
+      const token = this.current();
+      if (token.kind !== "WORD" || RESERVED.has(fold(token.value))) {
+        node.values.push(this.expression());
+        continue;
+      }
+      this.advance();
+      node.options.push({ name: token.value, location: token.location });
+      if (!this.punct("(")) continue;
+      do {
+        const field = this.expect("WORD", "el nombre de un dato");
+        const name = this.punct(":") ? this.name("cómo querés llamarlo").value : field.value;
+        if (RESERVED.has(fold(name))) fail("N204", `"${name}" es una palabra del lenguaje`, field.location, `dale otro nombre: ${name}: otro_nombre`);
+        node.binds.push({ field: field.value, name, location: field.location });
+      } while (this.punct(",") && !this.isPunct(")"));
+      this.expectPunct(")");
+    } while (this.punct(","));
+    if (node.binds.length && node.options.length > 1) fail("N201", "un caso con varias opciones no puede traer datos", location, "separalo en un caso por opción");
+    node.body = this.block();
+    return node;
+  }
+
+  /** nombre: tipo = valor por defecto */
+  private parameter(what: string, field = false): Parameter {
+    // Un campo va siempre después de un punto o antes de ":", así que puede llamarse "y" u "o".
+    const { value: name, location } = field ? this.expect("WORD", what) : this.name(what);
+    if (!this.punct(":")) fail("N203", `falta el tipo de "${name}"`, location, `por ejemplo: ${name}: texto`);
+    const type = this.type();
+    return { name, type, location, default: this.punct("=") ? this.expression() : undefined };
+  }
+
+  /** El código tal como está escrito. Si ocupa varias líneas, lo junta en una. */
+  private textOf({ line, column, endLine, endColumn }: SourceLocation): string {
+    if (line === endLine) return this.lines[line - 1].slice(column - 1, endColumn - 1);
+    const middle = this.lines.slice(line, endLine - 1);
+    return [this.lines[line - 1].slice(column - 1), ...middle, this.lines[endLine - 1].slice(0, endColumn - 1)].map(l => l.trim()).join(" ");
+  }
+
+  private block(header?: () => void): Statement[] {
+    this.expectPunct(":", 'los bloques empiezan con ":" al final de la línea');
+    this.endLine();
+    if (!this.is("INDENT")) fail("N201", "falta el bloque indentado", this.tokens[this.index - 1].location, "escribí las instrucciones debajo, con dos espacios más");
+    this.advance();
+    this.depth++;
+    try {
+      header?.();
+      const errors = this.diagnostics.length;
+      const body = this.statements();
+      if (!body.length && this.diagnostics.length === errors) {
+        fail("N201", "el bloque no tiene instrucciones", this.tokens[this.index - 1].location);
+      }
+      if (this.is("DEDENT")) this.advance();
+      return body;
+    } finally {
+      this.depth--;
+    }
+  }
+
+  private type(): NovaType {
+    const token = this.expect("WORD", "un tipo");
+    const key = fold(token.value);
+    if (key === "opcional") {
+      const optional = this.type();
+      if (typeof optional === "object" && "optional" in optional) fail("N203", "opcional está repetido", token.location, "alcanza con escribirlo una vez");
+      return { optional };
+    }
+    if (key === "diccionario") {
+      const help = "por ejemplo: diccionario de texto a entero";
+      this.expectWord("de", help);
+      const keyToken = this.current();
+      const dictKey = this.type();
+      if (dictKey !== "texto" && dictKey !== "entero") fail("N203", "las claves de un diccionario son texto o entero", keyToken.location, help);
+      this.expectWord("a", help);
+      const valueToken = this.current();
+      const value = this.type();
+      if (typeof value === "object" && "optional" in value) fail("N203", "los valores de un diccionario no pueden ser opcionales", valueToken.location, "si no hay valor, no guardes la clave");
+      return { key: dictKey, value };
+    }
+    if (key === "lista") {
+      this.expectWord("de", "por ejemplo: lista de entero");
+      return { list: this.type() };
+    }
+    if (key === "accion") {
+      const params: NovaType[] = [];
+      this.expectPunct("(", "se escribe: acción(texto) devuelve entero");
+      if (!this.punct(")")) {
+        do params.push(this.type()); while (this.punct(",") && !this.isPunct(")"));
+        this.expectPunct(")");
+      }
+      return { params, returns: this.word("devuelve") ? this.type() : "nada" };
+    }
+    if (this.variables.includes(token.value)) return { variable: token.value };
+    if (Object.hasOwn(TYPES, key)) return TYPES[key];
+    if (key === "numero") fail("N203", 'el tipo "número" no existe', token.location, "usá entero (25) o decimal (2.5)");
+    const type: { struct: string; args?: NovaType[] } = { struct: token.value };
+    if (this.word("de")) {
+      type.args = [this.type()];
+      if (this.word("a")) type.args.push(this.type());
+    }
+    this.typeRefs.push({ name: token.value, type, location: token.location });
+    return type;
+  }
+
+  // ---------- expresiones, de menor a mayor precedencia ----------
+
+  expression(): Expression {
+    let value = this.either();
+    while (this.isWord("si")) {
+      this.advance();
+      if (!this.isWord("falta") && !this.isWord("falla")) {
+        const condition = this.either();
+        if (!this.isElseWord()) fail("N201", 'falta "si no"', this.current().location, "se escribe: valor si condición si no otro_valor");
+        if (!this.word("sino")) { this.advance(); this.advance(); }
+        const otherwise = this.expression();
+        return { kind: "Choose", condition, then: value, otherwise, location: join(value.location, otherwise.location) };
+      }
+      const kind = fold(this.advance().value) === "falta" ? "IfMissing" : "IfFails";
+      const fallback = this.either();
+      value = { kind, value, fallback, location: join(value.location, fallback.location) };
+    }
+    return value;
+  }
+
+  private either(): Expression {
+    return this.binary(() => this.binary(() => this.negation(), () => this.word("y") && "y"), () => this.word("o") && "o");
+  }
+
+  private negation(): Expression {
+    const { location } = this.current();
+    if (this.word("hay")) {
+      const operand = this.postfix();
+      return { kind: "Unary", op: "hay", operand, location: join(location, operand.location) };
+    }
+    if (!this.word("no")) return this.comparison();
+    const operand = this.negation();
+    return { kind: "Unary", op: "no", operand, location: join(location, operand.location) };
+  }
+
+  private comparison(): Expression {
+    const left = this.binary(() => this.sum(), () => !this.isOptionTest() && this.comparisonOp());
+    if (!this.isOptionTest()) return left;
+    this.advance();
+    const option = this.advance();
+    return { kind: "Is", value: left, option: option.value, location: join(left.location, option.location) };
+  }
+
+  /** "pago es efectivo", y no "edad es mayor que 18". */
+  private isOptionTest(): boolean {
+    const next = this.tokens[this.index + 1];
+    return this.isWord("es") && next?.kind === "WORD" && !RESERVED.has(fold(next.value)) && !["igual", "distinto", "mayor", "menor"].includes(fold(next.value));
+  }
+
+  private comparisonOp(): BinaryOp | false {
+    const symbol = this.anyPunct("==", "!=", ">=", "<=", ">", "<");
+    if (symbol) return symbol;
+    if (!this.word("es")) return false;
+    if (this.word("igual")) { this.expectWord("a"); return "=="; }
+    if (this.word("distinto")) { this.expectWord("de"); return "!="; }
+    const greater = this.word("mayor");
+    if (greater || this.word("menor")) {
+      const orEqual = this.word("o");
+      if (orEqual) this.expectWord("igual");
+      if (!this.word("que") && !(orEqual && this.word("a"))) this.expectWord("que");
+      return greater ? (orEqual ? ">=" : ">") : (orEqual ? "<=" : "<");
+    }
+    fail("N201", 'comparación incompleta después de "es"', this.current().location,
+      "opciones: es igual a, es distinto de, es mayor que, es menor que, es mayor o igual que, es menor o igual que");
+  }
+
+  private sum(): Expression {
+    return this.binary(() => this.product(), () => this.anyPunct("+", "-"));
+  }
+
+  private product(): Expression {
+    return this.binary(() => this.unary(), () => this.anyPunct("*", "/", "%"));
+  }
+
+  private unary(): Expression {
+    const { location } = this.current();
+    if (!this.punct("-")) return this.postfix();
+    const operand = this.unary();
+    return { kind: "Unary", op: "-", operand, location: join(location, operand.location) };
+  }
+
+  private postfix(): Expression {
+    return this.path(this.primary());
+  }
+
+  /** Lo que sigue a un valor: posiciones "[0]" y campos ".nombre". */
+  private path(target: Expression): Expression {
+    for (;;) {
+      const token = this.current();
+      // de_json(texto) como Persona
+      if (target.kind === "Call" && fold(target.name) === "de_json" && target.args.length === 1 && this.word("como")) {
+        const type = this.type();
+        target = { kind: "FromJson", value: target.args[0], target: type, location: join(target.location, this.tokens[this.index - 1].location) };
+        continue;
+      }
+      if (this.punct("[")) {
+        const index = this.expression();
+        const end = this.expectPunct("]");
+        target = { kind: "Index", target, index, location: join(target.location, end.location) };
+      } else if (this.punct(".")) {
+        if (!this.is("WORD")) fail("N103", "sobra el punto", token.location, "las instrucciones no llevan punto final");
+        const field = this.advance();
+        if (target.kind === "Name" && this.isPunct("(") && this.tokens[this.index + 1].kind === "WORD" && this.tokens[this.index + 2]?.value === ":") {
+          this.advance(); // Pago.tarjeta(cuotas: 3)
+          const fields = this.fieldValues();
+          target = { kind: "Create", name: target.name, option: field.value, fields, location: join(target.location, this.tokens[this.index - 1].location) };
+          continue;
+        }
+        if (this.punct("(")) { // ana.saludar("Hola") es saludar(ana, "Hola")
+          const args = [target, ...this.list(")")];
+          target = { kind: "Call", name: field.value, args, dotted: true, location: join(target.location, this.tokens[this.index - 1].location) };
+          continue;
+        }
+        target = { kind: "Field", target, name: field.value, location: join(target.location, field.location) };
+      } else if (["Index", "Call", "Apply"].includes(target.kind) && this.punct("(")) { // acciones[0](5)
+        const args = this.list(")");
+        target = { kind: "Apply", target, args, location: join(target.location, this.tokens[this.index - 1].location) };
+      } else {
+        return target;
+      }
+    }
+  }
+
+  /** Algo que se puede modificar: nombre, nombre[0], nombre.campo... */
+  private place(): Expression {
+    const token = this.name("el nombre de un dato");
+    return this.path({ kind: "Name", name: token.value, location: token.location });
+  }
+
+  private primary(): Expression {
+    const token = this.current();
+    const { location } = token;
+    if (token.kind === "NUMBER") {
+      this.advance();
+      const value = Number(token.value);
+      const decimal = token.value.includes(".");
+      if (value > (decimal ? Number.MAX_VALUE : Number.MAX_SAFE_INTEGER)) fail("N103", "el número es demasiado grande", location);
+      return { kind: "Literal", value, decimal, location };
+    }
+    if (token.kind === "STRING") {
+      this.advance();
+      return this.template(token);
+    }
+    if (token.kind === "HTML") {
+      this.advance();
+      const parts = token.parts!.map(part => typeof part === "string" ? part : { value: this.code(part, location.file), place: part.place ?? "texto" });
+      return { kind: "Html", parts, location };
+    }
+    if (this.punct("(")) {
+      const inner = this.expression();
+      const end = this.expectPunct(")");
+      return { ...inner, location: join(location, end.location) };
+    }
+    if (this.punct("[")) {
+      const items = this.list("]");
+      return { kind: "List", items, location: join(location, this.tokens[this.index - 1].location) };
+    }
+    if (this.punct("{")) {
+      const entries: DictEntry[] = [];
+      if (!this.punct("}")) {
+        do {
+          const key = this.expression();
+          this.expectPunct(":", 'se escribe: {"clave": valor}');
+          entries.push({ key, value: this.expression() });
+        } while (this.punct(",") && !this.isPunct("}"));
+        this.expectPunct("}");
+      }
+      return { kind: "Dict", entries, location: join(location, this.tokens[this.index - 1].location) };
+    }
+    if (this.word("nada")) return { kind: "Nothing", location };
+    // con a, b: a + b
+    if (this.isWord("con") && this.tokens[this.index + 1]?.kind === "WORD" && [",", ":"].includes(this.tokens[this.index + 2]?.value)) {
+      this.advance();
+      const params: { name: string; location: SourceLocation }[] = [];
+      do {
+        const param = this.name("el nombre de lo que recibe");
+        params.push({ name: param.value, location: param.location });
+      } while (this.punct(","));
+      this.expectPunct(":", "se escribe: con x: x + 1");
+      const body = this.expression();
+      return { kind: "Lambda", params, body, location: join(location, body.location) };
+    }
+    if (this.word("verdadero")) return { kind: "Literal", value: true, location };
+    if (this.word("falso")) return { kind: "Literal", value: false, location };
+    if (this.word("resultado")) return { kind: "Name", name: "resultado", location };
+    if (token.kind === "WORD" && (fold(token.value) === "largo" || !RESERVED.has(fold(token.value)))) {
+      this.advance();
+      if (!this.punct("(")) return { kind: "Name", name: token.value, location };
+      if (this.is("WORD") && this.tokens[this.index + 1]?.value === ":") {
+        const fields = this.fieldValues();
+        return { kind: "Create", name: token.value, fields, location: join(location, this.tokens[this.index - 1].location) };
+      }
+      const args = this.list(")");
+      return { kind: "Call", name: token.value, args, location: join(location, this.tokens[this.index - 1].location) };
+    }
+    fail("N201", "se esperaba un valor", location);
+  }
+
+  private fieldValues(): FieldValue[] {
+    const fields: FieldValue[] = [];
+    do {
+      const field = this.expect("WORD", "el nombre de un campo");
+      this.expectPunct(":", `se escribe: ${field.value}: valor`);
+      fields.push({ name: field.value, value: this.expression(), location: field.location });
+    } while (this.punct(",") && !this.isPunct(")"));
+    this.expectPunct(")");
+    return fields;
+  }
+
+  private list(close: string): Expression[] {
+    const items: Expression[] = [];
+    if (this.punct(close)) return items;
+    do items.push(this.expression()); while (this.punct(",") && !this.isPunct(close));
+    this.expectPunct(close);
+    return items;
+  }
+
+  /** Convierte "Hola, {nombre}" en sus partes, analizando el código entre llaves. */
+  private template(token: Token): Expression {
+    const { location } = token;
+    const parts = token.parts!.map(part => typeof part === "string" ? part : this.code(part, location.file));
+    if (parts.length === 1 && typeof parts[0] === "string") return { kind: "Literal", value: parts[0], location };
+    return { kind: "Template", parts, location };
+  }
+
+  private code({ source, line, column }: CodePart, file: string): Expression {
+    const inner = lexLine(source, file, line, 0, column);
+    if (inner.diagnostics.length) throw new NovaError(inner.diagnostics[0]);
+    const end = { file, line, endLine: line, column: column + source.length + 1, endColumn: column + source.length + 2 };
+    const parser = new Parser([...inner.tokens, { kind: "EOF", value: "", location: end }], this.lines);
+    const value = parser.expression();
+    if (!parser.is("EOF")) fail("N201", "sobra código dentro de las llaves", parser.current().location);
+    return value;
+  }
+
+  private binary(operand: () => Expression, operator: () => BinaryOp | false | undefined): Expression {
+    let left = operand();
+    for (let op = operator(); op; op = operator()) {
+      const right = operand();
+      left = { kind: "Binary", op, left, right, location: join(left.location, right.location) };
+    }
+    return left;
+  }
+
+  // ---------- utilidades ----------
+
+  private current(): Token { return this.tokens[this.index] ?? this.tokens[this.tokens.length - 1]; }
+  private is(kind: Token["kind"]): boolean { return this.current().kind === kind; }
+  private advance(): Token {
+    const token = this.current();
+    if (token.kind !== "EOF") this.index++;
+    return token;
+  }
+
+  private isWord(word: string, ahead = 0): boolean {
+    const token = this.tokens[this.index + ahead];
+    return token?.kind === "WORD" && fold(token.value) === word;
+  }
+  private word(word: string): boolean {
+    if (!this.isWord(word)) return false;
+    this.advance();
+    return true;
+  }
+  private expectWord(word: string, help?: string): void {
+    if (!this.word(word)) fail("N201", `se esperaba "${word}"`, this.current().location, help);
+  }
+
+  private anyPunct<T extends string>(...values: T[]): T | undefined {
+    const token = this.current();
+    const found = token.kind === "PUNCT" ? values.find(v => v === token.value) : undefined;
+    if (found) this.advance();
+    return found;
+  }
+  private isPunct(value: string): boolean {
+    const token = this.current();
+    return token.kind === "PUNCT" && token.value === value;
+  }
+  /** "si no" o "sino" en el medio de una expresión. */
+  private isElseWord(): boolean { return this.isWord("sino") || (this.isWord("si") && this.isWord("no", 1)); }
+  private punct(value: string): boolean { return this.anyPunct(value) !== undefined; }
+  private expectPunct(value: string, help?: string): Token {
+    const token = this.current();
+    if (!this.punct(value)) fail("N201", `se esperaba "${value}"`, token.location, help);
+    return token;
+  }
+
+  private expect(kind: Token["kind"], what: string): Token {
+    if (!this.is(kind)) fail("N201", `se esperaba ${what}`, this.current().location);
+    return this.advance();
+  }
+
+  private name(what: string): Token {
+    const token = this.expect("WORD", what);
+    if (RESERVED.has(fold(token.value))) {
+      fail("N204", `"${token.value}" es una palabra del lenguaje y no puede usarse como nombre`, token.location);
+    }
+    return token;
+  }
+
+  private endLine(): void {
+    if (this.is("LINE")) this.advance();
+    else if (!this.is("EOF")) fail("N201", "sobra código al final de la instrucción", this.current().location);
+  }
+
+  /** Anota un error y sigue con la próxima instrucción. */
+  private note(error: unknown, start: number): void {
+    if (!(error instanceof NovaError)) throw error;
+    this.diagnostics.push(error.diagnostic);
+    this.recover(start);
+  }
+
+  /** Salta la instrucción con error y su bloque, para no encadenar errores falsos. */
+  private recover(start: number): void {
+    if (this.index === start || this.tokens[this.index - 1].kind !== "LINE") {
+      while (!this.is("LINE") && !this.is("EOF")) this.advance();
+      this.advance();
+    }
+    if (!this.is("INDENT")) return;
+    let depth = 0;
+    do {
+      if (this.is("INDENT")) depth++;
+      if (this.is("DEDENT")) depth--;
+      this.advance();
+    } while (depth > 0 && !this.is("EOF"));
+  }
+}
+
+function join(from: SourceLocation, to: SourceLocation): SourceLocation {
+  return { ...from, endLine: to.endLine, endColumn: to.endColumn };
+}
+
+export function parse(source: string, file = "<memoria>"): ParseResult {
+  const { tokens, diagnostics } = lex(source, file);
+  if (diagnostics.length) return { diagnostics };
+  const parser = new Parser(tokens, linesOf(source));
+  try {
+    const ast = parser.program();
+    return parser.diagnostics.length ? { diagnostics: parser.diagnostics } : { ast, diagnostics: [] };
+  } catch (error) {
+    if (!(error instanceof NovaError)) throw error;
+    return { diagnostics: [error.diagnostic] };
+  }
+}

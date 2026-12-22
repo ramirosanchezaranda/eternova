@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join, resolve } from "node:path";
+import { build, buildNative, explain, NovaError, render, type Diagnostic } from "./index.js";
+import { nodeHost } from "./node.js";
+
+const USAGE = `Uso:
+  eternova <archivo.nova>            ejecuta el programa
+  eternova revisar <archivo.nova>    busca errores sin ejecutar
+  eternova compilar <archivo.nova>   crea un ejecutable nativo (necesita Rust instalado)
+  eternova explicar <código>         explica un error, por ejemplo: explicar N303
+  eternova traducir <archivo.nova>   muestra el JavaScript generado; con "rust" al final, el Rust`;
+
+function stop(message: string): never {
+  console.error(message);
+  process.exit(2);
+}
+
+function read(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+/** Crea el ejecutable al lado del programa y devuelve su nombre. */
+function compileNative(rust: string, target: string): string {
+  const output = target.slice(0, -".nova".length) + (process.platform === "win32" ? ".exe" : "");
+  const folder = mkdtempSync(join(tmpdir(), "eternova-"));
+  const file = join(folder, "programa.rs");
+  writeFileSync(file, rust);
+  const result = spawnSync("rustc", ["--edition", "2021", "-C", "opt-level=3", "-C", "codegen-units=1", "-C", "strip=symbols", "-o", resolve(output), file], { encoding: "utf8" });
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+    stop("Para compilar hace falta Rust. Se instala desde https://rustup.rs\nMientras tanto podés ejecutar el programa sin compilarlo.");
+  }
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`rustc rechazó el código generado (quedó en ${file}):\n${result.stderr}`);
+  rmSync(folder, { recursive: true });
+  return basename(output);
+}
+
+function main(args: string[]): void {
+  const command = ["revisar", "compilar", "explicar", "traducir"].includes(args[0]) ? args.shift() : undefined;
+  const target = process.platform === "win32" ? args[0]?.replaceAll("\\", "/") : args[0];
+  if (!target) stop(USAGE);
+  if (command === "explicar") {
+    console.log(explain(target) ?? stop(`No existe el error "${target}".`));
+    return;
+  }
+  const source = read(target) ?? stop(`No se pudo leer el archivo: ${target}`);
+  if (command === "compilar" && !target.endsWith(".nova")) stop('Para compilar, el archivo tiene que terminar en ".nova".');
+
+  const toNative = command === "compilar" || (command === "traducir" && args[1] === "rust");
+  const { diagnostics, sources, rust, program }: ReturnType<typeof build> & { rust?: string } = toNative ? buildNative(source, target, read) : build(source, target, read);
+  const report = (d: Diagnostic) => console.error(`\n${render(d, sources)}\nMás detalle: eternova explicar ${d.code}`);
+  diagnostics.forEach(report);
+  if (diagnostics.length) process.exitCode = 1;
+  else if (command === "revisar") console.log("Sin errores.");
+  else if (rust) console.log(command === "traducir" ? rust : `Listo: ${compileNative(rust, target)}`);
+  else if (command === "traducir") console.log(program!.code);
+  else {
+    try {
+      program!.run({
+        ...nodeHost(report),
+        args: args.slice(1),
+        // Espera a que salga todo lo que se mostró: en Windows puede quedar algo en el camino.
+        exit: code => { process.exitCode = code; process.stdout.write("", () => process.exit()); }
+      });
+    } catch (error) {
+      if (!(error instanceof NovaError)) throw error;
+      report(error.diagnostic);
+      process.exitCode = 1;
+    }
+  }
+}
+
+try {
+  main(process.argv.slice(2));
+} catch (error) {
+  console.error("Esto es un error interno de eterNova, no de tu programa.");
+  console.error(error);
+  process.exitCode = 70;
+}

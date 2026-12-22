@@ -1,0 +1,29 @@
+# Formato y cuentas que podrían diferir entre motores
+por cada n en [0.1 + 0.2, 1 / 3, 2 / 3, 100.0, 1.5, 0.000001, 0.0000001, 0.00000123, 123456789012.345, 12345678901234.25, 100000000000000.5, 99999999999999.95, 0.5]:
+  mostrar n
+dato grande = 1.0
+repetir 40 veces:
+  cambiar grande a grande * 7.3
+  mostrar grande
+dato chico = 1.0
+repetir 30 veces:
+  cambiar chico a chico / -7.3
+  mostrar chico
+mostrar 0 * -5
+mostrar -0.0
+mostrar -7 % 3
+mostrar 7 % -3
+mostrar -7.5 % 2
+mostrar cociente(-7, 2)
+mostrar redondear(-2.5)
+mostrar redondear(0.49999999999999994)
+mostrar 9007199254740991 - 1
+mostrar 1 == 1.0
+mostrar 3 > 2.5
+mostrar [1, 2.5, 3]
+dato d: decimal = 4
+cambiar d a 5
+mostrar d / 2
+por cada t en ["12", " -7 ", "1e3", "", "-", "9007199254740992", "00012", "1.500", "1,500", "0.125", "1500.250", "3.", ",5", "+4", "-0"]:
+  mostrar "{t}: {es_entero(t)} {es_decimal(t)} {entero(t) si falla -99} {decimal(t) si falla -99}"
+mostrar 9007199254740991 * 9007199254740991

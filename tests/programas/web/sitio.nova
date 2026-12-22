@@ -1,0 +1,55 @@
+# Una ruta para cada cosa que la biblioteca web tiene que hacer bien.
+usar Cookie, Pedido, redirigir, responder, archivo de "web"
+
+atender "GET /ver/{id}":
+  devolver html "<p>ver {id}</p>"
+
+atender "GET /ver/nuevo":
+  devolver html "<p>nuevo</p>"
+
+atender "GET /ver/{id}/fotos/{foto}":
+  devolver archivo("text/plain", "{id}|{foto}")
+
+atender "POST /ver/{id}":
+  devolver responder(201, html "creado {id}")
+
+atender "GET /datos" con p:
+  devolver archivo("text/plain", "{p.método} {p.ruta} {p.consulta} {p.cookies} {p.ip} {p.cabeceras["x-a"]}")
+
+atender "POST /datos" con p:
+  devolver archivo("text/plain", "{p.formulario}|{p.cuerpo}")
+
+atender "GET /ir" con p:
+  devolver redirigir(p.consulta["a"] si falta "/")
+
+atender "GET /cookie":
+  dato r = redirigir("/año nuevo")
+  cambiar r.cookies["uno"] a Cookie(valor: "a; b=ñ", segundos: 60)
+  devolver r
+
+atender "GET /cabecera" con p:
+  dato r = responder(200, html "a")
+  cambiar r.cabeceras["x-frame-options"] a "DENY"
+  cambiar r.cabeceras[p.consulta["n"] si falta "X-A"] a p.consulta["v"] si falta "1"
+  devolver r
+
+atender "GET /estado/{n}":
+  devolver responder(entero(n) si falla 200, html "a")
+
+atender "GET /error":
+  mostrar 1 / 0
+  devolver html ""
+
+acción sin_fin(n: entero) devuelve entero:
+  devolver 1 + sin_fin(n + 1)
+
+atender "GET /sin-fin":
+  devolver html "{sin_fin(1)}"
+
+# Los datos quedan de un pedido al otro.
+dato visitas: diccionario de texto a entero = {}
+atender "GET /visitas/{quién}":
+  cambiar visitas[quién] a (visitas[quién] si falta 0) + 1
+  devolver html "{visitas[quién] si falta 0}"
+
+escuchar 3000

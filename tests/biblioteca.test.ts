@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { program, run } from "./ayuda.js";
 import { libraryErrors } from "./casos.js";
@@ -50,4 +51,19 @@ it("guardar en una carpeta que no existe dice qué hacer", () => {
   const { diagnostics } = run(program('dato n: entero = 0 guardado en "datos/n.json"', "cambiar n a 1"));
   expect(diagnostics.map(d => d.code)).toEqual(["N409"]);
   expect(diagnostics[0].help).toContain("la carpeta tiene que existir");
+});
+
+describe("un nombre de la biblioteca está libre mientras no se traiga", () => {
+  it("se puede usar para una acción propia", () => {
+    const { lines, diagnostics } = run(readFileSync(new URL("./programas/propias.nova", import.meta.url), "utf8"));
+    expect(diagnostics).toEqual([]);
+    expect(lines).toEqual(["3", "3", "2", "chau", "verdadero", "mío: x", "[100, 200]", "4"]);
+  });
+  it.each([
+    ["hecha en cada motor", program('usar suma de "listas"', "acción suma(a: entero, b: entero) devuelve entero:", "  devolver a + b", "mostrar suma(1, 2)")],
+    ["escrita en eterNova", program('usar invertir de "listas"', "acción invertir(a: entero, b: entero) devuelve entero:", "  devolver a - b", "mostrar invertir(1, 2)")],
+    ["incluida siempre", program("fijo t = 1", "acción minúsculas(a: entero, b: entero) devuelve entero:", "  devolver a + b", "mostrar minúsculas(1, 2)")]
+  ])("si se trae, choca, y es un solo error: %s", (_, source) => {
+    expect(run(source).diagnostics.map(d => `${d.code}@${d.location.line}`)).toEqual(["N302@2"]);
+  });
 });

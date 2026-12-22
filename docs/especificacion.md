@@ -35,7 +35,7 @@ Ningún lenguaje tiene todo. Esto no entra en la 1.0, a propósito:
 
 ## Reglas generales
 
-- **No se rompe nada.** Todo programa de la 0.6 sigue andando igual. Las palabras nuevas valen como palabra del lenguaje solo en su lugar: un dato todavía puede llamarse `hasta`, `caso` u `opciones`. Hay dos excepciones: `según` pasa a ser palabra reservada, y lo que empieza con `_` deja de poder usarse desde otro archivo.
+- **No se rompe nada.** Todo programa de la 0.6 sigue andando igual. Los nombres de la biblioteca están libres mientras no se traigan: se puede escribir una acción propia que se llame `suma`. Las palabras nuevas valen como palabra del lenguaje solo en su lugar: un dato todavía puede llamarse `hasta`, `caso` u `opciones`. Hay dos excepciones: `según` pasa a ser palabra reservada, y lo que empieza con `_` deja de poder usarse desde otro archivo.
 - **Los dos motores muestran lo mismo**, letra por letra, errores incluidos.
 - **Cada error** tiene problema, solución y una explicación en `src/explain.ts`.
 - **Nada de paquetes:** ni en el JavaScript que se ejecuta ni en el Rust generado.

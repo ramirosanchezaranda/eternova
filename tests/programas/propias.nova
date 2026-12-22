@@ -1,0 +1,32 @@
+# Los nombres de la biblioteca están libres mientras no se traigan con "usar".
+usar convertir de "listas"
+
+acción suma(a: entero, b: entero) devuelve entero:
+  devolver a + b
+
+acción mayor(a: entero, b: entero) devuelve entero:
+  devolver a si a > b si no b
+
+acción salir():
+  mostrar "chau"
+
+acción existe(n: texto) devuelve booleano:
+  devolver n == "a"
+
+acción de_json(t: texto) devuelve texto:
+  devolver "mío: {t}"
+
+acción raíz(n: entero) devuelve entero:
+  devolver n * 100
+
+acción _azar() devuelve entero:
+  devolver 4
+
+mostrar suma(1, 2)
+mostrar 1.suma(2)
+mostrar mayor(1, 2)
+salir()
+mostrar existe("a")
+mostrar de_json("x")
+mostrar [1, 2].convertir(raíz)
+mostrar _azar()

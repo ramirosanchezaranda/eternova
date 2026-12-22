@@ -109,7 +109,10 @@ class Checker {
     for (const action of actions) {
       if (!action.route) {
         this.newName(action.name, action.location, "acción");
-        if (Object.hasOwn(BUILTINS, fold(action.name))) this.report("N302", `"${action.name}" ya viene con el lenguaje`, action.location, RENAME);
+        if (this.isBuiltin(action.name)) {
+          const { from } = BUILTINS[fold(action.name)];
+          this.report("N302", `"${action.name}" ya ${from ? `se trajo de "${from}"` : "viene con el lenguaje"}`, action.location, RENAME);
+        }
         this.here.actions.set(action.name, action);
       } else {
         const web = this.names.get(module.web!)!;
@@ -955,7 +958,8 @@ class Checker {
     }
     if (!e.args.length && this.here.structs.has(e.name)) return this.infer(become(e, { kind: "Create", name: e.name, fields: [] }), scope, expected);
     const builtin = fold(e.name);
-    if (this.isBuiltin(e.name)) return this.builtin(e, builtin, scope);
+    // Si una acción propia se llama igual, eso ya dio su error: acá vale la propia, para no dar otro.
+    if (this.isBuiltin(e.name) && !this.here.actions.has(e.name)) return this.builtin(e, builtin, scope);
     const struct = this.here.structs.get(e.name);
     if (struct) {
       for (const arg of e.args) this.value(arg, scope);

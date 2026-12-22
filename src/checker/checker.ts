@@ -87,11 +87,13 @@ class Checker {
       this.here.unions.set(union.name, union);
       this.unions.set(union.id, union);
     }
+    const wrong = new Set<object>();
     for (const ref of typeRefs) {
       const struct = this.here.structs.get(ref.name) ?? this.here.unions.get(ref.name);
+      const [n, given] = [struct?.variables.length ?? 0, ref.type.args?.length ?? 0];
+      if (!struct || n !== given) wrong.add(ref.type);
       if (struct) {
         ref.type.struct = struct.id;
-        const [n, given] = [struct.variables.length, ref.type.args?.length ?? 0];
         if (n !== given) this.report("N203", n ? `falta decir de qué es "${ref.name}"` : `"${ref.name}" no lleva "de"`, ref.location, n ? `se escribe: ${ref.name} de ${["texto", "entero"].slice(0, n).join(" a ")}` : undefined);
       } else {
         this.report("N203", `el tipo "${ref.name}" no existe`, ref.location,
@@ -99,6 +101,7 @@ class Checker {
           ?? "los tipos son: texto, entero, decimal, booleano, html, lista de ..., diccionario de ... a ..., opcional ... y tus estructuras");
       }
     }
+    if (wrong.size) forget(body, wrong);
     for (const struct of structs) this.checkStruct(struct);
     for (const union of unions) this.checkUnion(union);
 
@@ -113,6 +116,7 @@ class Checker {
         action.returns = { struct: web.structs.get("Respuesta")!.id };
       }
       action.id = this.unique(action.route ? "ruta" : action.name);
+      for (const p of action.params) this.checkDefault(p);
     }
     module.routes?.forEach((action, i) => this.here.actions.set(`_ruta${i}`, action));
 
@@ -143,8 +147,9 @@ class Checker {
           this.report("N301", `"${name}" no está en ${file}`, location, suggest(name, this.offered(target)) ?? (this.offered(target).length ? `ahí hay: ${this.offered(target).join(", ")}` : "ese archivo no define nada para usar"));
           continue;
         }
-        if (this.here.structs.has(name) || this.here.actions.has(name) || this.here.globals.names.has(name)) {
+        if ([this.here.structs, this.here.unions, this.here.actions, this.here.globals.names].some(names => names.has(name))) {
           this.report("N302", `"${name}" ya se está usando de otro archivo`, location, "si son dos cosas distintas, cambiale el nombre a una en su archivo");
+          continue; // queda la primera
         }
         if (struct) this.here.structs.set(name, struct);
         if (union) this.here.unions.set(name, union);
@@ -237,11 +242,13 @@ class Checker {
 
   private checkDefault({ name, type, default: value }: Parameter): void {
     if (!value) return;
+    const before = this.diagnostics.length;
     if (!isConstant(value)) this.report("N209", "el valor por defecto tiene que estar escrito ahí mismo", value.location, 'puede ser un número, un texto sin llaves, verdadero, falso, nada, o una lista o un diccionario de esos valores');
     else {
       this.assign(type, value, new Scope(), `"${name}" es de tipo ${typeName(type)}`);
       if (value.kind === "Create" && involves(type, isVariable)) this.report("N209", `el valor por defecto de "${name}" depende de un tipo variable`, value.location, "sacalo, y completalo al crear cada una");
     }
+    if (this.diagnostics.length > before) value.type = "desconocido"; // que no dé el mismo error en cada llamada
   }
 
   private contains(from: string, wanted: string, seen = new Set<string>()): boolean {
@@ -258,7 +265,6 @@ class Checker {
     this.action = action;
     this.loops = 0;
     action.params.forEach((p, i) => {
-      this.checkDefault(p);
       if (!p.default && action.params[i - 1]?.default) this.report("N209", `"${p.name}" necesita un valor por defecto`, p.location, "los parámetros con valor por defecto van al final");
     });
     const params = new Scope(globals, true);
@@ -626,8 +632,7 @@ class Checker {
         const type = this.value(e.target, scope);
         if (!isFunction(type)) {
           if (type !== "desconocido") this.report("N303", `esto es ${typeName(type)}, no una acción`, e.target.location);
-          for (const arg of e.args) this.value(arg, scope);
-          return "desconocido";
+          return this.ignore(e.args, scope);
         }
         if (e.args.length !== type.params.length) this.report("N305", `esta acción recibe ${type.params.length} ${type.params.length === 1 ? "valor" : "valores"} y le pasaste ${e.args.length}`, e.location);
         e.args.forEach((arg, i) => type.params[i] ? this.assign(type.params[i], arg, scope, `ahí va ${typeName(type.params[i])}`) : this.value(arg, scope));
@@ -884,6 +889,7 @@ class Checker {
       }
     }
     const variable = scope.find(e.name);
+    if (variable?.type === "desconocido") return this.ignore(e.args, scope);
     if (variable && isFunction(variable.type)) {
       return this.infer(become(e, { kind: "Apply", target: { kind: "Name", name: e.name, location: e.location }, args: e.args }), scope);
     }
@@ -898,7 +904,7 @@ class Checker {
     }
     const action = this.here.actions.get(e.name);
     if (!action) {
-      for (const arg of e.args) this.value(arg, scope);
+      this.ignore(e.args, scope);
       this.report("N301", `la acción "${e.name}" no existe`, e.location,
         this.elsewhere(e.name) ?? suggest(e.name, [...this.here.actions.keys(), ...Object.values(BUILTINS).filter(b => !b.internal).map(b => b.name)]));
       return "desconocido";
@@ -962,6 +968,12 @@ class Checker {
   }
 
   // ---------- utilidades ----------
+
+  /** Revisa lo que recibe algo que no existe. Una acción corta no: nadie dice qué recibe. */
+  private ignore(args: Expression[], scope: Scope): NovaType {
+    for (const arg of args) if (arg.kind !== "Lambda") this.value(arg, scope);
+    return "desconocido";
+  }
 
   /** Como expression, pero rechaza acciones que no devuelven nada. */
   private value(e: Expression, scope: Scope, expected?: NovaType): NovaType {
@@ -1052,6 +1064,7 @@ class Checker {
     if (scope.taken(name)) {
       const from = scope.find(name)?.from;
       this.report("N302", `"${name}" ya existe`, location, from ? `viene de ${from}: ${RENAME}` : `para modificarlo: cambiar ${name} a ...`);
+      variable = { ...variable, type: "desconocido" }; // puede ser cualquiera de los dos
     }
     scope.names.set(name, variable);
   }
@@ -1063,6 +1076,7 @@ class Checker {
 
 /** Copia de un valor por defecto. Las listas y los "nada" se revisan de nuevo en su nuevo lugar; lo que se crea ya se revisó en su archivo. */
 function unchecked(e: Expression): Expression {
+  if (e.type === "desconocido") return e; // ya dio su error
   const copy = structuredClone(e);
   const clean = (node: Expression) => {
     if (node.kind === "Create") return;
@@ -1074,6 +1088,15 @@ function unchecked(e: Expression): Expression {
   };
   clean(copy);
   return copy;
+}
+
+/** Un tipo que ya dio su error pasa a ser "desconocido", que combina con todo. */
+function forget(node: unknown, wrong: ReadonlySet<unknown>): void {
+  if (typeof node !== "object" || node === null) return;
+  for (const [key, child] of Object.entries(node)) {
+    if (wrong.has(child)) (node as Record<string, unknown>)[key] = "desconocido";
+    else forget(child, wrong);
+  }
 }
 
 /** Cambia un nodo por otro en el mismo lugar del árbol: recién acá se sabe qué era. */

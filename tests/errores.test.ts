@@ -12,6 +12,8 @@ describe("un error no trae otros", () => {
     ["un valor por defecto de otro tipo", program('acción f(a: entero = "x"):', "  mostrar a", "f()", "f()"), ["N303@1"]],
     ["un valor por defecto que no se puede", program("acción f(a: entero, b: entero = a):", "  mostrar a + b", "f(1)"), ["N209@1"]],
     ["algo de la biblioteca sin traer", program("fijo xs = [1, 2]", "mostrar xs.filtrar(con n: n > 1)"), ["N301@2"]],
+    ["una cuenta con los dos lados mal", program("acción sumar de A(a: A, b: A) devuelve A:", "  devolver a + b", "mostrar sumar(1, 2)"), ["N303@2"]],
+    ["dos condiciones sumadas", "mostrar verdadero + falso > 1", ["N303@1"]],
     ["un nombre repetido con otro tipo", program("dato x = 1", 'dato x = "a"', "cambiar x a x + 1"), ["N302@2"]]
   ])("%s", (_, source, expected) => expect(codes(source)).toEqual(expected));
 });

@@ -853,6 +853,10 @@ class Checker {
       if (!same(left, right)) this.report("N303", `no se puede comparar ${typeName(left)} con ${typeName(right)}`, e.location);
       return "booleano";
     }
+    if (same(left, right) && !isNumber(left) && !isOptional(left)) { // un error, y no uno por lado
+      this.report("N303", `"${e.op}" no se puede usar con ${typeName(left)}`, e.location, `trabaja con enteros y decimales${isVariable(left) ? `, y "${left.variable}" puede ser cualquier tipo` : ""}`);
+      return "+-*/%".includes(e.op) ? "desconocido" : "booleano";
+    }
     const a = this.numeric(left, e.left.location, e.op);
     const b = this.numeric(right, e.right.location, e.op);
     if (!"+-*/%".includes(e.op)) return "booleano";

@@ -2,7 +2,7 @@
 
 Versión 0.9. Para aprender el lenguaje desde cero y para consultarlo después.
 
-**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Valores opcionales](#11-valores-opcionales) · [12. Diccionarios](#12-diccionarios) · [13. Fallas](#13-fallas) · [14. Preguntar](#14-preguntar) · [15. Varios archivos](#15-varios-archivos) · [16. Páginas HTML](#16-páginas-html) · [17. Servidor web](#17-servidor-web) · [18. Biblioteca](#18-biblioteca) · [19. Errores](#19-errores) · [20. Crear un ejecutable](#20-crear-un-ejecutable) · [21. Usarlo desde JavaScript](#21-usarlo-desde-javascript) · [22. Consulta rápida](#22-consulta-rápida) · [23. Lo que todavía no tiene](#23-lo-que-todavía-no-tiene)
+**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Páginas HTML](#19-páginas-html) · [20. Servidor web](#20-servidor-web) · [21. Biblioteca](#21-biblioteca) · [22. Errores](#22-errores) · [23. Crear un ejecutable](#23-crear-un-ejecutable) · [24. Usarlo desde JavaScript](#24-usarlo-desde-javascript) · [25. Consulta rápida](#25-consulta-rápida) · [26. Lo que todavía no tiene](#26-lo-que-todavía-no-tiene)
 
 ## 1. Primer programa
 
@@ -75,8 +75,10 @@ Cada valor es de un tipo: un texto, un número, una lista. El tipo dice qué se 
 | `lista de ...` | `[1, 2, 3]` |
 | `diccionario de ... a ...` | `{"Ana": 30, "Leo": 25}` |
 | `opcional ...` | un valor, o `nada` |
-| [`html`](#16-páginas-html) | `html "<b>Hola</b>"` |
-| Tus estructuras | `Persona(nombre: "Ana")` |
+| [`html`](#19-páginas-html) | `html "<b>Hola</b>"` |
+| Tus [estructuras](#10-estructuras) | `Persona(nombre: "Ana")` |
+| Tus [opciones](#11-opciones) | `Pago.efectivo` |
+| [`acción(...) devuelve ...`](#15-acciones-como-valores) | `con n: n * 2` |
 
 Un entero sirve donde se espera un decimal. Al revés no, porque se perdería la parte decimal: se convierte con `redondear`.
 
@@ -106,7 +108,7 @@ dato edad = 25
 cambiar edad a "veinticinco"
 ```
 
-Un tipo común nunca está vacío. Si un valor puede faltar, hay que decirlo con [`opcional`](#11-valores-opcionales).
+Un tipo común nunca está vacío. Si un valor puede faltar, hay que decirlo con [`opcional`](#12-valores-opcionales).
 
 ## 4. Cuentas y textos
 
@@ -140,7 +142,7 @@ mostrar 10 % 4
 2
 ```
 
-Lo que se usa menos seguido está en la [biblioteca](#18-biblioteca), y se trae con `usar` al principio del archivo:
+Lo que se usa menos seguido está en la [biblioteca](#21-biblioteca), y se trae con `usar` al principio del archivo:
 
 ```nova
 usar máximo, raíz, potencia, piso de "números"
@@ -267,7 +269,7 @@ Martin Nunez
 | `completar(t, ancho, relleno)` | Agrega el relleno adelante hasta llegar al ancho |
 | `repetir_texto(t, veces)` | El texto varias veces |
 | `renglones(t)` | Una [lista](#7-listas) con cada renglón |
-| `código_de(letra)`, `letra_de(código)` | El número de una letra en Unicode, y al revés. La segunda [puede fallar](#13-fallas) |
+| `código_de(letra)`, `letra_de(código)` | El número de una letra en Unicode, y al revés. La segunda [puede fallar](#14-fallas) |
 
 Un texto de varias líneas va en un bloque `texto:`. Adentro, las comillas y las barras se escriben tal cual:
 
@@ -598,7 +600,7 @@ mostrar notas
 | `suma(xs)` | La suma |
 | `sin_repetir(xs)` | Deja uno solo de cada uno |
 | `tramo(xs, desde, hasta)` | Desde una posición hasta otra, sin incluir la última. También corta textos |
-| `posición(xs, x)` | Dónde está, si está: es un [valor opcional](#11-valores-opcionales). También busca en textos |
+| `posición(xs, x)` | Dónde está, si está: es un [valor opcional](#12-valores-opcionales). También busca en textos |
 | `mayor(xs)`, `menor(xs)` | Opcionales, porque la lista puede estar vacía |
 
 ## 8. Acciones
@@ -808,7 +810,151 @@ mostrar p.x + p.y
 7
 ```
 
-## 11. Valores opcionales
+## 11. Opciones
+
+Muchas veces un dato puede ser una de pocas cosas: un pedido está pendiente, pagado o cancelado. Si se guarda como texto, un día alguien escribe `"pagdo"` y nadie se entera. `opciones` define un tipo con las posibilidades exactas:
+
+```nova
+opciones Estado:
+  pendiente
+  pagado
+  cancelado
+
+dato estado = Estado.pendiente
+cambiar estado a Estado.pagado
+mostrar estado
+```
+
+```salida
+pagado
+```
+
+Escribir una que no existe da error antes de ejecutar:
+
+```nova error N307
+opciones Estado:
+  pendiente
+  pagado
+  cancelado
+
+dato estado = Estado.pagdo
+```
+
+`según` dice qué hacer en cada caso:
+
+```nova
+opciones Luz:
+  roja
+  amarilla
+  verde
+
+acción consejo(luz: Luz) devuelve texto:
+  según luz:
+    caso roja, amarilla:
+      devolver "Frená"
+    caso verde:
+      devolver "Seguí"
+
+mostrar consejo(Luz.amarilla)
+```
+
+```salida
+Frená
+```
+
+**Tienen que estar todas.** El día que agregues una opción, eterNova te marca cada `según` que se la olvidó:
+
+```nova error N311
+opciones Luz:
+  roja
+  amarilla
+  verde
+
+según Luz.roja:
+  caso roja:
+    mostrar "Frená"
+  caso verde:
+    mostrar "Seguí"
+```
+
+Si para las demás da lo mismo, `si no:` al final las cubre.
+
+Cada opción puede llevar sus propios datos, y en el `caso` se nombran los que hacen falta:
+
+```nova
+opciones Pago:
+  efectivo
+  tarjeta(banco: texto, cuotas: entero = 1)
+  transferencia(alias: texto)
+
+acción describir(pago: Pago) devuelve texto:
+  según pago:
+    caso efectivo:
+      devolver "en efectivo"
+    caso tarjeta(cuotas):
+      devolver "en {cuotas} cuotas"
+    caso transferencia(alias):
+      devolver "por transferencia a {alias}"
+
+mostrar describir(Pago.efectivo)
+mostrar describir(Pago.tarjeta(banco: "Nación", cuotas: 3))
+mostrar Pago.tarjeta(banco: "Nación")
+```
+
+```salida
+en efectivo
+en 3 cuotas
+tarjeta(banco: "Nación", cuotas: 1)
+```
+
+Las cuotas existen solo adentro del caso `tarjeta`: no hay forma de pedírselas a un pago en efectivo. Si el nombre ya está usado, `caso tarjeta(cuotas: c):` las trae como `c`.
+
+Para preguntar por una sola está `es`:
+
+```nova
+opciones Estado:
+  pendiente
+  pagado(medio: texto)
+
+estructura Pedido:
+  cliente: texto
+  estado: Estado = Estado.pendiente
+
+dato pedido = Pedido(cliente: "Ana")
+si pedido.estado es pendiente:
+  mostrar "Falta pagar"
+
+cambiar pedido.estado a Estado.pagado(medio: "efectivo")
+mostrar pedido
+```
+
+```salida
+Falta pagar
+Pedido(cliente: "Ana", estado: pagado(medio: "efectivo"))
+```
+
+`según` también sirve con textos y números. Ahí el `si no` es obligatorio, porque nunca se pueden nombrar todos:
+
+```nova
+acción tipo_de_día(día: texto) devuelve texto:
+  según día:
+    caso "sábado", "domingo":
+      devolver "descanso"
+    si no:
+      devolver "trabajo"
+
+mostrar tipo_de_día("domingo")
+mostrar tipo_de_día("lunes")
+```
+
+```salida
+descanso
+trabajo
+```
+
+Un `caso` es siempre un valor exacto. Para comparar, como `nota > 6`, está `si`.
+
+## 12. Valores opcionales
 
 A veces no hay un valor: una búsqueda sin resultado, un dato sin completar. Ese caso se escribe con `opcional`, y la ausencia es `nada`.
 
@@ -836,6 +982,20 @@ Tiene 30
 - `... si falta 0` da un reemplazo.
 - `hay x` es una condición: `si no hay x:`.
 
+En la biblioteca, lo que puede no encontrar nada devuelve un opcional:
+
+```nova
+usar posición de "listas"
+
+dato turnos = ["Ana", "Leo", "Zoe"]
+si hay lugar = posición(turnos, "Leo"):
+  mostrar "Tiene {lugar} adelante"
+```
+
+```salida
+Tiene 1 adelante
+```
+
 No se puede usar un opcional sin comprobarlo. Es el error que en otros lenguajes aparece recién al ejecutar, como "undefined is not an object":
 
 ```nova error N310
@@ -843,7 +1003,7 @@ dato edad: opcional entero = nada
 mostrar edad + 1
 ```
 
-## 12. Diccionarios
+## 13. Diccionarios
 
 Un diccionario guarda valores por clave. Las claves son textos o enteros.
 
@@ -886,7 +1046,7 @@ mostrar votos
 - Se recorren en el orden en que se agregaron las claves.
 - Se copian al asignarlos, como las listas.
 
-## 13. Fallas
+## 14. Fallas
 
 Hay dos clases de problemas:
 
@@ -936,14 +1096,215 @@ mostrar entero("12")
 
 Lo que se hizo antes de la falla queda hecho.
 
-## 14. Preguntar
+## 15. Acciones como valores
+
+A veces hay que decirle a otra acción qué hacer con cada elemento: con cuáles quedarse, qué sacar de cada uno, por qué ordenar. Se le pasa una acción corta, que se escribe con `con`:
+
+```nova
+usar filtrar, convertir de "listas"
+
+estructura Persona:
+  nombre: texto
+  edad: entero
+
+fijo personas = [
+  Persona(nombre: "Ana", edad: 30),
+  Persona(nombre: "Leo", edad: 12),
+  Persona(nombre: "Zoe", edad: 41),
+]
+
+fijo mayores = personas.filtrar(con p: p.edad >= 18)
+mostrar mayores.convertir(con p: p.nombre)
+```
+
+```salida
+["Ana", "Zoe"]
+```
+
+`con p: p.edad >= 18` recibe cada persona, la llama `p`, y devuelve si es mayor. Después de los dos puntos va una sola cuenta, y el tipo de `p` se deduce solo.
+
+| Acción de `"listas"` | Qué da |
+|---|---|
+| `filtrar(xs, cumple)` | Los que cumplen |
+| `convertir(xs, f)` | Una lista con el resultado de cada uno |
+| `buscar(xs, cumple)` | El primero que cumple. [Opcional](#12-valores-opcionales) |
+| `alguno(xs, cumple)`, `todos(xs, cumple)` | Si alguno cumple, y si cumplen todos |
+| `contar(xs, cumple)` | Cuántos cumplen |
+| `ordenar_por(xs, clave)` | De menor a mayor, según lo que devuelve la acción |
+| `agrupar(xs, clave)` | Un [diccionario](#13-diccionarios) con una lista por cada clave |
+| `acumular(xs, inicial, f)` | Un solo valor, que se va armando con cada elemento |
+
+```nova
+usar buscar, ordenar_por, agrupar, acumular de "listas"
+
+estructura Producto:
+  nombre: texto
+  rubro: texto
+  precio: entero
+
+fijo productos = [
+  Producto(nombre: "Queso", rubro: "fiambres", precio: 4000),
+  Producto(nombre: "Pan", rubro: "panadería", precio: 900),
+  Producto(nombre: "Jamón", rubro: "fiambres", precio: 5200),
+]
+
+si hay caro = productos.buscar(con p: p.precio > 3000):
+  mostrar "El primero caro es {caro.nombre}"
+
+por cada p en productos.ordenar_por(con p: p.precio):
+  mostrar "{p.nombre}: {p.precio}"
+
+por cada rubro, lista en productos.agrupar(con p: p.rubro):
+  mostrar "{rubro} tiene {largo(lista)}"
+
+mostrar productos.acumular(0, con total, p: total + p.precio)
+```
+
+```salida
+El primero caro es Queso
+Pan: 900
+Queso: 4000
+Jamón: 5200
+fiambres tiene 2
+panadería tiene 1
+10100
+```
+
+`acumular` empieza en 0 y en cada paso recibe lo que lleva y el elemento que sigue. Para ordenar de mayor a menor: `ordenar_por(con p: -p.precio)`.
+
+**Una acción con nombre** también se puede pasar, sin paréntesis:
+
+```nova
+usar filtrar de "listas"
+
+acción es_par(n: entero) devuelve booleano:
+  devolver n % 2 == 0
+
+mostrar [1, 2, 3, 4].filtrar(es_par)
+```
+
+```salida
+[2, 4]
+```
+
+Las que vienen con el lenguaje y las que pueden fallar no van solas, van adentro de una corta: `con t: largo(t)`, o `con t: entero(t) si falla 0`.
+
+**Una acción tuya que recibe otra** tiene que decir qué forma tiene: qué recibe y qué devuelve.
+
+```nova
+acción tabla(hasta: entero, cuenta: acción(entero) devuelve entero):
+  por cada i desde 1 hasta hasta:
+    mostrar "{i} → {cuenta(i)}"
+
+tabla(3, con n: n * n)
+```
+
+```salida
+1 → 1
+2 → 4
+3 → 9
+```
+
+También se pueden guardar en un dato, en una lista o en el campo de una estructura. Si está en un campo, se llama con punto: `botón.al_tocar("hola")`.
+
+**Qué valor ve una acción corta.** De los datos locales se lleva una copia. Los del nivel principal los lee en el momento:
+
+```nova
+dato extra = 10
+
+acción sumador(base: entero) devuelve acción(entero) devuelve entero:
+  devolver con n: n + base + extra
+
+fijo más_cinco = sumador(5)
+mostrar más_cinco(1)
+cambiar extra a 0
+mostrar más_cinco(1)
+```
+
+```salida
+16
+6
+```
+
+## 16. Tipos variables
+
+Se puede usar el lenguaje mucho tiempo sin este capítulo. Sirve para escribir una acción que ande con cualquier tipo, como las de `"listas"`:
+
+```nova
+acción último de A(xs: lista de A) devuelve opcional A:
+  si largo(xs) == 0:
+    devolver nada
+  devolver xs[largo(xs) - 1]
+
+mostrar último([4, 8]) si falta 0
+mostrar último(["pan", "té"]) si falta "vacía"
+```
+
+```salida
+8
+té
+```
+
+`de A` quiere decir "para cualquier tipo, que acá se llama `A`". Al usarla se deduce: con una lista de enteros `A` es `entero`, y con una de textos, `texto`. Lo que devuelve sigue teniendo un tipo exacto.
+
+Un valor de tipo `A` se puede guardar, pasar, devolver, mostrar y comparar con `==`. Nada más, porque puede ser cualquier cosa:
+
+```nova error N303
+acción sumar de A(a: A, b: A) devuelve A:
+  devolver a + b
+
+mostrar sumar(1, 2)
+```
+
+Las estructuras y las opciones también pueden tenerlos. El tipo completo se escribe `Página de texto`:
+
+```nova
+estructura Página de A:
+  elementos: lista de A
+  total: entero
+
+acción resumen de A(p: Página de A) devuelve texto:
+  devolver "{largo(p.elementos)} de {p.total}"
+
+fijo nombres: Página de texto = Página(elementos: ["Ana", "Leo"], total: 40)
+mostrar resumen(nombres)
+```
+
+```salida
+2 de 40
+```
+
+Con dos tipos se escribe `de A a B`, como en `diccionario de texto a entero`:
+
+```nova
+opciones Resultado de A a B:
+  bien(valor: A)
+  mal(motivo: B)
+
+acción dividir(a: entero, b: entero) devuelve Resultado de decimal a texto:
+  si b == 0:
+    devolver Resultado.mal(motivo: "no se divide por cero")
+  devolver Resultado.bien(valor: a / b)
+
+según dividir(7, 2):
+  caso bien(valor):
+    mostrar valor
+  caso mal(motivo):
+    mostrar motivo
+```
+
+```salida
+3.5
+```
+
+## 17. Preguntar
 
 | Acción | Qué hace |
 |---|---|
 | `preguntar("¿Nombre?")` | Espera una respuesta y la devuelve como texto |
 | `preguntar_entero("¿Edad?")` | Insiste hasta recibir un entero |
 | `preguntar_decimal("¿Precio?")` | Insiste hasta recibir un número |
-| `entero("8")`, `decimal("3,5")` | Convierten un texto. Pueden fallar: [hay que atenderlo](#13-fallas) |
+| `entero("8")`, `decimal("3,5")` | Convierten un texto. Pueden fallar: [hay que atenderlo](#14-fallas) |
 | `es_entero("hola")`, `es_decimal("3,5")` | Dicen si un texto se puede convertir |
 
 ```nova respuestas: Ana | 30
@@ -958,7 +1319,7 @@ Ana, el año que viene cumplís 31
 
 En los decimales vale la coma o el punto decimal. `1.500` se rechaza, porque puede leerse como mil quinientos o como uno y medio.
 
-## 15. Varios archivos
+## 18. Varios archivos
 
 Un programa se puede repartir en varios archivos. Este es `precios.nova`:
 
@@ -1019,7 +1380,7 @@ mostrar saldo()
 usar _saldo de "caja.nova"
 ```
 
-## 16. Páginas HTML
+## 19. Páginas HTML
 
 El html es un tipo aparte. Los valores entre llaves se protegen solos: si un usuario escribe código, la página lo muestra como texto.
 
@@ -1064,7 +1425,7 @@ Por eso una dirección tiene que empezar con algo escrito por vos: `href='/ver/{
 
 Dentro de `<style>` y `<script>` las llaves son llaves comunes: ahí no se insertan valores.
 
-## 17. Servidor web
+## 20. Servidor web
 
 `atender` dice qué responder en cada dirección. `escuchar` inicia el servidor y va al final.
 
@@ -1173,7 +1534,7 @@ asegura no resultado.permitido o no está_bloqueado(intentos, ahora)
 
 Si alguien modifica la acción y por error deja entrar sin la clave, el visitante recibe una página de error en vez del acceso.
 
-## 18. Biblioteca
+## 21. Biblioteca
 
 Viene con el lenguaje y se trae con `usar`, sin `.nova`:
 
@@ -1209,7 +1570,7 @@ falso
 
 `código_secreto()` devuelve un texto imposible de adivinar, para reconocer una sesión. `ahora()` devuelve los segundos desde 1970, para medir cuánto pasó.
 
-## 19. Errores
+## 22. Errores
 
 Casi todos aparecen antes de ejecutar. Este programa:
 
@@ -1274,7 +1635,7 @@ Para revisar sin ejecutar: `npm run nova -- revisar edad.nova`.
 | N502 | No se cumplió un asegura |
 <!-- errores:fin -->
 
-## 20. Crear un ejecutable
+## 23. Crear un ejecutable
 
 `npm run nova -- programa.nova` compila a JavaScript y ejecuta en el momento. Para la mayor velocidad, se puede crear un programa nativo:
 
@@ -1287,7 +1648,7 @@ Necesita [Rust](https://rustup.rs) instalado en la máquina que compila. El ejec
 
 Los dos modos hacen exactamente lo mismo, servidor web incluido. Hay una sola diferencia: el nativo soporta acciones que se llaman a sí mismas muchas más veces.
 
-## 21. Usarlo desde JavaScript
+## 24. Usarlo desde JavaScript
 
 Un proyecto en JavaScript o TypeScript puede usar acciones escritas en eterNova:
 
@@ -1308,7 +1669,7 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 - Las estructuras entran y salen como objetos comunes, y se comprueba el tipo de cada valor.
 - `nada` es `null`, los diccionarios salen como `Map`, y una falla lanza `NovaFailure`.
 
-## 22. Consulta rápida
+## 25. Consulta rápida
 
 | JavaScript | eterNova |
 |---|---|
@@ -1348,6 +1709,14 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `try / catch (e)` | `intentar: / si falla e:` |
 | `throw new Error("...")` | `fallar "..."` |
 | `interface` / `type` | `estructura` |
+| `type E = "a" \| "b"` | `opciones E:` |
+| `switch (x) { case 1: }` | `según x: / caso 1:` |
+| `x => x + 1` | `con x: x + 1` |
+| `(n: number) => number` | `acción(entero) devuelve entero` |
+| `xs.filter(f)`, `xs.map(f)` | `filtrar(xs, f)`, `convertir(xs, f)`, de `"listas"` |
+| `xs.find(f)` | `buscar(xs, f)`, de `"listas"` |
+| `xs.reduce(f, 0)` | `acumular(xs, 0, f)`, de `"listas"` |
+| `function f<A>(x: A)` | `acción f de A(x: A)` |
 | `s.trim()`, `s.toLowerCase()` | `recortar(s)`, `minúsculas(s)` |
 | `s.split(",")` | `separar(s, ",")` |
 | `xs.join(", ")` | `unir(xs, ", ")` |
@@ -1359,11 +1728,10 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 
 **Palabras reservadas:** `programa`, `dato`, `fijo`, `cambiar`, `agregar`, `mostrar`, `acción`, `estructura`, `devolver`, `requiere`, `asegura`, `resultado`, `si`, `sino`, `no`, `mientras`, `repetir`, `por`, `y`, `o`, `es`, `verdadero`, `falso`, `largo`, `nada`, `hay`, `falta`, `falla`, `fallar`, `intentar`, `quitar`, `usar`, `atender`, `escuchar`, `según`.
 
-## 23. Lo que todavía no tiene
+## 26. Lo que todavía no tiene
 
 **Ya anda, pero este manual todavía no lo explica.** Mientras tanto está en la [especificación](especificacion.md), con ejemplos:
 
-- [Opciones, `según`, tipos variables, acciones como valores y una biblioteca de listas, textos y números](especificacion.md#2-tipos-completos).
 - [JSON, archivos, datos guardados, argumentos, fechas, azar e internet](especificacion.md#3-datos-y-mundo-exterior).
 
 **Falta hacer:**

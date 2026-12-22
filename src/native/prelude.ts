@@ -351,6 +351,7 @@ fn slice_text(t: &T, from: i64, to: i64) -> T {
 fn find<X: PartialEq>(xs: &L<X>, what: &X) -> Option<i64> { xs.iter().position(|x| x == what).map(|i| i as i64) }
 fn find_text(s: &str, what: &str) -> Option<i64> { s.find(what).map(|i| s[..i].chars().count() as i64) }
 fn root(n: f64, l: usize) -> f64 { if n >= 0.0 { n.sqrt() } else { fail("N402", "un número negativo no tiene raíz cuadrada", l, "") } }
+fn logarithm(n: f64, l: usize) -> f64 { if n > 0.0 { n.ln() } else { fail("N402", "solo los números mayores que 0 tienen logaritmo", l, "") } }
 fn power(base: f64, exponent: i64, l: usize) -> f64 {
     let (mut r, mut b, mut e) = (1.0, base, exponent.abs());
     while e > 0 {

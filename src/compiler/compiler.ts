@@ -464,6 +464,12 @@ class Compiler {
       case "minimo": return `Math.min(${all})`;
       case "raiz": return `$.root(${all}, ${l})`;
       case "potencia": return `$.power(${all}, ${l})`;
+      case "seno": return `Math.sin(${all})`;
+      case "coseno": return `Math.cos(${all})`;
+      case "tangente": return `Math.tan(${all})`;
+      case "arcotangente": return `Math.atan(${all})`;
+      case "logaritmo": return `$.logarithm(${all}, ${l})`;
+      case "exponencial": return `$.exponential(${all}, ${l})`;
       case "a_json": return `$.toJson(${all})`;
       case "a_json_legible": return `$.toJson(${all}, 0)`;
       case "leer_archivo": return `$.readFile(${all}, ${l})`;

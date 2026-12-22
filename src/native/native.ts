@@ -690,6 +690,12 @@ class NativeCompiler {
       case "minimo": return `least(${this.value(first, scope)}, ${this.value(second, scope)})`;
       case "raiz": return `root(${this.value(first, scope)}, ${l})`;
       case "potencia": return `power(${this.value(first, scope)}, ${this.value(second, scope)}, ${l})`;
+      case "seno": return `f64::sin(${this.value(first, scope)})`;
+      case "coseno": return `f64::cos(${this.value(first, scope)})`;
+      case "tangente": return `f64::tan(${this.value(first, scope)})`;
+      case "arcotangente": return `f64::atan(${this.value(first, scope)})`;
+      case "logaritmo": return `logarithm(${this.value(first, scope)}, ${l})`;
+      case "exponencial": return `finite(f64::exp(${this.value(first, scope)}), ${l})`;
       case "_mayusculas": return `T::new(${text()}.s().to_uppercase())`;
       case "_sin_tildes": return `T::new(${text()}.s().chars().map(plain).collect())`;
       case "_codigo": return `(${text()}.s().chars().next().map_or(0, |c| c as i64))`;

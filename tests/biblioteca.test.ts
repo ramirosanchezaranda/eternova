@@ -40,3 +40,14 @@ it("una acción de la biblioteca que se llama a sí misma sin fin: el error es d
   expect([code, location.file, location.line]).toEqual(["N403", "principal.nova", 2]);
   expect(message).toContain('"f"');
 });
+
+it("una fecha con el año en dos cifras no se lee como del año 26", () => {
+  const { lines } = run(program('usar fecha_de_texto, fecha_iso de "fechas"', 'por cada t en ["1/1/26", "26-1-1", "1/1/2026", "2026-1-1"]:', "  intentar:", "    mostrar fecha_iso(fecha_de_texto(t))", "  si falla motivo:", "    mostrar motivo"));
+  expect(lines).toEqual(['"1/1/26" no es una fecha: se escribe 21/12/2026', '"26-1-1" no es una fecha: se escribe 21/12/2026', "2026-01-01", "2026-01-01"]);
+});
+
+it("guardar en una carpeta que no existe dice qué hacer", () => {
+  const { diagnostics } = run(program('dato n: entero = 0 guardado en "datos/n.json"', "cambiar n a 1"));
+  expect(diagnostics.map(d => d.code)).toEqual(["N409"]);
+  expect(diagnostics[0].help).toContain("la carpeta tiene que existir");
+});

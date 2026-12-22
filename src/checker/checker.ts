@@ -262,7 +262,7 @@ class Checker {
   private checkDefault({ name, type, default: value }: Parameter): void {
     if (!value) return;
     const before = this.diagnostics.length;
-    if (!isConstant(value)) this.report("N209", "el valor por defecto tiene que estar escrito ahí mismo", value.location, 'puede ser un número, un texto sin llaves, verdadero, falso, nada, o una lista o un diccionario de esos valores');
+    if (!isConstant(value)) this.report("N209", "el valor por defecto tiene que estar escrito ahí mismo", value.location, 'puede ser un número, un texto sin llaves, verdadero, falso, nada, una opción, una estructura con todos sus campos, o una lista o un diccionario de esos valores');
     else {
       this.assign(type, value, new Scope(), `"${name}" es de tipo ${typeName(type)}`);
       if (value.kind === "Create" && involves(type, isVariable)) this.report("N209", `el valor por defecto de "${name}" depende de un tipo variable`, value.location, "sacalo, y completalo al crear cada una");
@@ -409,12 +409,17 @@ class Checker {
   }
 
   private matching(s: Statement & { kind: "Match" }, scope: Scope): void {
-    const type = this.value(s.value, scope);
-    const union = isStruct(type) ? this.unions.get(type.struct) : undefined;
-    if (isOptional(type)) this.report("N310", "puede no haber un valor", s.value.location, OPTIONAL_HELP);
-    else if (!union && !["texto", "entero", "decimal", "booleano", "desconocido"].includes(type as string)) {
-      this.report("N303", `"según" no se puede usar con ${typeName(type)}`, s.value.location, "sirve con opciones, textos, números y booleanos");
+    let type = this.value(s.value, scope);
+    if (isOptional(type)) {
+      this.report("N310", "puede no haber un valor", s.value.location, OPTIONAL_HELP);
+      type = type.optional;
     }
+    const union = this.unionOf(type);
+    if (!union && !["texto", "entero", "decimal", "booleano", "desconocido"].includes(type as string)) {
+      this.report("N303", `"según" no se puede usar con ${typeName(type)}`, s.value.location, "sirve con opciones, textos, números y booleanos");
+      type = "desconocido";
+    }
+    let wrong = false; // con un caso mal escrito no se puede decir cuáles faltan
     const seen = new Set<string>();
     const once = (key: string, what: string, location: SourceLocation) => {
       if (seen.has(key)) this.report("N311", `el caso ${what} está repetido`, location, "juntalos en uno");
@@ -424,8 +429,9 @@ class Checker {
       const inner = new Scope(scope);
       for (const { name, location } of c.options) {
         const option = union?.options.find(o => o.name === name);
+        wrong ||= !option;
         if (union && !option) this.report("N307", `"${union.name}" no tiene la opción "${name}"`, location, suggest(name, union.options.map(o => o.name)) ?? `sus opciones son: ${union.options.map(o => o.name).join(", ")}`);
-        else if (!union && type !== "desconocido") this.report("N303", `acá va un valor de tipo ${typeName(type)}`, location, "los casos de un texto o un número se escriben tal cual: caso \"lunes\":");
+        else if (!union && type !== "desconocido") this.report("N303", `acá va un valor de tipo ${typeName(type)}`, location, 'un caso lleva el valor escrito tal cual, como "lunes" o 3; para todo lo demás va "si no:" al final');
         else once(name, `"${name}"`, location);
         for (const b of c.binds) {
           const field = option?.fields.find(f => f.name === b.field);
@@ -435,7 +441,7 @@ class Checker {
       }
       for (const v of c.values) {
         if (union) this.report("N303", `acá va el nombre de una opción de "${union.name}"`, v.location, `por ejemplo: caso ${union.options[0].name}:`);
-        else if (!isConstant(v)) this.report("N303", "acá va un valor escrito", v.location, 'por ejemplo: caso "lunes":');
+        else if (!isConstant(v)) this.report("N303", "acá va un valor escrito", v.location, v.kind === "Binary" && v.op === "o" ? 'varios valores se separan con coma: caso "sábado", "domingo":' : 'por ejemplo: caso "lunes":');
         else {
           this.assign(type, v, scope, `se compara con un valor de tipo ${typeName(type)}`);
           const shown = v.kind === "Unary" ? `-${(v.operand as { value?: unknown }).value}` : JSON.stringify((v as { value?: unknown }).value);
@@ -445,7 +451,7 @@ class Checker {
       this.block(c.body, inner);
     }
     if (s.otherwise) this.block(s.otherwise, scope);
-    if (type === "desconocido" || isOptional(type)) return;
+    if (type === "desconocido" || wrong) return;
     const all = union ? union.options.map(o => o.name) : type === "booleano" ? ["true", "false"] : undefined;
     const missing = all?.filter(name => !seen.has(name));
     if (missing && !missing.length && s.otherwise) this.report("N311", 'el "si no" sobra: ya están todos los casos', s.location, "sacalo, así eterNova te avisa si algún día agregás otra opción");
@@ -453,6 +459,10 @@ class Checker {
       const names = missing?.map(m => union ? `"${m}"` : m === "true" ? "verdadero" : "falso").join(", ");
       this.report("N311", names ? `falta el caso ${names}` : 'falta el "si no"', s.location, names ? 'agregalo, o poné "si no:" al final para todo lo demás' : "un texto o un número puede tener cualquier otro valor");
     }
+  }
+
+  private unionOf(type: NovaType): UnionNode | undefined {
+    return isStruct(type) ? this.unions.get(type.struct) : undefined;
   }
 
   /** El tipo de un campo, sabiendo qué son los tipos variables de su dueño. */
@@ -561,12 +571,16 @@ class Checker {
         if (variable) return variable.type;
         const action = this.here.actions.get(e.name);
         if (action && isFunction(inner)) return this.actionValue(e, action);
+        if (isFunction(inner) && this.isBuiltin(e.name)) {
+          this.report("N303", `"${e.name}" no se puede usar como valor porque viene con el lenguaje`, e.location, wrapped(e.name, inner.params.length));
+          return "desconocido";
+        }
         const struct = this.here.structs.get(e.name);
         const help = this.here.actions.has(e.name) ? `es una acción: se usa así: ${e.name}(...)`
           : struct ? `es una estructura: ${this.example(struct)}`
           : this.here.unions.has(e.name) ? `falta decir cuál: ${e.name}.${this.here.unions.get(e.name)!.options[0].name}`
           : e.name === "resultado" ? 'solo existe en "asegura", dentro de una acción que devuelve algo'
-          : this.asOption(e.name) ?? this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, scope.all());
+          : this.asOption(e.name) ?? this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, isFunction(inner) ? [...scope.all(), ...this.here.actions.keys()] : scope.all());
         this.report("N301", `"${e.name}" no existe`, e.location, help);
         return "desconocido";
       }
@@ -632,7 +646,7 @@ class Checker {
       case "Create": return this.create(e, scope, inner);
       case "Is": {
         const type = this.value(e.value, scope);
-        const union = isStruct(type) ? this.unions.get(type.struct) : undefined;
+        const union = this.unionOf(type);
         if (isOptional(type)) this.report("N310", "puede no haber un valor", e.value.location, OPTIONAL_HELP);
         else if (!union) {
           if (type !== "desconocido") this.report("N303", `"es ${e.option}" se usa con opciones, y esto es ${typeName(type)}`, e.location, "para comparar está: es igual a");
@@ -687,7 +701,7 @@ class Checker {
   /** El nombre de una acción, donde se espera una acción. */
   private actionValue(e: Expression & { kind: "Name" }, action: ActionNode): NovaType {
     if (action.fails || action.variables.length) {
-      this.report("N303", `"${e.name}" no se puede usar como valor porque ${action.fails ? "puede fallar" : "sirve para varios tipos"}`, e.location, `envolvela: con x: ${e.name}(x)${action.fails ? " si falla ..." : ""}`);
+      this.report("N303", `"${e.name}" no se puede usar como valor porque ${action.fails ? "puede fallar" : "sirve para varios tipos"}`, e.location, `${wrapped(e.name, action.params.length)}${action.fails ? " si falla ..." : ""}`);
       return "desconocido";
     }
     become(e, { kind: "ActionValue", id: action.id });
@@ -700,6 +714,7 @@ class Checker {
     const rename = Object.fromEntries(variables.map(v => [v, { variable: `${v}'` }]));
     const types = params.map(p => replace(p.type, rename));
     const bound = Object.fromEntries(Object.entries(start).map(([v, t]) => [`${v}'`, t]));
+    args.forEach((arg, i) => { if (types[i] && isFunction(types[i])) this.lacksWith(arg, scope); });
     if (variables.length) {
       // Las de "con" al final: necesitan saber qué reciben.
       for (const late of [false, true]) {
@@ -717,14 +732,26 @@ class Checker {
     const result: Record<string, NovaType> = {};
     for (const v of variables) {
       const type = bound[`${v}'`];
-      if (!type || !isComplete(type)) this.report("N303", `no se puede deducir qué es "${v}" en "${owner.name}"`, location, "guardá antes el valor en un dato con su tipo");
+      const known = !args.some((arg, i) => arg.type === "desconocido" && types[i] && involves(types[i], t => isVariable(t) && t.variable === `${v}'`));
+      if (!known) result[v] = "desconocido"; // ese valor ya dio su error
+      else if (!type || !isComplete(type)) this.report("N303", `no se puede deducir qué es "${v}" en "${owner.name}"`, location, "guardá antes el valor en un dato con su tipo");
       else if (involves(type, isFunction)) this.report("N303", `"${v}" no puede ser una acción`, location);
       else if (isOptional(type) && [...params.map(p => p.type), (owner.returns ?? "nada") as NovaType].some(t => involves(t, x => (isOptional(x) && isVariable(x.optional) && x.optional.variable === v) || (isDict(x) && isVariable(x.value) && x.value.variable === v)))) {
         this.report("N303", `"${v}" no puede ser opcional en "${owner.name}"`, location);
       }
-      result[v] = type ?? "desconocido";
+      result[v] ??= type ?? "desconocido";
     }
     return result;
+  }
+
+  /** personas.filtrar(p.edad > 17): a esa cuenta le falta "con p:" adelante. */
+  private lacksWith(e: Expression, scope: Scope): void {
+    if (e.type || e.kind === "Name") return;
+    const { structs, unions, actions } = this.here;
+    const stranger = looseNames(e).find(({ name }) => !scope.find(name) && !structs.has(name) && !unions.has(name) && !actions.has(name));
+    if (!stranger) return;
+    this.report("N301", `"${stranger.name}" no existe`, stranger.location, `si es cada elemento, falta decirlo adelante: con ${stranger.name}: ...`);
+    e.type = "desconocido";
   }
 
   /** Un valor adentro del html: los textos se protegen solos, y el html ya hecho solo entra entre etiquetas. */
@@ -789,8 +816,10 @@ class Checker {
     const right = this.value(e.right, scope);
     if (e.op === "==" || e.op === "!=") {
       const type = unify(left, right);
-      if (!type) this.report("N303", `no se puede comparar ${typeName(left)} con ${typeName(right)}`, e.location);
-      else if (this.hasAction(type)) this.report("N303", "las acciones no se pueden comparar", e.location);
+      if (!type) {
+        const union = this.unionOf(left) ?? this.unionOf(right);
+        this.report("N303", `no se puede comparar ${typeName(left)} con ${typeName(right)}`, e.location, union && `para saber qué opción es se escribe: es ${union.options[0].name}`);
+      } else if (this.hasAction(type)) this.report("N303", "las acciones no se pueden comparar", e.location);
       else {
         this.settle(type, e.left, "los dos lados tienen que ser del mismo tipo");
         this.settle(type, e.right, "los dos lados tienen que ser del mismo tipo");
@@ -897,7 +926,19 @@ class Checker {
     return `se crea así: ${struct.name}(${struct.fields.map(f => `${f.name}: ...`).join(", ")})`;
   }
 
+  /** Pago.tarjeta() vale si todos sus datos tienen un valor por defecto. Pago.tarjeta(3) y Luz.roja() no. */
+  private optionCall(e: Expression & { kind: "Call" }, union: UnionNode, scope: Scope, expected?: NovaType): NovaType {
+    const option = union.options.find(o => o.name === e.name);
+    const name = `${union.name}.${e.name}`;
+    if (option && !option.fields.length) this.report("N305", `"${e.name}" no lleva datos`, e.location, `se escribe sin paréntesis: ${name}`);
+    else if (option && e.args.length > 1) this.report("N307", "faltan los nombres de los datos", e.location, this.example({ ...option, name }));
+    else return this.infer(become(e, { kind: "Create", name: union.name, option: e.name, fields: [] }), scope, expected);
+    return this.ignore(e.args.slice(1), scope);
+  }
+
   private call(e: Expression & { kind: "Call" }, scope: Scope, expected?: NovaType): NovaType {
+    const owner = e.dotted && e.args[0].kind === "Name" && !scope.find(e.args[0].name) ? this.here.unions.get(e.args[0].name) : undefined;
+    if (owner) return this.optionCall(e, owner, scope, expected);
     if (e.dotted) { // botón.al_tocar("hola"), si al_tocar es un campo
       const first = this.value(e.args[0], scope);
       const struct = isStruct(first) ? this.structs.get(first.struct) : undefined;
@@ -926,7 +967,7 @@ class Checker {
       this.ignore(e.args, scope);
       if (e.dotted && e.args[0].type === "desconocido") return "desconocido"; // console.log("a"): ya se avisó de "console"
       this.report("N301", `la acción "${e.name}" no existe`, e.location,
-        this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, [...this.here.actions.keys(), ...Object.values(BUILTINS).filter(b => !b.internal).map(b => b.name)]));
+        ["cortar", "seguir"].includes(fold(e.name)) ? `va solo, sin paréntesis: ${e.name}` : this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, [...this.here.actions.keys(), ...Object.values(BUILTINS).filter(b => !b.internal).map(b => b.name)]));
       return "desconocido";
     }
     e.callee = action.id;
@@ -1045,6 +1086,9 @@ class Checker {
       return false;
     }
     if (isOptional(actual) && actual.optional === "desconocido") help += '; solo un tipo "opcional" admite nada';
+    const union = this.unionOf(expected);
+    if (union && actual === "texto") help += `; una opción se escribe sin comillas: ${union.name}.${union.options[0].name}`;
+    if (isFunction(expected) && !isFunction(actual)) help += `; una acción corta se escribe: con ${letters(expected.params.length)}: ...`;
     this.report("N303", `se esperaba ${typeName(expected)} pero esto es ${typeName(actual)}`, location, help);
     return false;
   }
@@ -1108,6 +1152,19 @@ function unchecked(e: Expression): Expression {
   };
   clean(copy);
   return copy;
+}
+
+/** Cómo llamar a lo que recibe una acción corta: "x", o "a, b". */
+const letters = (count: number): string => count === 1 ? "x" : [..."abcdefgh"].slice(0, count).join(", ");
+
+/** Cómo pasar una acción que no sirve sola como valor. */
+const wrapped = (name: string, count: number): string => `envolvela: con ${letters(count)}: ${name}(${letters(count)})`;
+
+/** Los nombres que usa una cuenta, sin entrar en las acciones cortas. */
+function looseNames(node: unknown): (Expression & { kind: "Name" })[] {
+  if (typeof node !== "object" || node === null) return [];
+  const e = node as Expression;
+  return e.kind === "Lambda" ? [] : e.kind === "Name" ? [e] : Object.values(node).flatMap(looseNames);
 }
 
 /** Un tipo que ya dio su error pasa a ser "desconocido", que combina con todo. */

@@ -226,6 +226,6 @@ fn store<X: Json>(path: &str, x: &X, l: usize) {
     let mut text = String::new();
     x.to_json(&mut text, Some(0));
     text.push('\n');
-    if let Err(e) = write_file(&T::new(path.to_string()), &T::new(text)) { fail("N409", &format!("no se pudo guardar: {}", e.s()), l, "") }
+    if let Err(e) = write_file(&T::new(path.to_string()), &T::new(text)) { fail("N409", &format!("no se pudo guardar: {}", e.s()), l, "la carpeta tiene que existir y permitir escribir") }
 }
 `;

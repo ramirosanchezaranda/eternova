@@ -1310,8 +1310,11 @@ Los textos admiten una secuencia más: `\r`, el retorno de carro que usan los ar
 | `raíz(n)` | Raíz cuadrada. Requiere `n >= 0` |
 | `potencia(base, exponente)` | Con exponente entero. De un decimal o con exponente negativo da decimal |
 | `con_formato(n, decimales)` | `"1.234,50"`: como se escribe en español |
-| `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` | En radianes. El último dígito puede variar entre motores |
+| `seno(n)`, `coseno(n)`, `tangente(n)`, `arcotangente(n)` | En radianes. `a_json`, que muestra todas las cifras, puede variar en la última entre motores |
+| `logaritmo(n)`, `exponencial(n)` | El logaritmo natural, y su inversa. Lo mismo con la última cifra |
 | `pi` | 3.14159265358979 |
+
+`raíz` de un negativo y `logaritmo` de 0 o de un negativo dan N402.
 
 ```nova
 usar mayúsculas, sin_tildes, repetir_texto, completar, renglones, código_de, letra_de de "textos"
@@ -1373,6 +1376,31 @@ mostrar pi
 -1
 1.000
 3.14159265358979
+```
+
+```nova
+usar seno, coseno, tangente, arcotangente, logaritmo, exponencial, pi de "números"
+
+mostrar seno(pi / 6)
+mostrar coseno(0)
+mostrar tangente(pi / 4)
+mostrar arcotangente(1) * 4
+mostrar logaritmo(10)
+mostrar exponencial(1)
+```
+
+```salida
+0.5
+1
+1
+3.14159265358979
+2.30258509299405
+2.71828182845905
+```
+
+```nova error N402
+usar logaritmo de "números"
+mostrar logaritmo(0)
 ```
 
 ---
@@ -1708,7 +1736,7 @@ listo
 |---|---|
 | `hoy()`, `momento_actual()` | La fecha o el momento de ahora, en la hora local |
 | `crear_fecha(año, mes, día)` | Una fecha. Falla si no existe |
-| `fecha_de_texto(t)` | Lee `21/12/2026` o `2026-12-21`. Puede fallar |
+| `fecha_de_texto(t)` | Lee `21/12/2026` o `2026-12-21`, con el año en cuatro cifras. Puede fallar |
 | `fecha_a_texto(f)`, `fecha_iso(f)`, `fecha_larga(f)` | `21/12/2026`, `2026-12-21`, `lunes 21 de diciembre de 2026` |
 | `sumar_días(f, n)`, `sumar_meses(f, n)` | Otra fecha. Un mes más desde el 31 da el último día |
 | `días_entre(a, b)` | Cuántos días faltan de `a` a `b`. Negativo si `b` es anterior |
@@ -2323,7 +2351,7 @@ mostrar baratos
 
 | Aviso | Cuándo |
 |---|---|
-| N601 | Un `dato` o `fijo` de adentro de una acción, o algo traído con `usar`, que nunca se usa |
+| N601 | Un `dato` o `fijo` de adentro de una acción, o algo traído con `usar`, que nunca se usa. También el resultado de una acción que solo calcula, como `ordenar(xs)` sola en su línea |
 | N602 | Instrucciones después de `devolver`, `fallar`, `cortar` o `seguir` en el mismo bloque |
 | N603 | Un `dato` de adentro de una acción que nunca cambia |
 
@@ -2351,6 +2379,18 @@ N601 línea 1: "página" no se usa
 N601 línea 4: "sin_uso" no se usa
 N603 línea 5: "quieto" nunca cambia: puede ser fijo
 N602 línea 10: esto nunca se ejecuta
+```
+
+```nova avisos
+usar ordenar de "listas"
+
+dato notas = [7, 4, 9]
+ordenar(notas)
+mostrar notas
+```
+
+```salida
+N601 línea 4: el resultado de "ordenar" no se usa
 ```
 
 ### 5.4 Proyecto nuevo

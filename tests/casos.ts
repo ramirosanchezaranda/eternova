@@ -8,6 +8,8 @@ export const libraryErrors: [use: string, call: string, code: string][] = [
   ['código_de de "textos"', 'código_de("ab")', "N501"],
   ['con_formato de "números"', "con_formato(9007199254740991.0, 1)", "N402"],
   ['con_formato de "números"', "con_formato(1, 7)", "N501"],
+  ['logaritmo de "números"', "logaritmo(-1)", "N402"],
+  ['exponencial de "números"', "exponencial(1000)", "N402"],
   ['fecha_larga, Fecha de "fechas"', "fecha_larga(Fecha(año: 2026, mes: 13, día: 40))", "N501"],
   ['fecha_a_texto, Fecha de "fechas"', "fecha_a_texto(Fecha(año: 2026, mes: 2, día: 30))", "N501"],
   ['día_de_semana, Fecha de "fechas"', "día_de_semana(Fecha(año: 9007199254740991, mes: 1, día: 1))", "N501"],

@@ -326,7 +326,8 @@ acción fecha_de_texto(t: texto) devuelve Fecha o falla:
   por cada p en partes:
     si es_entero(p) y largo(p) <= 4:
       agregar entero(p) si falla 0 a números
-  si largo(partes) != 3 o largo(números) != 3:
+  # Con "1/1/26" no se sabe el siglo: mejor avisar que guardar una fecha del año 26.
+  si largo(partes) != 3 o largo(números) != 3 o largo(partes[2]) != 4:
     fallar "\"{t}\" no es una fecha: se escribe 21/12/2026"
   devolver crear_fecha(números[2], números[1], números[0])
 

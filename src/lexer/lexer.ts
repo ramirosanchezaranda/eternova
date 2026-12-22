@@ -109,7 +109,9 @@ export function lex(source: string, file = "<memoria>"): LexResult {
   const end = at(file, lines.length, 1, 2);
   for (; indents.length > 1; indents.pop()) tokens.push({ kind: "DEDENT", value: "", location: end });
   tokens.push({ kind: "EOF", value: "", location: end });
-  return { tokens, diagnostics };
+  // Un texto escrito en dos líneas abre en una y cierra en otra: es un solo error.
+  let open = false;
+  return { tokens, diagnostics: diagnostics.filter(d => d.message !== UNCLOSED || (open = !open)) };
 }
 
 /** Anota los signos que quedan abiertos al final de una línea. */
@@ -199,6 +201,8 @@ class Template {
   }
 }
 
+const UNCLOSED = "texto sin comillas de cierre";
+
 /** Separa en tokens una sola línea. También se usa para el código dentro de "{...}". */
 export function lexLine(raw: string, file: string, line: number, start: number, offset: number): LexResult {
   const tokens: Token[] = [];
@@ -222,7 +226,7 @@ export function lexLine(raw: string, file: string, line: number, start: number, 
       const end = template.read(raw, i + 1, line, offset, true);
       if (end < 0) break;
       if (end >= raw.length) {
-        report("N102", "texto sin comillas de cierre", i, raw.length);
+        report("N102", UNCLOSED, i, raw.length, 'cerralo con " en la misma línea; para varias líneas está el bloque "texto:"');
         break;
       }
       i = end + 1;

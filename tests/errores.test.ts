@@ -56,3 +56,54 @@ describe("a quien viene de otro lenguaje se le dice cómo es acá", () => {
     expect(lines).toEqual(["1"]);
   });
 });
+
+describe("al usar opciones, casos y acciones como valores, un solo error que dice cómo se escribe", () => {
+  const luz = ["opciones Luz:", "  roja", "  verde", "dato l = Luz.roja"];
+  const personas = ['usar filtrar, convertir, ordenar_por de "listas"', "estructura Persona:", "  nombre: texto", "  edad: entero", 'fijo ps = [Persona(nombre: "Ana", edad: 30)]'];
+  const recibe = ["acción recibe(f: acción(texto) devuelve texto):", '  mostrar f("A")'];
+  it.each([
+    ["es con el tipo adelante", [...luz, "si l es Luz.verde:", "  mostrar 1"], "N201", "es verde"],
+    ["un caso con el tipo adelante", [...luz, "según l:", "  caso Luz.roja:", "    mostrar 1", "  caso verde:", "    mostrar 2"], "N201", "caso roja:"],
+    ["un caso sin los dos puntos", [...luz, "según l:", "  caso roja", "    mostrar 1", "  caso verde:", "    mostrar 2"], "N201", '":"'],
+    ["un caso que compara", ["según 4:", "  caso mayor que 3:", "    mostrar 1", "  si no:", "    mostrar 2"], "N201", '"si"'],
+    ["un caso con varios valores unidos con o", ['según "a":', '  caso "a" o "b":', "    mostrar 1", "  si no:", "    mostrar 2"], "N303", 'caso "sábado", "domingo":'],
+    ["un caso para todo lo demás", ["según 4:", "  caso 1:", "    mostrar 1", "  caso otro:", "    mostrar 2"], "N303", '"si no:"'],
+    ["un caso mal escrito", [...luz, "según l:", "  caso roja:", "    mostrar 1", "  caso vrde:", "    mostrar 2"], "N307", '"verde"'],
+    ["un caso fuera de según", ["caso roja:", "  mostrar 1"], "N201", "según"],
+    ["según con algo que puede faltar", [...luz, "dato quizás: opcional Luz = l", "según quizás:", "  caso roja:", "    mostrar 1", "  caso verde:", "    mostrar 2"], "N310", "si hay"],
+    ["una opción sin datos, con paréntesis", [...luz, "mostrar Luz.verde()"], "N305", "Luz.verde"],
+    ["una opción con los datos sin nombre", ["opciones Pago:", "  tarjeta(cuotas: entero)", "mostrar Pago.tarjeta(3)"], "N307", "Pago.tarjeta(cuotas: ...)"],
+    ["una opción con paréntesis y sin sus datos", ["opciones Pago:", "  tarjeta(cuotas: entero)", "mostrar Pago.tarjeta()"], "N307", "Pago.tarjeta(cuotas: ...)"],
+    ["un error en una opción no arrastra a las demás", ["opciones Pago:", "  efectivo", "  tarjeta: entero", "  débito", "mostrar 1"], "N201", "tarjeta(nombre: texto)"],
+    ["un error en un campo no arrastra a los demás", ["estructura P:", "  a: texto", "  b texto", "  c: entero", "mostrar 1"], "N203", "b: texto"],
+    ["una acción incluida, como valor", [...recibe, "recibe(minúsculas)"], "N303", "con x: minúsculas(x)"],
+    ["una acción incluida que es palabra reservada", ["acción medir(f: acción(texto) devuelve entero):", '  mostrar f("A")', "medir(largo)"], "N303", "con x: largo(x)"],
+    ["una de la biblioteca hecha en cada motor", ['usar máximo de "números"', "fijo f: acción(entero, entero) devuelve entero = máximo"], "N303", "con a, b: máximo(a, b)"],
+    ["una acción corta sin su con", [...personas, "mostrar ps.filtrar(p.edad > 17)"], "N301", "con p: ..."],
+    ["una acción corta sin su con, con tipos por deducir", [...personas, "mostrar ps.convertir(p.nombre)"], "N301", "con p: ..."],
+    ["una acción corta sin su con, en una de cada motor", [...personas, "mostrar ps.ordenar_por(p.edad)"], "N301", "con p: ..."],
+    ["un valor donde va una acción", [...personas, "mostrar ps.filtrar(largo(ps) > 2)"], "N303", "con x: ..."],
+    ["una acción corta sin los dos puntos", ['usar filtrar de "listas"', "mostrar [1, 2].filtrar(con n n > 1)"], "N201", "con x: x + 1"],
+    ["una acción mal escrita, como valor", ['usar filtrar de "listas"', "acción es_par(n: entero) devuelve booleano:", "  devolver n % 2 == 0", "mostrar [1, 2].filtrar(es_pra)"], "N301", '"es_par"'],
+    ["un texto donde va una opción", [...luz, 'cambiar l a "verde"'], "N303", "Luz.roja"],
+    ["comparar una opción con un texto", [...luz, 'si l == "verde":', "  mostrar 1"], "N303", "es roja"],
+    ["una acción corta con un bloque", ["fijo f: acción(entero) devuelve entero = con n:", "  devolver n + 1", "mostrar f(1)"], "N201", "escribí una acción aparte"],
+    ["un bloque en la misma línea", ["dato x = 4", "si x > 3: mostrar x"], "N201", "escribilo debajo"],
+    ["una acción donde va un valor cualquiera", ["acción id de A(x: A) devuelve A:", "  devolver x", "acción doble(n: entero) devuelve entero:", "  devolver n * 2", "mostrar id(doble)"], "N301", "doble(...)"],
+    ["lo que devuelve, escrito como en TypeScript", ["acción doble(n: entero): entero", "  devolver n * 2", "mostrar doble(2)"], "N201", "devuelve entero:"],
+    ["lo que devuelve, si es una estructura", ["estructura P:", "  a: entero", "acción f(): P", "  devolver P(a: 1)", "mostrar f()"], "N201", "devuelve P:"],
+    ["contar con en", ["por cada i en 1 hasta 10:", "  mostrar i"], "N201", "desde 1 hasta 10"],
+    ["cortar con paréntesis", ["mientras verdadero:", "  cortar()"], "N301", "sin paréntesis"],
+    ["un texto que ocupa dos líneas", ['mostrar "hola', 'chau"'], "N102", "texto:"],
+    ["una estructura a medio completar, por defecto", ["estructura A:", "  n: entero = 1", "estructura B:", "  a: A = A()", "mostrar B()"], "N209", "todos sus campos"]
+  ] as [string, string[], string, string][])("%s", (_, lines, code, help) => {
+    const { diagnostics } = run(program(...lines));
+    expect(diagnostics.map(d => d.code)).toEqual([code]);
+    expect(diagnostics[0].help).toContain(help);
+  });
+  it("lo que se escribe parecido y está bien, anda", () => {
+    const { lines, diagnostics } = run(program("opciones Pago:", "  tarjeta(cuotas: entero = 1)", "mostrar Pago.tarjeta()", "mostrar Pago.tarjeta", "dato con = 2", "repetir con veces:", '  mostrar "a"', "mostrar con"));
+    expect(diagnostics).toEqual([]);
+    expect(lines).toEqual(["tarjeta(cuotas: 1)", "tarjeta(cuotas: 1)", "a", "a", "2"]);
+  });
+});

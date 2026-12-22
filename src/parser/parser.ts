@@ -176,7 +176,8 @@ class Parser {
       return { kind: "While", condition, body: this.block(), location };
     }
     if (this.word("repetir")) {
-      const count = this.expression();
+      // "con veces:" parece una acción corta, pero acá es un dato que se llama "con".
+      const count = this.isWord("con") && this.isWord("veces", 1) ? this.place() : this.expression();
       this.expectWord("veces", "se escribe: repetir 3 veces:");
       return { kind: "Repeat", count, body: this.block(), location };
     }
@@ -197,6 +198,7 @@ class Parser {
       const valueName = this.punct(",") ? this.name("el nombre del valor").value : undefined;
       this.expectWord("en", "se escribe: por cada elemento en lista:");
       const list = this.expression();
+      if (this.isWord("hasta")) fail("N201", 'se esperaba ":"', this.current().location, `para contar se escribe: por cada ${name.value} desde 1 hasta 10:`);
       return { kind: "ForEach", name: name.value, valueName, list, body: this.block(), location: name.location };
     }
     if (this.isWord("requiere") || this.isWord("asegura")) {
@@ -209,6 +211,7 @@ class Parser {
       this.endLine();
       return { kind, location };
     }
+    if (this.isWord("caso") && next && ["WORD", "STRING", "NUMBER"].includes(next.kind)) fail("N201", '"caso" va adentro de un "según"', location, "arriba va qué se compara, por ejemplo: según día:");
     if (token.kind === "WORD" && next?.kind === "PUNCT" && next.value === "(") {
       const value = this.expression();
       if (!this.is("LINE") && isForeignInstruction(token.value)) fail("N201", "instrucción no reconocida", location, foreign(token.value)); // if (x == 1) {
@@ -278,6 +281,10 @@ class Parser {
     const returns = this.word("devuelve") ? this.type() : "nada";
     const fails = this.word("o");
     if (fails) this.expectWord("falla", `se escribe: acción ${name.value}(...) o falla:`);
+    if (this.isReturnType()) {
+      const [, type, next] = this.tokens.slice(this.index, this.index + 3);
+      fail("N201", "lo que devuelve va antes de los dos puntos", type.location, `se escribe: acción ${name.value}(...) devuelve ${next.kind === "LINE" && !foreign(type.value, true) ? type.value : "entero"}:`);
+    }
     const requires: Contract[] = [];
     const ensures: Contract[] = [];
     const body = this.block(() => {
@@ -290,6 +297,14 @@ class Parser {
     });
     this.variables = [];
     return { kind: "Action", name: name.value, id: "", variables, params, returns, fails, requires, ensures, body, location: name.location };
+  }
+
+  /** acción doble(n: entero): entero, como en TypeScript. */
+  private isReturnType(): boolean {
+    const [, word, next] = this.tokens.slice(this.index, this.index + 3);
+    if (!this.isPunct(":") || word?.kind !== "WORD") return false;
+    const key = fold(word.value);
+    return Object.hasOwn(TYPES, key) || ["lista", "diccionario", "opcional"].includes(key) || (next?.kind === "LINE" && !["cortar", "seguir", "devolver"].includes(key));
   }
 
   /** atender "GET /ver/{id}" con pedido: es una acción que recibe el pedido y las partes de la ruta que cambian. */
@@ -340,13 +355,11 @@ class Parser {
     this.expectPunct(":", `se escribe: estructura ${name.value}:`);
     this.endLine();
     if (!this.is("INDENT")) fail("N201", "la estructura no tiene campos", name.location, "escribí los campos debajo, por ejemplo:   nombre: texto");
-    this.advance();
     const fields: Parameter[] = [];
-    while (!this.is("DEDENT") && !this.is("EOF")) {
+    this.lineByLine(() => {
       fields.push(this.parameter("el nombre de un campo", true));
       this.endLine();
-    }
-    this.advance();
+    });
     this.variables = [];
     return { kind: "Struct", name: name.value, id: "", variables, fields, location: name.location };
   }
@@ -376,14 +389,13 @@ class Parser {
     this.expectPunct(":", `se escribe: opciones ${name.value}:`);
     this.endLine();
     if (!this.is("INDENT")) fail("N201", "no hay ninguna opción", name.location, "escribí las opciones debajo, una por línea");
-    this.advance();
     const options: OptionNode[] = [];
-    while (!this.is("DEDENT") && !this.is("EOF")) {
+    this.lineByLine(() => {
       const option = this.name("el nombre de una opción");
+      if (this.isPunct(":")) fail("N201", "sobra código al final de la instrucción", this.current().location, `los datos de una opción van entre paréntesis: ${option.value}(nombre: texto)`);
       options.push({ name: option.value, location: option.location, fields: this.punct("(") ? this.parameters("el nombre de un dato", true) : [] });
       this.endLine();
-    }
-    this.advance();
+    });
     this.variables = [];
     return { kind: "Union", name: name.value, id: "", variables, options, location: name.location };
   }
@@ -393,17 +405,32 @@ class Parser {
     this.expectPunct(":", 'los bloques empiezan con ":" al final de la línea');
     this.endLine();
     if (!this.is("INDENT")) fail("N201", "según no tiene ningún caso", location, "escribí cada caso debajo, con dos espacios más: caso ...:");
-    this.advance();
     const cases: CaseNode[] = [];
-    while (this.isWord("caso")) cases.push(this.case());
     let otherwise: Statement[] | undefined;
-    if (this.isElse()) {
+    this.lineByLine(() => {
+      if (!otherwise && this.isWord("caso")) {
+        cases.push(this.case());
+        return;
+      }
+      if (otherwise || !this.isElse()) fail("N201", 'adentro de "según" solo van "caso" y, al final, "si no"', this.current().location, "por ejemplo: caso 1:");
       if (!this.word("sino")) { this.advance(); this.advance(); }
       otherwise = this.block();
-    }
-    if (!this.is("DEDENT") && !this.is("EOF")) fail("N201", 'adentro de "según" solo van "caso" y, al final, "si no"', this.current().location, "por ejemplo: caso 1:");
-    this.advance();
+    });
     return { kind: "Match", value, cases, otherwise, location };
+  }
+
+  /** Lee un bloque de definiciones o de casos. Un error en una línea no arrastra a las que siguen. */
+  private lineByLine(read: () => void): void {
+    this.advance();
+    while (!this.is("DEDENT") && !this.is("EOF")) {
+      const start = this.index;
+      try {
+        read();
+      } catch (error) {
+        this.note(error, start);
+      }
+    }
+    this.advance();
   }
 
   private case(): CaseNode {
@@ -416,6 +443,7 @@ class Parser {
         continue;
       }
       this.advance();
+      if (this.isPunct(".")) fail("N201", "en un caso va la opción sola", token.location, `se escribe: caso ${this.tokens[this.index + 1].value}:`);
       node.options.push({ name: token.value, location: token.location });
       if (!this.punct("(")) continue;
       do {
@@ -427,6 +455,7 @@ class Parser {
       this.expectPunct(")");
     } while (this.punct(","));
     if (node.binds.length && node.options.length > 1) fail("N201", "un caso con varias opciones no puede traer datos", location, "separalo en un caso por opción");
+    if (!this.isPunct(":") && !this.is("LINE")) fail("N201", 'se esperaba ":"', this.current().location, 'un caso nombra una opción o un valor exacto; para comparar está "si"');
     node.body = this.block();
     return node;
   }
@@ -449,6 +478,7 @@ class Parser {
 
   private block(header?: () => void): Statement[] {
     this.expectPunct(":", this.isPunct("=") ? 'para comparar se escribe "==" o "es igual a"' : 'los bloques empiezan con ":" al final de la línea');
+    if (!this.is("LINE")) fail("N201", "el bloque va en la línea de abajo", this.current().location, "escribilo debajo, con dos espacios más");
     this.endLine();
     if (!this.is("INDENT")) fail("N201", "falta el bloque indentado", this.tokens[this.index - 1].location, "escribí las instrucciones debajo, con dos espacios más");
     this.advance();
@@ -552,6 +582,7 @@ class Parser {
     if (!this.isOptionTest()) return left;
     this.advance();
     const option = this.advance();
+    if (this.isPunct(".")) fail("N201", 'después de "es" va la opción sola', option.location, `se escribe: es ${this.tokens[this.index + 1].value}`);
     return { kind: "Is", value: left, option: option.value, location: join(left.location, option.location) };
   }
 
@@ -683,8 +714,9 @@ class Parser {
       return { kind: "Dict", entries, location: join(location, this.tokens[this.index - 1].location) };
     }
     if (this.word("nada")) return { kind: "Nothing", location };
-    // con a, b: a + b
-    if (this.isWord("con") && this.tokens[this.index + 1]?.kind === "WORD" && [",", ":"].includes(this.tokens[this.index + 2]?.value)) {
+    // con a, b: a + b. "con n n > 1" también: es la misma, y le faltan los dos puntos.
+    const [first, second] = [this.tokens[this.index + 1], this.tokens[this.index + 2]];
+    if (this.isWord("con") && first?.kind === "WORD" && [",", ":", first.value].includes(second?.value)) {
       this.advance();
       const params: { name: string; location: SourceLocation }[] = [];
       do {
@@ -692,6 +724,7 @@ class Parser {
         params.push({ name: param.value, location: param.location });
       } while (this.punct(","));
       this.expectPunct(":", "se escribe: con x: x + 1");
+      if (this.is("LINE")) fail("N201", "una acción corta es una sola cuenta", location, "para más de un paso escribí una acción aparte, y pasá su nombre");
       const body = this.expression();
       return { kind: "Lambda", params, body, location: join(location, body.location) };
     }

@@ -202,6 +202,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     if (typeof value === "object" && value !== null) (value as List | Dict | Struct).$s = true;
     return value;
   };
+  const finite = (n: number, l: number): number => n - n === 0 ? n : fail("N402", "el resultado es demasiado grande", locations[l]);
   const tooBig = (l: number): never => fail("N402", "el resultado es demasiado grande para calcularlo con exactitud", locations[l],
     `el máximo es ${MAX_NUMBER} (unos 9 mil billones)`);
   const ask = (question: string, l: number): string => {
@@ -250,7 +251,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       try {
         file(k.path, k.l, files => files.write(k.path, `${toJson(now, 0)}\n`));
       } catch (error) {
-        if (error instanceof NovaFailure) fail("N409", `no se pudo guardar: ${error.message}`, locations[k.l]);
+        if (error instanceof NovaFailure) fail("N409", `no se pudo guardar: ${error.message}`, locations[k.l], "la carpeta tiene que existir y permitir escribir");
         throw error;
       }
       k.last = share(now);
@@ -337,6 +338,8 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       return i < 0 ? null : [...where.slice(0, i)].length;
     },
     root: (n: number, l: number) => n >= 0 ? Math.sqrt(n) : fail("N402", "un número negativo no tiene raíz cuadrada", locations[l]),
+    logarithm: (n: number, l: number) => n > 0 ? Math.log(n) : fail("N402", "solo los números mayores que 0 tienen logaritmo", locations[l]),
+    exponential: (n: number, l: number) => finite(Math.exp(n), l),
     power(base: number, exponent: number, l: number): number {
       let [r, b, e] = [1, base, Math.abs(exponent)];
       for (; e > 0; e = Math.floor(e / 2)) {
@@ -344,8 +347,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
         if (e > 1) b *= b;
       }
       if (exponent < 0 && r === 0) fail("N402", "no se puede dividir por cero", locations[l]);
-      const value = exponent < 0 ? 1 / r : r;
-      return value - value === 0 ? value : fail("N402", "el resultado es demasiado grande", locations[l]);
+      return finite(exponent < 0 ? 1 / r : r, l);
     },
     upper: (text: string) => text.toUpperCase(),
     plain: (text: string) => [...text].map(plain).join(""),
@@ -377,7 +379,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     },
 
     exact: (n: number, l: number) => inRange(n) ? n : tooBig(l),
-    finite: (n: number, l: number) => n - n === 0 ? n : fail("N402", "el resultado es demasiado grande", locations[l]),
+    finite,
     divisor: (n: number, l: number) => n === 0 ? fail("N402", "no se puede dividir por cero", locations[l], "comprobá antes que el divisor sea distinto de 0")
       : n - n === 0 ? n : fail("N402", "el resultado es demasiado grande", locations[l]),
 

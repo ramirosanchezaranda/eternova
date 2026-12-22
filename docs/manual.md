@@ -828,7 +828,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`:
 | `"tiempo"` | `ahora` |
 | `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` |
 | `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `renglones`, `código_de`, `letra_de` |
-| `"números"` | `pi`, `piso`, `techo`, `con_formato`, `absoluto`, `máximo`, `mínimo`, `raíz`, `potencia` |
+| `"números"` | `pi`, `piso`, `techo`, `con_formato`, `absoluto`, `máximo`, `mínimo`, `raíz`, `potencia`, `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` |
 | `"json"` | `a_json`, `a_json_legible`, `de_json` |
 | `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `borrar_archivo`, `existe`, `listar_carpeta`, `crear_carpeta` |
 | `"sistema"` | `argumentos`, `variable`, `esperar`, `salir` |

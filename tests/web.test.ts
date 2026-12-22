@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { load } from "../src/index.js";
 import { program, run, start } from "./ayuda.js";
@@ -196,4 +197,13 @@ describe("login de ejemplo", () => {
     const broken = load(read("reglas").replace("si clave_correcta:", "si clave_correcta o verdadero:")).actions!;
     expect(() => broken.decidir_ingreso({ fallos: 0, hasta: 0 }, false, 0)).toThrow("no resultado.permitido o clave_correcta");
   });
+});
+
+it("salir adentro de un pedido guarda, no contesta y termina", () => {
+  const { visit, exits, problems, folder } = start(program('usar salir de "sistema"', 'dato n: entero = 0 guardado en "n.json"',
+    'atender "GET /":', "  cambiar n a n + 1", "  salir(3)", '  devolver html ""', "escuchar 3000"));
+  expect(visit("GET /")).toBeUndefined();
+  expect(exits).toEqual([3]);
+  expect(problems).toEqual([]);
+  expect(readFileSync(join(folder, "n.json"), "utf8")).toBe("1\n");
 });

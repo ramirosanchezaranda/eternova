@@ -1696,6 +1696,8 @@ no está
 listo
 ```
 
+`salir` guarda los datos `guardado en` antes de terminar. Adentro de un pedido de una web también: guarda, corta la conexión sin contestar y termina con ese código.
+
 ### 3.5 Fechas
 
 ✓ Hecho

@@ -613,7 +613,10 @@ export function compile(modules: Module[], main: Module): Program {
               runtime.save();
               return reply;
             } catch (error) {
-              if (error instanceof NovaExit) host.exit?.(error.code);
+              if (error instanceof NovaExit) { // "salir" ya guardó
+                host.exit?.(error.code);
+                return undefined;
+              }
               runtime.restore();
               if (!(error instanceof NovaError)) throw error;
               host.report?.(error.diagnostic);

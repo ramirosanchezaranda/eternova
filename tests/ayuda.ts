@@ -72,20 +72,21 @@ export function payload({ headers = {}, form, body }: Visit): { headers: Record<
 export function visit(server: Server, route: string, options: Visit = {}): Reply & { header(name: string): string | undefined } {
   const [method, target] = route.split(" ");
   const { headers, body } = payload(options);
-  const reply = server.handle({ method, target, headers: Object.entries({ host: "localhost:3000", ...headers }), body: new TextEncoder().encode(body), ip: "127.0.0.1" });
+  const reply = server.handle({ method, target, headers: Object.entries({ host: "localhost:3000", ...headers }), body: new TextEncoder().encode(body), ip: "127.0.0.1" })!;
+  if (!reply) return reply; // el programa terminó: casi ninguna prueba lo espera, así que el tipo no lo dice
   return { ...reply, header: name => reply.headers.find(([n]) => n.toLowerCase() === name)?.[1] };
 }
 
 /** Inicia un programa que atiende rutas, en una carpeta propia, y devuelve cómo hacerle pedidos. */
 export function start(source: string, files: Record<string, string> = {}, file = "principal.nova") {
-  const problems: Diagnostic[] = [];
+  const [problems, exits]: [Diagnostic[], number[]] = [[], []];
   let server!: Server;
   const { program, diagnostics } = build(source, file, from(files));
   if (!program) throw new Error(diagnostics.map(d => `${d.code} ${d.location.file}:${d.location.line} ${d.message}`).join("\n"));
   const folder = newFolder();
   process.once("exit", () => rmSync(folder, { recursive: true, force: true }));
-  inside(folder, () => program.run({ ...nodeHost(d => problems.push(d), () => {}), serve: s => { server = s; } }));
-  return { problems, folder, visit: (route: string, options?: Visit) => inside(folder, () => visit(server, route, options)) };
+  inside(folder, () => program.run({ ...nodeHost(d => problems.push(d), () => {}), serve: s => { server = s; }, exit: code => exits.push(code) }));
+  return { problems, exits, folder, visit: (route: string, options?: Visit) => inside(folder, () => visit(server, route, options)) };
 }
 
 export interface Example {

@@ -174,6 +174,32 @@ async function sessionOf(port: number, steps: Step[]): Promise<string> {
   });
 }
 
+/** "salir" adentro de un pedido: guarda, corta la conexión sin mandar un solo byte y termina con ese código. */
+async function compareExit(): Promise<void> {
+  const results: string[] = [];
+  for (const native of [false, true]) {
+    const [port, cwd] = [await freePort(), mkdtempSync(join(folder, "d"))];
+    const source = `usar salir de "sistema"\ndato n: entero = 0 guardado en "n.json"\n\natender "GET /":\n  cambiar n a n + 1\n  salir(3)\n  devolver html ""\n\nescuchar ${port}`;
+    writeFileSync(join(cwd, "p.nova"), source);
+    const program = native && await compile({ name: "salir en un pedido", source, answers: [] }, "salir", 0);
+    if (native && !program) return;
+    const child = program ? spawn(program, { cwd }) : spawn(process.execPath, ["--import", import.meta.resolve("tsx"), here("../src/cli.ts"), "p.nova"], { cwd });
+    const status = new Promise<number | null>(done => child.on("close", done));
+    await new Promise<void>(done => child.stdout.on("data", d => String(d).includes("Escuchando") && done()));
+    const bytes = await new Promise<number>(done => {
+      let received = 0;
+      const socket = connect(port, "127.0.0.1", () => socket.write("GET / HTTP/1.1\r\nHost: a\r\n\r\n"));
+      socket.on("data", d => { received += d.length; }).on("error", () => {}).on("close", () => done(received));
+    });
+    results.push(`recibió ${bytes} bytes, terminó con ${await status} y guardó ${readFileSync(join(cwd, "n.json"), "utf8").trim()}`);
+  }
+  for (const result of results) {
+    checked++;
+    const wanted = "recibió 0 bytes, terminó con 3 y guardó 1";
+    if (result !== wanted) differ("salir en un pedido", "", `se esperaba: ${wanted}`, results.join("\n"));
+  }
+}
+
 const account = "correo=+Ana%2BPaz%40Mail.com&clave=una+clave+%C3%B1+larga";
 const own = { Origin: "http://localhost:3000" };
 await compareServer(fromDisk("../examples/login/login.nova"), [
@@ -192,6 +218,8 @@ await compareServer(fromDisk("./programas/web/sitio.nova"), [
   { route: "POST /ver/1", form: "", headers: { "Sec-Fetch-Site": "cross-site" } }, { route: "POST /ver/1", form: "", headers: { "Sec-Fetch-Site": "same-origin" } }, { route: "POST /ver/1", form: "", headers: { Origin: "null" } },
   { route: "GET /cookie", headers: { Host: "mi-web.com" } }, { route: "DELETE /ver/1" }, { route: "OPTIONS /ver/1" }, { route: "HEAD /ver/1" }
 ]);
+
+await compareExit();
 
 const queue = cases.map((c, i) => () => compare(c, i));
 await Promise.all(Array.from({ length: availableParallelism() }, async () => {

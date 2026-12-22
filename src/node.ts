@@ -102,7 +102,9 @@ function serve({ port, handle, reject, failure }: Server, report: (problem: Diag
       }
       const headers: [string, string][] = [];
       for (let i = 0; i < req.rawHeaders.length; i += 2) headers.push([req.rawHeaders[i], req.rawHeaders[i + 1]]);
-      send(req, res, handle({ method: req.method!, target: req.url!, headers, body, ip: req.socket.remoteAddress ?? "" }));
+      const reply = handle({ method: req.method!, target: req.url!, headers, body, ip: req.socket.remoteAddress ?? "" });
+      if (reply) send(req, res, reply);
+      else req.socket.destroy();
     } catch (error) {
       if (req.destroyed && !req.complete) return; // el visitante cortó antes de terminar
       console.error("Esto es un error interno de eterNova, no de tu programa.");

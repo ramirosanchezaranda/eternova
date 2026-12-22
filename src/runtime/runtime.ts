@@ -82,7 +82,8 @@ export interface Reply { status: number; headers: [name: string, value: string][
 /** Lo que recibe Host.serve. Los pedidos se atienden de a uno, enteros. */
 export interface Server {
   port: number;
-  handle(request: Request): Reply;
+  /** Nada: el programa terminó con "salir", y la conexión se corta sin contestar. */
+  handle(request: Request): Reply | undefined;
   /** Página para un pedido que la red ya rechazó: 400, 413... */
   reject(status: number): Reply;
   /** Error a mostrar si no se puede empezar a escuchar. */

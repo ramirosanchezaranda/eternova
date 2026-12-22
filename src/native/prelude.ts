@@ -34,10 +34,11 @@ fn sized(s: String, l: usize) -> T {
     T::new(s)
 }
 fn cat(a: &T, b: &T, l: usize) -> T {
+    if a.s().len() + b.s().len() >= MAX_TEXT { fail("N402", "el texto es demasiado largo", l, "") }
     let mut s = String::with_capacity(a.s().len() + b.s().len());
     s.push_str(a.s());
     s.push_str(b.s());
-    sized(s, l)
+    T::new(s)
 }
 /// cambiar x a x + y: agrega al final sin copiar todo si nadie más usa el texto.
 fn grow(a: &mut T, b: &T, l: usize) {

@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { program, run } from "./ayuda.js";
+import { libraryErrors } from "./casos.js";
+
+describe("un error adentro de la biblioteca señala el programa", () => {
+  it.each(libraryErrors)("%s: %s", (use, call, code) => {
+    const { diagnostics } = run(program(`usar ${use}`, `mostrar ${call}`));
+    expect(diagnostics.map(d => `${d.code} ${d.location.file}:${d.location.line}`)).toEqual([`${code} principal.nova:${use.split("\n").length + 1}`]);
+  });
+
+  it("en una acción corta tuya, señala tu cuenta", () => {
+    const { diagnostics } = run(program('usar acumular de "listas"', "mostrar [1, 2].acumular(0,", "  con a, b: a + b + 9007199254740991)"));
+    expect(diagnostics.map(d => `${d.code} ${d.location.file}:${d.location.line}`)).toEqual(["N402 principal.nova:3"]);
+  });
+
+  it("señala la llamada entera, y no la línea de adentro", () => {
+    const [{ location }] = run(program('usar repetir_texto de "textos"', 'mostrar "x" + repetir_texto("a", -1)')).diagnostics;
+    expect([location.column, location.endColumn]).toEqual([15, 37]);
+  });
+
+  it("si la llama otra acción de la biblioteca, también", () => {
+    const [{ location, message }] = run(program('usar completar de "textos"', "acción f():", '  mostrar completar("a", 9007199254740991, "ab")', "f()")).diagnostics;
+    expect([location.file, location.line]).toEqual(["principal.nova", 3]);
+    expect(message).toContain("completar");
+  });
+});
+
+it("repetir un texto vacío muchas veces termina enseguida", () => {
+  expect(run(program('usar repetir_texto de "textos"', 'mostrar largo(repetir_texto("", 9007199254740991))')).lines).toEqual(["0"]);
+}, 2000);
+
+it("repetir_texto da lo mismo que antes", () => {
+  const { lines } = run(program('usar repetir_texto de "textos"', "por cada n en [0, 1, 2, 3, 7, 8]:", '  mostrar repetir_texto("ñ🙂", n)'));
+  expect(lines).toEqual([0, 1, 2, 3, 7, 8].map(n => "ñ🙂".repeat(n)));
+});
+
+it("una acción de la biblioteca que se llama a sí misma sin fin: el error es de quien la usa", () => {
+  const source = program('usar convertir de "listas"', "acción f(n: entero) devuelve lista de entero:", "  devolver [n].convertir(con x: largo(f(x)))", "mostrar f(1)");
+  const [{ code, message, location }] = run(source).diagnostics;
+  expect([code, location.file, location.line]).toEqual(["N403", "principal.nova", 2]);
+  expect(message).toContain('"f"');
+});

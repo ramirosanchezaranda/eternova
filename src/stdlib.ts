@@ -293,7 +293,12 @@ acción _de_días(días: entero) devuelve Fecha:
   fijo mes = m + 3 si m < 10 si no m - 9
   devolver Fecha(año: año + era * 400 + (1 si mes <= 2 si no 0), mes: mes, día: en_año - cociente(153 * m + 2, 5) + 1)
 
+acción _existe(f: Fecha) devuelve booleano:
+  devolver f.mes >= 1 y f.mes <= 12 y f.año > -1000000 y f.año < 1000000 y _de_días(_a_días(f)) == f
+
+# Más allá de esos años, las fechas de JavaScript no existen.
 acción momento_de(segundos: entero) devuelve Momento:
+  requiere segundos > -8640000000000 y segundos < 8640000000000
   fijo local = segundos + _desfase(segundos)
   fijo días = _abajo(local, 86400)
   fijo resto = local - días * 86400
@@ -307,7 +312,7 @@ acción hoy() devuelve Fecha:
 
 acción crear_fecha(año: entero, mes: entero, día: entero) devuelve Fecha o falla:
   fijo f = Fecha(año: año, mes: mes, día: día)
-  si mes < 1 o mes > 12 o _de_días(_a_días(f)) != f:
+  si no _existe(f):
     fallar "no existe el {día}/{mes}/{año}"
   devolver f
 
@@ -326,18 +331,23 @@ acción fecha_de_texto(t: texto) devuelve Fecha o falla:
   devolver crear_fecha(números[2], números[1], números[0])
 
 acción fecha_a_texto(f: Fecha) devuelve texto:
+  requiere _existe(f)
   devolver "{completar("{f.día}", 2, "0")}/{completar("{f.mes}", 2, "0")}/{f.año}"
 
 acción fecha_iso(f: Fecha) devuelve texto:
+  requiere _existe(f)
   devolver "{completar("{f.año}", 4, "0")}-{completar("{f.mes}", 2, "0")}-{completar("{f.día}", 2, "0")}"
 
 acción fecha_larga(f: Fecha) devuelve texto:
+  requiere _existe(f)
   devolver "{_días[día_de_semana(f) - 1]} {f.día} de {_meses[f.mes - 1]} de {f.año}"
 
 acción sumar_días(f: Fecha, n: entero) devuelve Fecha:
+  requiere _existe(f)
   devolver _de_días(_a_días(f) + n)
 
 acción sumar_meses(f: Fecha, n: entero) devuelve Fecha:
+  requiere _existe(f)
   fijo total = f.año * 12 + f.mes - 1 + n
   fijo primero = Fecha(año: _abajo(total, 12), mes: total - _abajo(total, 12) * 12 + 1, día: 1)
   fijo siguiente = Fecha(año: _abajo(total + 1, 12), mes: total + 1 - _abajo(total + 1, 12) * 12 + 1, día: 1)
@@ -345,10 +355,12 @@ acción sumar_meses(f: Fecha, n: entero) devuelve Fecha:
   devolver Fecha(año: primero.año, mes: primero.mes, día: último si f.día > último si no f.día)
 
 acción días_entre(a: Fecha, b: Fecha) devuelve entero:
+  requiere _existe(a) y _existe(b)
   devolver _a_días(b) - _a_días(a)
 
 # De 1 (lunes) a 7 (domingo). El 1/1/1970 fue jueves.
 acción día_de_semana(f: Fecha) devuelve entero:
+  requiere _existe(f)
   fijo n = _a_días(f) + 3
   devolver n - _abajo(n, 7) * 7 + 1
 `,
@@ -357,7 +369,8 @@ acción día_de_semana(f: Fecha) devuelve entero:
 fijo _tope = 4503599627370496
 
 acción entero_al_azar(desde: entero, hasta: entero) devuelve entero:
-  requiere desde <= hasta y hasta - desde < 4503599627370496
+  requiere desde <= hasta
+  requiere desde > -4503599627370496 y hasta < 4503599627370496 y hasta - desde < 4503599627370496
   fijo cuántos = hasta - desde + 1
   # Lo que sobra se descarta: si no, los primeros números saldrían un poco más seguido.
   fijo límite = _tope - _tope % cuántos
@@ -562,10 +575,18 @@ acción mayúsculas(t: texto) devuelve texto:
 acción sin_tildes(t: texto) devuelve texto:
   devolver _sin_tildes(t)
 
+# Duplica el bloque en cada vuelta: repetir algo un millón de veces son veinte vueltas.
 acción repetir_texto(t: texto, veces: entero) devuelve texto:
+  requiere veces >= 0
   dato r = ""
-  repetir veces veces:
-    cambiar r a r + t
+  dato bloque = t
+  dato faltan = 0 si t == "" si no veces
+  mientras faltan > 0:
+    si faltan % 2 == 1:
+      cambiar r a r + bloque
+    cambiar faltan a cociente(faltan, 2)
+    si faltan > 0:
+      cambiar bloque a bloque + bloque
   devolver r
 
 # Agrega adelante hasta llegar al ancho.

@@ -43,6 +43,7 @@ export function loadModules(source: string, file: string, read: ReadFile = () =>
       known.set(path, "con errores");
       return undefined;
     }
+    if (library) for (const s of ast.body) if (s.kind === "Action") s.library = true;
     const module: Module = { file: path, ast, library, targets: new Map() };
     for (const use of ast.uses) {
       const target = follow(use, path);

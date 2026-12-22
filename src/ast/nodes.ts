@@ -70,6 +70,8 @@ export interface ActionNode extends Base {
   id: string;
   /** Tipos variables: "acción primero de A(...)". */
   variables: string[];
+  /** Es de la biblioteca: si algo sale mal adentro, el error señala a quien la llamó. */
+  library?: boolean;
   /** Solo en las rutas de "atender", que son acciones que reciben un pedido. */
   route?: Route;
   params: Parameter[];

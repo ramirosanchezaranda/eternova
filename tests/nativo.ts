@@ -15,6 +15,7 @@ import { EXPLANATIONS } from "../src/explain.js";
 import { build, buildNative, NovaError, render, type ReadFile } from "../src/index.js";
 import { nodeHost } from "../src/node.js";
 import { examples, from, inFolder } from "./ayuda.js";
+import { libraryErrors } from "./casos.js";
 
 interface Case { name: string; source: string; answers: string[]; file?: string; read?: ReadFile }
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -31,6 +32,7 @@ for (const { line, files, ...example } of examples(read(here("../docs/manual.md"
 for (const [code, { wrong, right }] of Object.entries(EXPLANATIONS)) {
   cases.push({ name: `${code} mal`, source: wrong, answers: [] }, { name: `${code} bien`, source: right, answers: [] });
 }
+for (const [use, call] of libraryErrors) cases.push({ name: `biblioteca: ${call}`, source: `usar ${use}\nmostrar ${call}`, answers: [] });
 if (process.argv[2]) (JSON.parse(readFileSync(process.argv[2], "utf8")) as Omit<Case, "name">[]).forEach((c, i) => cases.push({ ...c, name: `lista ${i}` }));
 
 if (spawnSync("rustc", ["--version"]).error) {

@@ -38,6 +38,7 @@ class Compiler {
   private readonly out: string[] = [];
   private counter = 0;
   private inAction = false;
+  private inLibrary = false;
   private saves = false;
 
   /** Todos los archivos quedan en un solo programa, cada uno después de los que usa. */
@@ -131,6 +132,7 @@ class Compiler {
 
   private action(action: ActionNode, globals: Scope): void {
     this.inAction = true;
+    this.inLibrary = !!action.library;
     this.last = lastUses(action);
     const scope = new Scope(globals);
     const params = action.params.map(p => this.declare(scope, p.name).js);
@@ -150,7 +152,7 @@ class Compiler {
       this.out.push(`if (!${this.expression(c.condition, after)}) $.ensures(${JSON.stringify(action.name)}, ${JSON.stringify(c.text)}, $r, ${this.at(c.location)});`);
     }
     this.out.push("return $r;", "}");
-    this.inAction = false;
+    this.inAction = this.inLibrary = false;
     this.last = new Set();
   }
 
@@ -504,8 +506,9 @@ class Compiler {
     return variable;
   }
 
-  private at(location: SourceLocation): number {
-    return this.locations.push(location) - 1;
+  /** Qué lugar señala un error. Adentro de la biblioteca, el de quien la llamó: es lo que se puede corregir. */
+  private at(location: SourceLocation): number | "$l" {
+    return this.inLibrary ? "$l" : this.locations.push(location) - 1;
   }
 }
 
@@ -541,8 +544,8 @@ export function compile(modules: Module[], main: Module): Program {
     } catch (error) {
       if (error instanceof NovaError) throw error;
       const overflow = error instanceof RangeError || (error as Error)?.name === "InternalError";
-      const name = overflow && (error as Error).stack?.match(/\ba_([\p{L}\p{Nd}_$]+)/u)?.[1];
-      const action = name && actions.get(name.replace("$", "@"));
+      const names = overflow ? (error as Error).stack?.matchAll(/\ba_([\p{L}\p{Nd}_$]+)/gu) ?? [] : [];
+      const action = [...names].map(m => actions.get(m[1].replace("$", "@"))).find(a => a && !a.library);
       const made = overflow && (error as Error).stack?.match(/\bw_(\d+)/)?.[1];
       if (!action && made) fail("N403", "esta acción se llamó a sí misma demasiadas veces", locations[Number(made)], "revisá que tenga un caso en el que termina sin volver a llamarse");
       if (!action) throw error;

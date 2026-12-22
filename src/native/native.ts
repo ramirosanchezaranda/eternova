@@ -30,6 +30,9 @@ function isCopy(type?: NovaType): boolean {
   return typeof type !== "object" && type !== "texto" && type !== "html";
 }
 
+/** ¿Esta acción recibe el lugar de quien la llama, para señalarlo si algo sale mal? */
+const takesPlace = (action: ActionNode) => action.requires.length > 0 || !!action.library;
+
 function callsAction(node: unknown): boolean {
   if (typeof node !== "object" || node === null) return false;
   const { kind, callee } = node as { kind?: string; callee?: string };
@@ -51,7 +54,7 @@ class NativeCompiler {
   private counter = 0;
   private inAction = false;
   /** Cómo se guarda y se recupera cada dato guardado. */
-  private readonly saved: { field: string; path: string; l: number }[] = [];
+  private readonly saved: { field: string; path: string; l: number | "l" }[] = [];
   private action?: ActionNode;
   /** Qué hacer con una falla en este punto: el más interno al final. */
   private readonly handlers: string[] = [];
@@ -227,9 +230,9 @@ class NativeCompiler {
     const scope = new Scope(globals);
     const params = action.params.map(p => ({ ...p, code: this.declare(scope, p.name) }));
     const returns = this.type(action.returns);
-    const list = ["g: &mut G", ...params.map(p => `${p.code}: ${this.type(p.type)}`), ...(action.requires.length ? ["l: usize"] : [])];
+    const list = ["g: &mut G", ...params.map(p => `${p.code}: ${this.type(p.type)}`), ...(takesPlace(action) ? ["l: usize"] : [])];
     this.out.push(`fn ${this.id("a", action.id)}${this.generics(action.variables)[0]}(${list.join(", ")}) -> ${action.fails ? `Result<${returns}, T>` : returns} {`);
-    if (callsAction(action.body)) this.out.push(`deep(${quote(action.name)}, ${this.at(action.location)});`);
+    if (callsAction(action.body) && !action.library) this.out.push(`deep(${quote(action.name)}, ${this.at(action.location)});`);
     for (const c of action.requires) {
       const values = params.map(p => `(${quote(p.name)}, ${isSecret(p) ? '"(oculto)".to_string()' : `shown(&${p.code}, true)`})`).join(", ");
       this.out.push(`if !${this.value(c.condition, scope)} { broken_requires(${quote(action.name)}, ${quote(c.text)}, &[${values}], l) }`);
@@ -540,7 +543,7 @@ class NativeCompiler {
       case "ActionValue": {
         const action = this.actions.get(e.id)!;
         const names = action.params.map((_, i) => `p${i}`);
-        return `F::new(|g: &mut G, (${names.map(n => `${n},`).join(" ")}): (${action.params.map(p => `${this.type(p.type)},`).join(" ")})| -> ${this.type(action.returns)} { ${this.id("a", e.id)}(${["g", ...names, ...(action.requires.length ? [String(this.at(e.location))] : [])].join(", ")}) })`;
+        return `F::new(|g: &mut G, (${names.map(n => `${n},`).join(" ")}): (${action.params.map(p => `${this.type(p.type)},`).join(" ")})| -> ${this.type(action.returns)} { ${this.id("a", e.id)}(${["g", ...names, ...(takesPlace(action) ? [String(this.at(e.location))] : [])].join(", ")}) })`;
       }
       case "Apply": {
         const { params } = e.target.type as { params: NovaType[] };
@@ -624,7 +627,7 @@ class NativeCompiler {
       const bound = e.bound ?? {};
       const args = e.args.map((a, i) => `let a${i}: ${this.type(replace(action.params[i].type, bound))} = ${this.value(a, scope)};`);
       const types = action.variables.length ? `::<${action.variables.map(v => this.type(bound[v])).join(", ")}>` : "";
-      const names = ["g", ...args.map((_, i) => `a${i}`), ...(action.requires.length ? [String(this.at(e.location))] : [])];
+      const names = ["g", ...args.map((_, i) => `a${i}`), ...(takesPlace(action) ? [String(this.at(e.location))] : [])];
       const code = `({ ${args.join(" ")} ${this.id("a", action.id)}${types}(${names.join(", ")}) })`;
       return action.fails ? this.attended(code) : code;
     }
@@ -735,8 +738,9 @@ class NativeCompiler {
     scope.names.set(name, { code, movable: true });
     return code;
   }
-  private at(location: SourceLocation): number {
-    return this.locations.push(location) - 1;
+  /** Qué lugar señala un error. Adentro de la biblioteca, el de quien la llamó. */
+  private at(location: SourceLocation): number | "l" {
+    return this.action?.library ? "l" : this.locations.push(location) - 1;
   }
 }
 

@@ -26,7 +26,8 @@ const cases: Case[] = [fromDisk("./programas/archivos/principal.nova")];
 for (const folder of ["../examples/", "./programas/"]) {
   for (const file of readdirSync(here(folder)).filter(f => f.endsWith(".nova"))) cases.push(fromDisk(folder + file));
 }
-for (const { line, files, ...example } of examples(read(here("../docs/manual.md"))!)) {
+for (const { line, files, tool, ...example } of examples(read(here("../docs/manual.md"))!)) {
+  if (tool) continue; // no se ejecuta: necesita internet
   cases.push({ ...example, name: `manual, línea ${line}`, read: from(files) });
 }
 for (const [code, { wrong, right }] of Object.entries(EXPLANATIONS)) {

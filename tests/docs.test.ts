@@ -6,13 +6,18 @@ import { build, buildNative } from "../src/index.js";
 import { RESERVED } from "../src/parser/parser.js";
 import { LIBRARY, libraryNames } from "../src/stdlib.js";
 import { examples, run, start } from "./ayuda.js";
+import { TOOLS } from "./especificacion.js";
 
 const read = (path: string | URL) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const manual = read(MANUAL);
 
 for (const [name, text] of [["manual", manual], ["README", read("../README.md")]]) {
   describe(`ejemplos: ${name}`, () => {
-    it.each(examples(text))("línea $line", ({ source, answers, files, file, error, output, request }) => {
+    it.each(examples(text))("línea $line", ({ source, answers, files, file, error, output, request, tool }) => {
+      if (tool) {
+        expect(TOOLS[tool](source)).toBe(output ?? "");
+        return;
+      }
       if (request) {
         const site = start(source, files);
         expect(site.visit(request.route, request).body).toBe(output);

@@ -2,7 +2,7 @@
 
 Versión 0.9. Para aprender el lenguaje desde cero y para consultarlo después.
 
-**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Páginas HTML](#19-páginas-html) · [20. Servidor web](#20-servidor-web) · [21. Biblioteca](#21-biblioteca) · [22. Errores](#22-errores) · [23. Crear un ejecutable](#23-crear-un-ejecutable) · [24. Usarlo desde JavaScript](#24-usarlo-desde-javascript) · [25. Consulta rápida](#25-consulta-rápida) · [26. Lo que todavía no tiene](#26-lo-que-todavía-no-tiene)
+**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Guardar datos](#19-guardar-datos) · [20. Fechas, azar y sistema](#20-fechas-azar-y-sistema) · [21. Internet](#21-internet) · [22. Páginas HTML](#22-páginas-html) · [23. Servidor web](#23-servidor-web) · [24. Biblioteca](#24-biblioteca) · [25. Errores](#25-errores) · [26. Crear un ejecutable](#26-crear-un-ejecutable) · [27. Usarlo desde JavaScript](#27-usarlo-desde-javascript) · [28. Consulta rápida](#28-consulta-rápida) · [29. Lo que todavía no tiene](#29-lo-que-todavía-no-tiene)
 
 ## 1. Primer programa
 
@@ -75,7 +75,7 @@ Cada valor es de un tipo: un texto, un número, una lista. El tipo dice qué se 
 | `lista de ...` | `[1, 2, 3]` |
 | `diccionario de ... a ...` | `{"Ana": 30, "Leo": 25}` |
 | `opcional ...` | un valor, o `nada` |
-| [`html`](#19-páginas-html) | `html "<b>Hola</b>"` |
+| [`html`](#22-páginas-html) | `html "<b>Hola</b>"` |
 | Tus [estructuras](#10-estructuras) | `Persona(nombre: "Ana")` |
 | Tus [opciones](#11-opciones) | `Pago.efectivo` |
 | [`acción(...) devuelve ...`](#15-acciones-como-valores) | `con n: n * 2` |
@@ -142,7 +142,7 @@ mostrar 10 % 4
 2
 ```
 
-Lo que se usa menos seguido está en la [biblioteca](#21-biblioteca), y se trae con `usar` al principio del archivo:
+Lo que se usa menos seguido está en la [biblioteca](#24-biblioteca), y se trae con `usar` al principio del archivo:
 
 ```nova
 usar máximo, raíz, potencia, piso de "números"
@@ -595,13 +595,13 @@ mostrar notas
 
 | Acción de `"listas"` | Qué da |
 |---|---|
-| `ordenar(xs)` | De menor a mayor. Sirve con números y textos |
-| `invertir(xs)` | Al revés |
-| `suma(xs)` | La suma |
-| `sin_repetir(xs)` | Deja uno solo de cada uno |
-| `tramo(xs, desde, hasta)` | Desde una posición hasta otra, sin incluir la última. También corta textos |
-| `posición(xs, x)` | Dónde está, si está: es un [valor opcional](#12-valores-opcionales). También busca en textos |
-| `mayor(xs)`, `menor(xs)` | Opcionales, porque la lista puede estar vacía |
+| `ordenar(lista)` | De menor a mayor. Sirve con números y textos |
+| `invertir(lista)` | Al revés |
+| `suma(lista)` | La suma |
+| `sin_repetir(lista)` | Deja uno solo de cada uno |
+| `tramo(lista, desde, hasta)` | Desde una posición hasta otra, sin incluir la última. También corta textos |
+| `posición(lista, elemento)` | Dónde está, si está: es un [valor opcional](#12-valores-opcionales). También busca en textos |
+| `mayor(lista)`, `menor(lista)` | Opcionales, porque la lista puede estar vacía |
 
 ## 8. Acciones
 
@@ -1125,14 +1125,14 @@ mostrar mayores.convertir(con p: p.nombre)
 
 | Acción de `"listas"` | Qué da |
 |---|---|
-| `filtrar(xs, cumple)` | Los que cumplen |
-| `convertir(xs, f)` | Una lista con el resultado de cada uno |
-| `buscar(xs, cumple)` | El primero que cumple. [Opcional](#12-valores-opcionales) |
-| `alguno(xs, cumple)`, `todos(xs, cumple)` | Si alguno cumple, y si cumplen todos |
-| `contar(xs, cumple)` | Cuántos cumplen |
-| `ordenar_por(xs, clave)` | De menor a mayor, según lo que devuelve la acción |
-| `agrupar(xs, clave)` | Un [diccionario](#13-diccionarios) con una lista por cada clave |
-| `acumular(xs, inicial, f)` | Un solo valor, que se va armando con cada elemento |
+| `filtrar(lista, cumple)` | Los que cumplen |
+| `convertir(lista, f)` | Una lista con el resultado de cada uno |
+| `buscar(lista, cumple)` | El primero que cumple. [Opcional](#12-valores-opcionales) |
+| `alguno(lista, cumple)`, `todos(lista, cumple)` | Si alguno cumple, y si cumplen todos |
+| `contar(lista, cumple)` | Cuántos cumplen |
+| `ordenar_por(lista, clave)` | De menor a mayor, según lo que devuelve la acción |
+| `agrupar(lista, clave)` | Un [diccionario](#13-diccionarios) con una lista por cada clave |
+| `acumular(lista, inicial, f)` | Un solo valor, que se va armando con cada elemento |
 
 ```nova
 usar buscar, ordenar_por, agrupar, acumular de "listas"
@@ -1192,8 +1192,8 @@ Las que vienen con el lenguaje y las que pueden fallar no van solas, van adentro
 **Una acción tuya que recibe otra** tiene que decir qué forma tiene: qué recibe y qué devuelve.
 
 ```nova
-acción tabla(hasta: entero, cuenta: acción(entero) devuelve entero):
-  por cada i desde 1 hasta hasta:
+acción tabla(filas: entero, cuenta: acción(entero) devuelve entero):
+  por cada i desde 1 hasta filas:
     mostrar "{i} → {cuenta(i)}"
 
 tabla(3, con n: n * n)
@@ -1299,6 +1299,8 @@ según dividir(7, 2):
 
 ## 17. Preguntar
 
+El programa muestra una pregunta y espera a que alguien escriba la respuesta.
+
 | Acción | Qué hace |
 |---|---|
 | `preguntar("¿Nombre?")` | Espera una respuesta y la devuelve como texto |
@@ -1380,7 +1382,307 @@ mostrar saldo()
 usar _saldo de "caja.nova"
 ```
 
-## 19. Páginas HTML
+## 19. Guardar datos
+
+Un programa se olvida de todo al terminar. Para que un dato recuerde su valor hasta la próxima vez se le agrega `guardado en`:
+
+```nova
+dato visitas: entero = 0 guardado en "visitas.json"
+
+cambiar visitas a visitas + 1
+mostrar "Visita número {visitas}"
+```
+
+```salida
+Visita número 1
+```
+
+Si lo ejecutás de nuevo muestra `Visita número 2`. El `0` vale solo la primera vez, cuando el archivo todavía no existe.
+
+Sirve también con listas, diccionarios, estructuras y opciones:
+
+```nova
+estructura Tarea:
+  nombre: texto
+  hecha: booleano = falso
+
+dato tareas: lista de Tarea = [] guardado en "tareas.json"
+
+agregar Tarea(nombre: "Comprar pan") a tareas
+cambiar tareas[0].hecha a verdadero
+```
+
+El archivo queda en la carpeta donde ejecutaste el programa, y se puede leer y corregir a mano:
+
+```json
+[
+  {
+    "nombre": "Comprar pan",
+    "hecha": true
+  }
+]
+```
+
+- **Cuándo guarda:** solo, si algo cambió. Después de cada instrucción del nivel principal, antes de cada pregunta, al terminar cada pedido de una web y al final.
+- **Si un pedido de una web termina en error,** lo que ese pedido había cambiado vuelve atrás.
+- **Si se corta la luz,** queda el archivo anterior o el nuevo, nunca uno a medias.
+- **Si le agregás un campo a una estructura,** ponele un valor por defecto: lo que ya estaba guardado lo toma. Si no, el programa no arranca y dice qué falta.
+- **Hasta dónde alcanza:** el archivo se escribe entero cada vez. Anda bien con miles de elementos, no con millones.
+- **Un solo programa a la vez** puede usar el mismo archivo.
+- Va con `dato`, en el nivel principal y con el tipo escrito.
+
+### Archivos
+
+Para leer o escribir cualquier archivo de texto está la parte `"archivos"` de la biblioteca. Un archivo puede no estar o no dejarse leer, así que hay que [atenderlo](#14-fallas):
+
+```nova
+usar escribir_archivo, agregar_a_archivo, leer_archivo de "archivos"
+usar renglones de "textos"
+
+intentar:
+  escribir_archivo("compras.txt", "pan\n")
+  agregar_a_archivo("compras.txt", "queso\n")
+  por cada compra en renglones(leer_archivo("compras.txt")):
+    mostrar "- {compra}"
+si falla motivo:
+  mostrar motivo
+
+mostrar leer_archivo("ayer.txt") si falla "Ayer no compré nada"
+```
+
+```salida
+- pan
+- queso
+Ayer no compré nada
+```
+
+| Acción de `"archivos"` | Qué hace |
+|---|---|
+| `leer_archivo(ruta)` | Devuelve el texto |
+| `escribir_archivo(ruta, contenido)` | Lo crea, o reemplaza todo lo que tenía |
+| `agregar_a_archivo(ruta, contenido)` | Agrega al final. Si no existe, lo crea |
+| `borrar_archivo(ruta)` | Lo borra |
+| `existe(ruta)` | Dice si hay un archivo o una carpeta con ese nombre. Es la única que no puede fallar |
+| `listar_carpeta(ruta)` | Una lista con los nombres de lo que hay adentro |
+| `crear_carpeta(ruta)` | Crea la carpeta, y las de arriba si faltan |
+
+Las rutas se cuentan desde la carpeta donde se ejecuta el programa, y las carpetas se separan con `/` también en Windows.
+
+### JSON
+
+El JSON es el formato con el que se hablan los programas. `a_json` escribe un valor. `de_json ... como` lo lee, y comprueba que tenga la forma que esperás:
+
+```nova
+usar a_json, de_json de "json"
+
+estructura Producto:
+  nombre: texto
+  precio: entero
+  stock: entero = 0
+
+mostrar a_json(Producto(nombre: "Pan", precio: 900))
+
+acción leer(recibido: texto):
+  intentar:
+    fijo p = de_json(recibido) como Producto
+    mostrar "{p.nombre} a {p.precio}"
+  si falla motivo:
+    mostrar "No sirve: {motivo}"
+
+leer("\{\"nombre\": \"Queso\", \"precio\": 4000, \"color\": \"amarillo\"}")
+leer("\{\"nombre\": \"Té\", \"precio\": \"caro\"}")
+leer("\{\"nombre\": \"Té\"}")
+```
+
+```salida
+{"nombre":"Pan","precio":900,"stock":0}
+Queso a 4000
+No sirve: precio tiene que ser un entero
+No sirve: falta "precio"
+```
+
+- Lo que sobra se ignora. Lo que falta toma su valor por defecto, o `nada` si es opcional.
+- Una opción va como `"efectivo"`, o como `{"tarjeta": {"cuotas": 3}}` si lleva datos.
+- `a_json_legible` lo escribe en varias líneas.
+
+## 20. Fechas, azar y sistema
+
+Tres partes de la biblioteca que se usan seguido.
+
+### Fechas
+
+```nova
+usar crear_fecha, días_entre, sumar_días, fecha_larga, fecha_a_texto de "fechas"
+
+intentar:
+  fijo emisión = crear_fecha(2026, 12, 22)
+  fijo vencimiento = crear_fecha(2027, 1, 10)
+  mostrar "Vence el {fecha_larga(vencimiento)}"
+  mostrar "Faltan {días_entre(emisión, vencimiento)} días"
+  mostrar "El aviso sale el {fecha_a_texto(sumar_días(vencimiento, -3))}"
+si falla motivo:
+  mostrar motivo
+```
+
+```salida
+Vence el domingo 10 de enero de 2027
+Faltan 19 días
+El aviso sale el 07/01/2027
+```
+
+La fecha de hoy es `hoy()`. `crear_fecha` puede fallar, porque hay fechas que no existen, como el 30 de febrero. Para leer la que escribió una persona está `fecha_de_texto`:
+
+```nova
+usar fecha_de_texto, fecha_iso de "fechas"
+
+por cada t en ["5/3/2027", "2027-03-05", "30/2/2027", "mañana"]:
+  intentar:
+    mostrar fecha_iso(fecha_de_texto(t))
+  si falla motivo:
+    mostrar motivo
+```
+
+```salida
+2027-03-05
+2027-03-05
+no existe el 30/2/2027
+"mañana" no es una fecha: se escribe 21/12/2026
+```
+
+| Acción de `"fechas"` | Qué da |
+|---|---|
+| `hoy()`, `momento_actual()` | La fecha de hoy, o el momento exacto |
+| `crear_fecha(año, mes, día)` | Una fecha. Puede fallar |
+| `fecha_de_texto(t)` | Lee `21/12/2026` o `2026-12-21`. Puede fallar |
+| `fecha_a_texto(f)`, `fecha_iso(f)`, `fecha_larga(f)` | `21/12/2026`, `2026-12-21` y `lunes 21 de diciembre de 2026` |
+| `sumar_días(f, n)`, `sumar_meses(f, n)` | Otra fecha. Con un número negativo va hacia atrás |
+| `días_entre(a, b)` | Cuántos días hay de `a` a `b`. Da negativo si `b` es anterior |
+| `día_de_semana(f)` | De 1, lunes, a 7, domingo |
+| `momento_de(segundos)` | Pasa los segundos de `ahora()` a un momento |
+
+Una `Fecha` tiene `año`, `mes` y `día`. Un `Momento` tiene `fecha`, `hora`, `minuto` y `segundo`. Para saber cuál va primero: `días_entre(a, b) > 0`.
+
+### Azar
+
+```nova
+usar entero_al_azar, mezclar de "azar"
+usar ordenar de "listas"
+
+fijo dado = entero_al_azar(1, 6)
+mostrar dado >= 1 y dado <= 6
+
+fijo turnos = mezclar(["Zoe", "Ana", "Leo"])
+mostrar ordenar(turnos)
+```
+
+```salida
+verdadero
+["Ana", "Leo", "Zoe"]
+```
+
+`entero_al_azar(1, 6)` puede dar cualquiera del 1 al 6, los dos incluidos. `decimal_al_azar()` da un número desde 0 y sin llegar a 1. `elegir(lista)` saca uno, y `mezclar(lista)` devuelve otra lista en cualquier orden.
+
+### Sistema
+
+`argumentos()` es lo que se escribió después del nombre del programa:
+
+```nova archivo: saludar.nova
+usar argumentos, salir de "sistema"
+
+fijo nombres = argumentos()
+si largo(nombres) == 0:
+  mostrar "Decime a quién saludo"
+  salir(1)
+
+por cada nombre en nombres:
+  mostrar "Hola, {nombre}"
+```
+
+Sin nada después del nombre, muestra:
+
+```salida
+Decime a quién saludo
+```
+
+Con `npm run nova -- saludar.nova Ana Leo` saluda a los dos.
+
+| Acción de `"sistema"` | Qué hace |
+|---|---|
+| `argumentos()` | Una lista con los textos que recibió el programa |
+| `variable(nombre)` | Una variable de entorno. [Opcional](#12-valores-opcionales), porque puede no estar |
+| `esperar(segundos)` | Se detiene ese tiempo. Acepta decimales |
+| `salir(código)` | Termina el programa. 0 quiere decir que salió bien; cualquier otro, que no |
+
+**Las claves de los servicios van en variables de entorno, nunca en el código:** el código se comparte, se sube y se copia, y las claves no. Se definen en la terminal antes de ejecutar: en PowerShell con `$env:CLAVE_CLIMA = "abc123"`, y en Linux o macOS con `export CLAVE_CLIMA="abc123"`.
+
+```nova
+usar variable de "sistema"
+
+si hay clave = variable("CLAVE_CLIMA"):
+  mostrar "Clave de {largo(clave)} letras"
+si no:
+  mostrar "Falta la variable CLAVE_CLIMA"
+```
+
+```salida
+Falta la variable CLAVE_CLIMA
+```
+
+## 21. Internet
+
+`pedir` trae lo que hay en una dirección. Este programa le pregunta la temperatura a [Open-Meteo](https://open-meteo.com), que no pide clave y es gratis para uso no comercial:
+
+```nova revisar
+usar pedir de "internet"
+usar de_json de "json"
+
+# Contesta mucho más: acá se nombra solo lo que hace falta.
+estructura Actual:
+  temperature_2m: decimal
+
+estructura Clima:
+  current: Actual
+
+intentar:
+  fijo r = pedir("https://api.open-meteo.com/v1/forecast?latitude=-34.6&longitude=-58.4&current=temperature_2m")
+  si r.estado != 200:
+    fallar "el servicio contestó {r.estado}"
+  fijo clima = de_json(r.cuerpo) como Clima
+  mostrar "En Buenos Aires hay {clima.current.temperature_2m} grados"
+si falla motivo:
+  mostrar "No se pudo saber: {motivo}"
+```
+
+- Lo que devuelve tiene `estado`, `cabeceras` y `cuerpo`, que es un texto.
+- Falla si no hay conexión, si la dirección está mal o si tarda más de 10 segundos.
+- Un 404 **no** es una falla: el otro lado contestó. Por eso se mira el `estado`.
+- **Mientras espera, el programa no hace otra cosa.** Una web tampoco atiende a nadie más en ese rato: si cada visita necesita el mismo dato, guardalo unos minutos en vez de pedirlo siempre.
+
+`consultar` permite elegir todo. Lo que no se escribe queda como en `pedir`:
+
+```nova revisar
+usar consultar, Consulta de "internet"
+usar a_json de "json"
+usar variable de "sistema"
+
+fijo clave = variable("CLAVE_VENTAS") si falta ""
+
+intentar:
+  fijo r = consultar(Consulta(
+    dirección: "https://ejemplo.com/ventas",
+    método: "POST",
+    cabeceras: {"Content-Type": "application/json", "Authorization": "Bearer {clave}"},
+    cuerpo: a_json({"total": 1500}),
+    segundos: 30,
+  ))
+  mostrar r.estado
+si falla motivo:
+  mostrar motivo
+```
+
+Usa el programa `curl`, que ya viene con Windows 10 y 11, macOS y casi todos los Linux. Si no está, falla y lo dice.
+
+## 22. Páginas HTML
 
 El html es un tipo aparte. Los valores entre llaves se protegen solos: si un usuario escribe código, la página lo muestra como texto.
 
@@ -1425,7 +1727,7 @@ Por eso una dirección tiene que empezar con algo escrito por vos: `href='/ver/{
 
 Dentro de `<style>` y `<script>` las llaves son llaves comunes: ahí no se insertan valores.
 
-## 20. Servidor web
+## 23. Servidor web
 
 `atender` dice qué responder en cada dirección. `escuchar` inicia el servidor y va al final.
 
@@ -1492,7 +1794,41 @@ Una ruta devuelve un html o una `Respuesta`, que se arma con estas acciones de `
 | `redirigir("/inicio")` | Mandar a otra página de la misma web |
 | `archivo("text/css", estilos)` | Enviar otra cosa, como CSS o texto |
 
-Antes de devolverla se le pueden agregar cookies y cabeceras. Una cookie con 0 segundos se borra.
+Para que la web recuerde algo entre un pedido y el siguiente alcanza con un dato [guardado](#19-guardar-datos):
+
+```nova pedido: GET /
+usar convertir de "listas"
+usar redirigir de "web"
+
+dato nombres: lista de texto = ["Leo"] guardado en "nombres.json"
+
+atender "GET /":
+  fijo filas = nombres.convertir(con n: html "<li>{n}</li>")
+  devolver html:
+    <ul>{filas}</ul>
+    <form method="post" action="/anotar">
+      <input name="nombre"> <button>Anotar</button>
+    </form>
+
+atender "POST /anotar" con pedido:
+  agregar (pedido.formulario["nombre"] si falta "Alguien") a nombres
+  devolver redirigir("/")
+
+escuchar 3000
+```
+
+La primera vez muestra:
+
+```salida
+<ul><li>Leo</li></ul>
+<form method="post" action="/anotar">
+  <input name="nombre"> <button>Anotar</button>
+</form>
+```
+
+Al anotar a alguien vuelve al inicio, y la lista ya lo tiene. Si apagás la web y la volvés a prender, sigue ahí.
+
+A una `Respuesta` se le pueden agregar cookies y cabeceras antes de devolverla. Una cookie con 0 segundos se borra.
 
 ```nova
 usar Cookie, redirigir de "web"
@@ -1534,24 +1870,24 @@ asegura no resultado.permitido o no está_bloqueado(intentos, ahora)
 
 Si alguien modifica la acción y por error deja entrar sin la clave, el visitante recibe una página de error en vez del acceso.
 
-## 21. Biblioteca
+## 24. Biblioteca
 
-Viene con el lenguaje y se trae con `usar`, sin `.nova`:
+Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no molesta: mientras no uses `suma` de `"listas"`, podés escribir una acción tuya que se llame `suma`.
 
-| Parte | Qué ofrece |
-|---|---|
-| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo` |
-| `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto` |
-| `"tiempo"` | `ahora` |
-| `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` |
-| `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `renglones`, `código_de`, `letra_de` |
-| `"números"` | `pi`, `piso`, `techo`, `con_formato`, `absoluto`, `máximo`, `mínimo`, `raíz`, `potencia`, `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` |
-| `"json"` | `a_json`, `a_json_legible`, `de_json` |
-| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `borrar_archivo`, `existe`, `listar_carpeta`, `crear_carpeta` |
-| `"sistema"` | `argumentos`, `variable`, `esperar`, `salir` |
-| `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` |
-| `"azar"` | `entero_al_azar`, `decimal_al_azar`, `elegir`, `mezclar` |
-| `"internet"` | `Consulta`, `RespuestaWeb`, `pedir`, `consultar` |
+| Parte | Qué ofrece | Dónde se explica |
+|---|---|---|
+| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo` | [Servidor web](#23-servidor-web) |
+| `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto` | Abajo |
+| `"tiempo"` | `ahora` | Abajo |
+| `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` | [Listas](#7-listas) y [Acciones como valores](#15-acciones-como-valores) |
+| `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `renglones`, `código_de`, `letra_de` | [Cuentas y textos](#4-cuentas-y-textos) |
+| `"números"` | `pi`, `piso`, `techo`, `con_formato`, `absoluto`, `máximo`, `mínimo`, `raíz`, `potencia`, `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` | [Cuentas y textos](#4-cuentas-y-textos) |
+| `"json"` | `a_json`, `a_json_legible`, `de_json` | [Guardar datos](#19-guardar-datos) |
+| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `borrar_archivo`, `existe`, `listar_carpeta`, `crear_carpeta` | [Guardar datos](#19-guardar-datos) |
+| `"sistema"` | `argumentos`, `variable`, `esperar`, `salir` | [Fechas, azar y sistema](#20-fechas-azar-y-sistema) |
+| `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` | [Fechas, azar y sistema](#20-fechas-azar-y-sistema) |
+| `"azar"` | `entero_al_azar`, `decimal_al_azar`, `elegir`, `mezclar` | [Fechas, azar y sistema](#20-fechas-azar-y-sistema) |
+| `"internet"` | `Consulta`, `RespuestaWeb`, `pedir`, `consultar` | [Internet](#21-internet) |
 
 Una contraseña no se guarda nunca: se guarda lo que devuelve `cifrar_clave`, que no se puede volver atrás.
 
@@ -1570,7 +1906,7 @@ falso
 
 `código_secreto()` devuelve un texto imposible de adivinar, para reconocer una sesión. `ahora()` devuelve los segundos desde 1970, para medir cuánto pasó.
 
-## 22. Errores
+## 25. Errores
 
 Casi todos aparecen antes de ejecutar. Este programa:
 
@@ -1635,7 +1971,7 @@ Para revisar sin ejecutar: `npm run nova -- revisar edad.nova`.
 | N502 | No se cumplió un asegura |
 <!-- errores:fin -->
 
-## 23. Crear un ejecutable
+## 26. Crear un ejecutable
 
 `npm run nova -- programa.nova` compila a JavaScript y ejecuta en el momento. Para la mayor velocidad, se puede crear un programa nativo:
 
@@ -1646,9 +1982,9 @@ npm run nova -- compilar programa.nova
 
 Necesita [Rust](https://rustup.rs) instalado en la máquina que compila. El ejecutable después funciona solo, sin Node ni Rust, en el mismo sistema operativo donde se compiló.
 
-Los dos modos hacen exactamente lo mismo, servidor web incluido. Hay una sola diferencia: el nativo soporta acciones que se llaman a sí mismas muchas más veces.
+Los dos modos hacen exactamente lo mismo, servidor web incluido. Hay dos diferencias: el nativo soporta acciones que se llaman a sí mismas muchas más veces, y `seno`, `logaritmo` y las demás de ese grupo pueden variar en la última cifra, que solo se ve con `a_json`.
 
-## 24. Usarlo desde JavaScript
+## 27. Usarlo desde JavaScript
 
 Un proyecto en JavaScript o TypeScript puede usar acciones escritas en eterNova:
 
@@ -1666,10 +2002,13 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 ```
 
 - `diagnostics` trae los errores del programa; si hay alguno, `actions` no existe.
-- Las estructuras entran y salen como objetos comunes, y se comprueba el tipo de cada valor.
-- `nada` es `null`, los diccionarios salen como `Map`, y una falla lanza `NovaFailure`.
+- Se comprueba el tipo de cada valor que entra. Si no es el que va, lanza `TypeError` y dice cuál es.
+- Las estructuras son objetos comunes. A lo que entra le puede faltar un campo, si tiene un valor por defecto.
+- Las opciones van como en JSON: `"efectivo"`, o `{ tarjeta: { cuotas: 3 } }` si llevan datos.
+- `nada` es `null`, y los diccionarios salen como `Map`. Las acciones entran y salen como funciones.
+- Una falla lanza `NovaFailure`, y un error del programa, `NovaError`.
 
-## 25. Consulta rápida
+## 28. Consulta rápida
 
 | JavaScript | eterNova |
 |---|---|
@@ -1713,28 +2052,30 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `switch (x) { case 1: }` | `según x: / caso 1:` |
 | `x => x + 1` | `con x: x + 1` |
 | `(n: number) => number` | `acción(entero) devuelve entero` |
-| `xs.filter(f)`, `xs.map(f)` | `filtrar(xs, f)`, `convertir(xs, f)`, de `"listas"` |
-| `xs.find(f)` | `buscar(xs, f)`, de `"listas"` |
-| `xs.reduce(f, 0)` | `acumular(xs, 0, f)`, de `"listas"` |
+| `xs.filter(x => x > 1)` | `xs.filtrar(con x: x > 1)`, de `"listas"` |
+| `xs.map(x => x * 2)` | `xs.convertir(con x: x * 2)`, de `"listas"` |
+| `xs.find(x => x > 1)` | `xs.buscar(con x: x > 1)`, de `"listas"` |
+| `xs.reduce((t, x) => t + x, 0)` | `xs.acumular(0, con t, x: t + x)`, de `"listas"` |
 | `function f<A>(x: A)` | `acción f de A(x: A)` |
 | `s.trim()`, `s.toLowerCase()` | `recortar(s)`, `minúsculas(s)` |
 | `s.split(",")` | `separar(s, ",")` |
 | `xs.join(", ")` | `unir(xs, ", ")` |
 | `s.replaceAll("a", "b")` | `reemplazar(s, "a", "b")` |
 | `s.startsWith("a")` | `empieza_con(s, "a")` |
+| `JSON.stringify(x)` | `a_json(x)`, de `"json"` |
+| `JSON.parse(s)` | `de_json(s) como Tipo`, de `"json"` |
+| `readFileSync("a.txt", "utf8")` | `leer_archivo("a.txt")`, de `"archivos"` |
+| `localStorage` | `dato x: entero = 0 guardado en "x.json"` |
+| `process.argv`, `process.env.CLAVE` | `argumentos()`, `variable("CLAVE")`, de `"sistema"` |
+| `await fetch(url)` | `pedir(url)`, de `"internet"` |
+| `Math.floor(Math.random() * 6) + 1` | `entero_al_azar(1, 6)`, de `"azar"` |
 | `import { f } from "./a.js"` | `usar f de "a.nova"` |
 | `app.get("/ver/:id", ...)` | `atender "GET /ver/{id}":` |
 | `app.listen(3000)` | `escuchar 3000` |
 
 **Palabras reservadas:** `programa`, `dato`, `fijo`, `cambiar`, `agregar`, `mostrar`, `acción`, `estructura`, `devolver`, `requiere`, `asegura`, `resultado`, `si`, `sino`, `no`, `mientras`, `repetir`, `por`, `y`, `o`, `es`, `verdadero`, `falso`, `largo`, `nada`, `hay`, `falta`, `falla`, `fallar`, `intentar`, `quitar`, `usar`, `atender`, `escuchar`, `según`.
 
-## 26. Lo que todavía no tiene
-
-**Ya anda, pero este manual todavía no lo explica.** Mientras tanto está en la [especificación](especificacion.md), con ejemplos:
-
-- [JSON, archivos, datos guardados, argumentos, fechas, azar e internet](especificacion.md#3-datos-y-mundo-exterior).
-
-**Falta hacer:**
+## 29. Lo que todavía no tiene
 
 - [En la web](especificacion.md#4-web): responder JSON, imágenes y estilos en archivos, recibir archivos.
 - [Herramientas](especificacion.md#5-herramientas): pruebas, formato automático, avisos, editor e instalación con un comando.

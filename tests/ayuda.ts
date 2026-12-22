@@ -100,7 +100,7 @@ export interface Example {
   /** Lo que muestra o, si hay un pedido, lo que responde. */
   output?: string;
   request?: { route: string } & Visit;
-  /** En vez de ejecutarse, el programa pasa por una herramienta: "probar", "formatear" o "avisos". */
+  /** En vez de ejecutarse, el programa pasa por una herramienta: "revisar", "probar", "formatear" o "avisos". */
   tool?: string;
 }
 
@@ -120,7 +120,7 @@ export function examples(markdown: string): Example[] {
       answers: option("respuestas")?.split(" | ") ?? [],
       error: option("error"),
       output: blocks[i + 1]?.[1] === "salida" ? blocks[i + 1][3].trimEnd() : undefined,
-      tool: options.match(/^(probar|formatear|avisos)$/)?.[1],
+      tool: options.match(/^(revisar|probar|formatear|avisos)$/)?.[1],
       request: route ? { route, form: sent && !json ? Object.fromEntries(new URLSearchParams(sent)) : undefined, ...(json && { body: sent, headers: { "content-type": "application/json" } }) } : undefined
     }];
   });

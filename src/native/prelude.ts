@@ -393,6 +393,13 @@ fn write_file(path: &T, text: &T) -> Result<(), T> {
         file.write_all(text.s().as_bytes())?;
         file.sync_all()?;
         drop(file);
+        // En Windows, un antivirus puede tener tomado el archivo viejo un instante: 5 es "acceso denegado" y 32, "en uso".
+        for _ in 1..if cfg!(windows) { 10 } else { 1 } {
+            match std::fs::rename(&draft, p) {
+                Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) => std::thread::sleep(std::time::Duration::from_millis(20)),
+                result => return result,
+            }
+        }
         std::fs::rename(&draft, p)
     })
 }

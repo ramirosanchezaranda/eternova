@@ -14,7 +14,7 @@ export function nodeHost(report: (problem: Diagnostic) => void, print: (line: st
     print,
     files,
     env: name => process.env[name],
-    wait: ms => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); },
+    wait: pause,
     curl(config) {
       const { status, stdout, error } = spawnSync("curl", ["-q", "--config", "-"], { input: config, maxBuffer: 32_000_000 });
       if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return { problem: "sin curl" };
@@ -27,6 +27,24 @@ export function nodeHost(report: (problem: Diagnostic) => void, print: (line: st
     scrypt: (password, salt, length, { N, r, p }) => scryptSync(password, salt, length, { N, r, p, maxmem: 256 * N * r }),
     serve: server => serve(server, report, print)
   };
+}
+
+/** Detiene el programa. No hay otra forma de esperar sin "await". */
+function pause(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/** Pone un archivo en el lugar de otro. En Windows, un antivirus puede tener tomado el viejo un instante: se reintenta. */
+export function replaceFile(from: string, to: string, rename: (from: string, to: string) => void = renameSync): void {
+  for (let tries = 1; ; tries++) {
+    try {
+      rename(from, to);
+      return;
+    } catch (error) {
+      if (tries === 10 || !["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code!)) throw error;
+      pause(20);
+    }
+  }
 }
 
 /** Hace algo con un archivo y traduce los problemas del sistema. */
@@ -59,7 +77,7 @@ const files: Files = {
     } finally {
       closeSync(file);
     }
-    renameSync(draft, path);
+    replaceFile(draft, path);
   }),
   append: (path, text) => attempt(path, () => appendFileSync(path, text)),
   remove: path => attempt(path, () => rmSync(path)),
@@ -79,7 +97,7 @@ function readLine(): string | undefined {
     } catch (error) {
       const { code } = error as NodeJS.ErrnoException;
       if (code === "EAGAIN") {
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); // sin datos todavía
+        pause(20); // sin datos todavía
         continue;
       }
       if (code !== "EOF") throw error; // Windows avisa así el final

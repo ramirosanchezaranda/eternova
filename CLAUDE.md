@@ -34,6 +34,7 @@ npm run nova -- archivo.nova      # ejecuta; también revisar, compilar, traduci
 | Una acción que hace cada motor | `src/builtins.ts`, `src/runtime/runtime.ts`, `src/native/prelude.ts`, y su caso en los dos traductores |
 | Una acción que se puede escribir en eterNova | `src/stdlib.ts`, y nada más |
 | Archivos, teclado o red | `src/node.ts`, `src/native/server.ts` |
+| Lo que entra y sale de JavaScript con `load` | `src/compiler/bridge.ts` |
 | Un mensaje de error | Donde se informa, y `src/explain.ts` |
 
 ## Reglas
@@ -54,6 +55,8 @@ npm run nova -- archivo.nova      # ejecuta; también revisar, compilar, traduci
 - Un `por cada` con pasos avanza **antes** de su cuerpo: si no, `seguir` lo deja en un bucle sin fin.
 - `[].reverse()` cambia la lista original: sobre el árbol, se copia antes.
 - `{` abre un valor adentro de un texto: en los ejemplos con JSON va `\{`.
+- Una regla de la especificación sin ejemplo no la prueba nadie: `seno` figuraba como hecha y no existía. Regla nueva, ejemplo nuevo.
+- Un nombre nuevo de la biblioteca no puede ocupar el de una acción propia: mientras no se traiga con `usar`, está libre (`tests/programas/propias.nova`).
 - `largo` y las posiciones cuentan letras, no bytes ni unidades de JavaScript: `"🙂"` mide 1. En JavaScript se recorre con `[...texto]` y en Rust con `chars()`.
 
 ## Terminado quiere decir

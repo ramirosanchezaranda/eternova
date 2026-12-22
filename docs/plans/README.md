@@ -2,12 +2,12 @@
 
 **Meta:** que `npm run progreso` dé 100% y se cumplan las cuatro condiciones de la [especificación](../especificacion.md#qué-significa-completo).
 
-**Hoy:** 76%, 103 de 135. El porcentaje cuenta ejemplos y programas, no esfuerzo.
+**Hoy:** 76%, 105 de 138. El porcentaje cuenta ejemplos y programas, no esfuerzo.
 
 | Plan | Qué deja | Tareas | Estado |
 |---|---|---|---|
-| [0.9 Cerrar lo adelantado](2026-12-22-0.9-cerrar-lo-adelantado.md) | Todo lo que ya anda, endurecido, probado en Windows y explicado en el manual | 9 | **Próxima: tarea 1** |
-| [0.10 Web](2026-12-22-0.10-web.md) | API en JSON, archivos, subir fotos, un front en otra dirección, y la guía para publicar | 10 | Pendiente |
+| [0.9 Cerrar lo adelantado](2026-12-22-0.9-cerrar-lo-adelantado.md) | Todo lo que ya anda, endurecido, probado en Windows y explicado en el manual | 9 | Hecha, menos la tarea 1: necesita tu PC con Windows |
+| [0.10 Web](2026-12-22-0.10-web.md) | API en JSON, archivos, subir fotos, un front en otra dirección, y la guía para publicar | 10 | **Próxima: tarea 1** |
 | [0.11 Herramientas](2026-12-22-0.11-herramientas.md) | Pruebas, formato, avisos, VS Code, página para probarlo, instalación | 12 | Pendiente |
 | [1.0 Lanzamiento](2026-12-22-1.0-lanzamiento.md) | Seis programas de verdad, documentación final, npm | 9 | Pendiente |
 
@@ -15,12 +15,7 @@ Van en este orden. Cada plan termina en una versión que se puede usar. Quien te
 
 ## Cómo se ejecuta
 
-**Una sola vez**, en la carpeta del proyecto:
-
-```bash
-npm install
-git init && git add -A && git commit -m "Borrador de la 0.9"
-```
+**Una sola vez**, en la carpeta del proyecto: `npm install`. El historial ya viene: `git log` muestra qué cambió en cada tarea.
 
 **Por cada tarea**, una sesión nueva de Claude Code con Sonnet 5.6 (`/model sonnet`) y este pedido:
 
@@ -57,8 +52,9 @@ Si alguna no te convence, cambiarla ahora cuesta poco. Después de la 0.9, cuest
 
 Lo que está escrito como hecho, está probado así, en Linux:
 
-- Los 102 ejemplos de las partes 1, 2, 3 y 6 pasan en los dos motores.
-- 230 programas inventados al azar, con casi todo el lenguaje, muestran exactamente lo mismo en los dos.
+- Los 104 ejemplos de las partes 1, 2, 3 y 6 pasan en los dos motores, y los del manual también.
+- 430 programas inventados al azar, con casi todo el lenguaje, muestran exactamente lo mismo en los dos.
 - Cientos de miles de programas rotos a propósito: ninguno dio un error interno.
+- Las reglas de las partes 1, 2 y 3 que no tenían ejemplo se revisaron una por una: es la tarea 5b de la 0.9. **Conviene hacer lo mismo al terminar cada versión**, porque una sección puede figurar como hecha y prometer algo que nadie probó.
 
 Lo que **no** está probado: nada en Windows (0.9, tarea 1), y los ejemplos de las partes 4 y 5, que están escritos pero todavía no se pueden ejecutar. Si uno de esos no cierra al implementarlo, puede ser el ejemplo el que está mal: hay que parar y preguntar.

@@ -59,6 +59,7 @@ npm run progreso                             # cuánto falta para la 1.0
 - **[Cómo funciona por dentro](docs/como-funciona.md):** arquitectura, decisiones, velocidad y cómo sumar funciones.
 - **[Especificación](docs/especificacion.md):** qué tiene que tener la 1.0, con ejemplos que se ejecutan.
 - **[Plan](docs/plans/README.md):** cómo se llega, tarea por tarea.
+- **[Cambios](CAMBIOS.md):** qué trajo cada versión.
 
 ## Qué viene de Rust y qué de Rattle
 
@@ -70,10 +71,9 @@ npm run progreso                             # cuánto falta para la 1.0
 
 ## Estado
 
-Borrador de la 0.9. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
+Versión 0.9. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
 
-- **Listo y documentado:** varios archivos, páginas HTML, servidor web y contraseñas cifradas.
-- **Anda, y falta explicarlo en el manual:** opciones, tipos variables, acciones como valores, JSON, archivos, datos guardados, fechas e internet.
-- **Falta:** web completa y herramientas. Ver el [plan](docs/plans/README.md).
+- **Listo:** los tipos, la biblioteca, los datos guardados, las páginas HTML y el servidor web. Todo está en el [manual](docs/manual.md).
+- **Falta:** API en JSON, subir archivos, pruebas, formato automático, editor e instalación con un comando. Ver el [plan](docs/plans/README.md).
 
-Es un proyecto experimental, probado en Linux.
+Es un proyecto experimental, probado en Linux. En Windows todavía no se probó.

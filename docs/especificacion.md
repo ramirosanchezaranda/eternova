@@ -6,7 +6,7 @@ Dice exactamente qué tiene que hacer eterNova, además de lo que ya hacía la 0
 
 | Parte | Versión | Estado |
 |---|---|---|
-| [1. Escribir cómodo](#1-escribir-cómodo), [2. Tipos](#2-tipos-completos), [3. Datos](#3-datos-y-mundo-exterior), [6. Velocidad](#6-velocidad) | 0.9 | Anda; falta endurecerlo y explicarlo en el manual |
+| [1. Escribir cómodo](#1-escribir-cómodo), [2. Tipos](#2-tipos-completos), [3. Datos](#3-datos-y-mundo-exterior), [6. Velocidad](#6-velocidad) | 0.9 | Anda, y está en el [manual](manual.md) |
 | [4. Web](#4-web) | 0.10 | Por hacer |
 | [5. Herramientas](#5-herramientas) | 0.11 | Por hacer |
 | [7. Programas](#7-programas-de-la-10) | 1.0 | Por hacer |
@@ -1745,6 +1745,8 @@ listo
 
 Para comparar dos fechas: `fecha_iso(a) < fecha_iso(b)`, o `días_entre`.
 
+Una `Fecha` armada a mano puede no existir, como `Fecha(año: 2026, mes: 2, día: 30)`. Las acciones que reciben una dan N501.
+
 ```nova
 usar crear_fecha, fecha_de_texto, fecha_a_texto, fecha_iso, fecha_larga, sumar_días, sumar_meses, días_entre, día_de_semana de "fechas"
 
@@ -2461,17 +2463,7 @@ mostrar largo(armar(60000))
 
 ✓ Hecho
 
-`npm run medir` mide los programas de `tests/velocidad`. Contra Rust escrito a mano y sin ningún control, en la misma máquina:
-
-| Programa | Qué hace | eterNova nativo | Rust a mano |
-|---|---|---|---|
-| `suma` | 100 millones de vueltas con cuentas | 90 ms | 98 ms |
-| `palabras` | 3 millones de lecturas y cambios en un diccionario | 328 ms | 255 ms |
-| `criba` | Números primos hasta 20 millones | 202 ms | 135 ms |
-| `fib` | 330 millones de llamadas a una acción | 470 ms | 200 ms |
-| `puntos` | 10 millones de cuentas con decimales en una lista de estructuras | 71 ms | 9 ms |
-
-La diferencia es el precio de los controles: ninguna cuenta se pasa del límite sin avisar, ninguna lista se lee afuera y ninguna acción agota la memoria. En `puntos` es mayor porque, sin controles, Rust hace varias cuentas en un solo paso.
+`npm run medir` mide los programas de `tests/velocidad`, y los compara con los mismos escritos a mano en Rust, sin ningún control. Los resultados están en [Cómo funciona](como-funciona.md#cuánto-se-acerca-eternova): el nativo tarda entre lo mismo y 7 veces más.
 
 La meta es no perder esto: ningún cambio puede empeorar una medición más de un 20% respecto de la guardada en la misma máquina.
 

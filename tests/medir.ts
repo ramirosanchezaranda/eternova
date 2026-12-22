@@ -1,5 +1,6 @@
 /**
  * Cuánto tardan los programas de tests/velocidad en los dos motores: el mejor de 3 intentos, en milisegundos.
+ * Los que tienen al lado una versión en Rust escrita a mano se comparan también con ella.
  *   npm run medir                 compara con lo guardado para esta máquina
  *   npm run medir -- --guardar    guarda lo medido como referencia
  * Necesita Rust. Conviene cerrar los demás programas: lo que cambia menos de un 20% es ruido.
@@ -35,17 +36,25 @@ const compared = (time: number, old?: number) => {
   if (ratio > 1.2 && time - old > 5) { slower++; return ` ← antes ${old}`; }
   return "";
 };
-console.log(`${machine}\n\n${"programa".padEnd(12)}${"JavaScript".padStart(12)}${"nativo".padStart(12)}`);
+const compile = (exe: string, rust: string) => execFileSync("rustc", ["--edition", "2021", "-C", "opt-level=3", "-C", "codegen-units=1", "-o", exe, rust]);
+console.log(`${machine}\n\n${"programa".padEnd(12)}${"JavaScript".padStart(12)}${"nativo".padStart(12)}${"Rust a mano".padStart(14)}`);
 for (const file of readdirSync(home).filter(f => f.endsWith(".nova"))) {
   const name = file.slice(0, -5);
   const source = readFileSync(join(home, file), "utf8");
   const { program } = build(source, file);
   const exe = join(folder, `${name}.exe`);
   writeFileSync(join(folder, `${name}.rs`), buildNative(source, file).rust!);
-  execFileSync("rustc", ["--edition", "2021", "-C", "opt-level=3", "-C", "codegen-units=1", "-o", exe, join(folder, `${name}.rs`)]);
+  compile(exe, join(folder, `${name}.rs`));
+  const byHand = join(home, `${name}.rs`);
+  let hand = "";
+  if (existsSync(byHand)) {
+    const other = join(folder, `${name}-a-mano.exe`);
+    compile(other, byHand);
+    hand = String(best(() => { execFileSync(other); }));
+  }
   const [js, nativo] = [best(() => { program!.run(nodeHost(() => {}, () => {})); }), best(() => { execFileSync(exe); })];
   now[name] = { js, nativo };
-  console.log(`${name.padEnd(12)}${String(js).padStart(12)}${String(nativo).padStart(12)}${compared(js, before[name]?.js)}${compared(nativo, before[name]?.nativo)}`);
+  console.log(`${name.padEnd(12)}${String(js).padStart(12)}${String(nativo).padStart(12)}${hand.padStart(14)}${compared(js, before[name]?.js)}${compared(nativo, before[name]?.nativo)}`);
 }
 rmSync(folder, { recursive: true });
 if (process.argv.includes("--guardar")) writeFileSync(saved, `${JSON.stringify({ ...all, [machine]: now }, null, 2)}\n`);

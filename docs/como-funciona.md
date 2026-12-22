@@ -108,19 +108,21 @@ pedido → leerlo → elegir la ruta → tu acción → armar la respuesta
 
 ### Cuánto se acerca eterNova
 
-Segundos, mejor de cinco corridas en la misma máquina (Linux, 2 núcleos). Las versiones en Rust están escritas a mano, con enteros comunes y sin las comprobaciones de eterNova:
+Segundos, lo mejor de varias corridas en la misma máquina (Linux, 2 núcleos). Los programas están en `tests/velocidad`, cada uno con su versión en Rust escrita a mano, con enteros comunes y sin las comprobaciones de eterNova. Se repite con `npm run medir`:
 
 | Prueba | JavaScript | Nativo | Rust a mano |
 |---|---|---|---|
-| Bucle de 100 millones | 0,46 | 0,09 | 0,09 |
-| Fibonacci recursivo de 40 | 1,08 | 0,46 | 0,20 |
-| Primos hasta 20 millones | 1,13 | 0,19 | 0,17 |
-| Diccionario, 3 millones de cambios | 0,44 | 0,33 | 0,26 |
-| Simulación con estructuras | 0,62 | 0,07 | 0,01 |
+| Bucle de 100 millones (`suma`) | 0,41 | 0,09 | 0,10 |
+| Fibonacci recursivo de 40 (`fib`) | 1,07 | 0,47 | 0,27 |
+| Primos hasta 20 millones (`criba`) | 1,13 | 0,21 | 0,10 |
+| Diccionario, 3 millones de cambios (`palabras`) | 0,39 | 0,37 | 0,21 |
+| Filtrar, convertir y acumular 20 millones (`listas`) | 0,45 | 0,11 | 0,04 |
+| Árbol de 200.000 elementos (`arbol`) | 0,49 | 0,24 | 0,06 |
+| Simulación con estructuras (`puntos`) | 0,71 | 0,07 | 0,01 |
 
-De igual a 8 veces más lento que Rust a mano, según el programa. La diferencia paga estas garantías: enteros exactos, posiciones comprobadas, copia al escribir y aviso de recursión sin fin. En la simulación, además, el Rust a mano recorre la lista sin comprobar posiciones.
+De igual a 7 veces más lento que Rust a mano, según el programa. La diferencia paga estas garantías: enteros exactos, posiciones comprobadas, copia al escribir y aviso de recursión sin fin. En los tres últimos, además, el Rust a mano hace menos trabajo: no arma las listas del medio, cambia el árbol en el lugar y recorre los puntos sin buscar cada posición.
 
-En la web, con la página de ingreso del login, 50 conexiones y el generador de pedidos en la misma máquina:
+En la web, con la página de ingreso del login, 50 conexiones y el generador de pedidos en la misma máquina. Medido con la 0.6:
 
 | | JavaScript | Nativo |
 |---|---|---|
@@ -148,7 +150,7 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 | `npm run progreso` | Cuánto falta para la 1.0. Con `-- 4.2`, el detalle de una sección; con `--nativo`, en el otro motor |
 | `npm run azar` | Inventa programas y compara los dos motores. Encuentra lo que a nadie se le ocurrió probar |
 | `npm run romper` | Rompe programas a propósito: ninguno puede dar un error interno |
-| `npm run medir` | Cuánto tardan los programas de `tests/velocidad`, contra la medición guardada |
+| `npm run medir` | Cuánto tardan los programas de `tests/velocidad`, contra la medición guardada y contra Rust escrito a mano |
 
 **Los dos motores se comparan.** `npm run test:nativo` compila los ejemplos, el manual, las explicaciones de errores y `tests/programas`, y comprueba que el ejecutable muestre **exactamente** lo mismo que JavaScript, errores incluidos. A los programas que atienden una web les hace los mismos pedidos y compara las respuestas. Necesita Rust y no forma parte de `npm test`.
 

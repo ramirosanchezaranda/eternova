@@ -1,7 +1,7 @@
 import { FileProblem, type Files } from "./runtime.js";
 
-/** Archivos de mentira: viven en memoria, empiezan vacíos y fallan con los mismos motivos que los de verdad. */
-export function memoryFiles(): Files {
+/** Archivos de mentira: viven en memoria y fallan con los mismos motivos que los de verdad. Empiezan con los de "initial". */
+export function memoryFiles(initial: Record<string, string> = {}): Files & { all(): Record<string, string> } {
   // null es una carpeta. El programa se ejecuta en "/casa": así también existe una carpeta de arriba.
   const all = new Map<string, string | null>([["", null], ["/casa", null]]);
   let changes = 0;
@@ -52,7 +52,8 @@ export function memoryFiles(): Files {
     return place;
   };
 
-  return {
+  const files: ReturnType<typeof memoryFiles> = {
+    all: () => Object.fromEntries([...all].flatMap(([path, text]) => text !== null && path.startsWith("/casa/") ? [[path.slice("/casa/".length), text]] : [])),
     read: path => all.get(file(path))!,
     write(path, text) { all.set(target(path), text); },
     append(path, text) { const place = target(path); all.set(place, (all.get(place) ?? "") + text); },
@@ -77,4 +78,9 @@ export function memoryFiles(): Files {
     real: path => inspect(path)?.place,
     mark: path => { const place = file(path); return `${new TextEncoder().encode(all.get(place)!).length}-${times.get(place) ?? 0}`; }
   };
+  for (const [path, text] of Object.entries(initial)) {
+    if (path.includes("/")) files.makeFolder(path.slice(0, path.lastIndexOf("/")));
+    files.write(path, text);
+  }
+  return files;
 }

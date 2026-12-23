@@ -65,6 +65,10 @@ export interface Host {
   args?: string[];
   env?(name: string): string | undefined;
   wait?(milliseconds: number): void;
+  /** Bytes al azar. Si no está, los da el sistema. */
+  random?(length: number): Uint8Array;
+  /** Milisegundos desde 1970. Si no está, la hora del sistema. */
+  now?(): number;
   exit?(code: number): void;
   /** Ejecuta curl con esa configuración. Devuelve lo que escribió, o el código con el que falló. */
   curl?(config: string): { out: string } | { problem: string };
@@ -248,7 +252,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     if (!host.scrypt) fail("N405", "acá no se pueden cifrar claves", locations[l]);
     return toBase64(host.scrypt(encoder.encode(password), salt, 32, { N: 2 ** ln, r, p }));
   };
-  const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
+  const random = (length: number): Uint8Array => host.random?.(length) ?? crypto.getRandomValues(new Uint8Array(length));
   const text = (s: string, l: number) => s.length < MAX_TEXT ? s : fail("N402", "el texto es demasiado largo", locations[l]);
   let listening: { port: number; address: string; l: number } | undefined;
   let published = "";
@@ -340,7 +344,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       throw new NovaExit(code);
     },
     zone: (seconds: number) => -new Date(seconds * 1000).getTimezoneOffset() * 60,
-    randomInt: () => { const [a, b] = crypto.getRandomValues(new Uint32Array(2)); return (a & 0xFFFFF) * 2 ** 32 + b; },
+    randomInt: () => { const [a, b] = new Uint32Array(random(8).buffer); return (a & 0xFFFFF) * 2 ** 32 + b; },
     curl(config: string, l: number): string {
       save();
       const result = host.curl ? host.curl(config) : missing("internet", l);
@@ -487,7 +491,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     isWord: (text: string) => /^[\w!#$%&'*+.^`|~-]+$/.test(text),
     isVisible: (text: string) => /^[\t\x20-\x7e]*$/.test(text),
     badReply: (reason: string, l: number): never => fail("N408", reason, locations[l], "revisá lo que devuelve esta ruta"),
-    now: () => Math.floor(Date.now() / 1000),
+    now: () => Math.floor((host.now?.() ?? Date.now()) / 1000),
     secret: () => urlSafe(random(32)),
     digest: (text: string) => urlSafe(sha256(encoder.encode(text))),
     hash(password: string, l: number): string {

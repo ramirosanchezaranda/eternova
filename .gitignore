@@ -1,6 +1,7 @@
 node_modules/
 dist/
 *.vsix
+editor/vscode/LICENSE.txt
 *.tgz
 # Lo que guardan los ejemplos
 cuentas.json

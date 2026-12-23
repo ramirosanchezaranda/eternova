@@ -1,0 +1,15 @@
+{
+  "acción": { "prefix": ["acción", "accion"], "body": ["acción ${1:nombre}(${2:valor: texto}) devuelve ${3:texto}:", "  ${0:devolver valor}"], "description": "Una acción que devuelve un valor" },
+  "si": { "prefix": "si", "body": ["si ${1:condición}:", "  $0"], "description": "Decidir" },
+  "si, si no": { "prefix": "si no", "body": ["si ${1:condición}:", "  ${2:mostrar \"sí\"}", "si no:", "  ${0:mostrar \"no\"}"], "description": "Decidir entre dos caminos" },
+  "por cada": { "prefix": "por cada", "body": ["por cada ${1:elemento} en ${2:lista}:", "  ${0:mostrar ${1:elemento}}"], "description": "Recorrer una lista" },
+  "contar": { "prefix": ["contar", "por cada desde"], "body": ["por cada ${1:i} desde ${2:1} hasta ${3:10}:", "  ${0:mostrar ${1:i}}"], "description": "Contar de un número a otro" },
+  "repetir": { "prefix": "repetir", "body": ["repetir ${1:3} veces:", "  $0"], "description": "Repetir una cantidad de veces" },
+  "mientras": { "prefix": "mientras", "body": ["mientras ${1:condición}:", "  $0"], "description": "Repetir mientras se cumpla" },
+  "según": { "prefix": ["según", "segun"], "body": ["según ${1:valor}:", "  caso ${2:1}:", "    ${3:mostrar \"uno\"}", "  si no:", "    ${0:mostrar \"otro\"}"], "description": "Elegir según un valor" },
+  "estructura": { "prefix": "estructura", "body": ["estructura ${1:Persona}:", "  ${2:nombre}: ${3:texto}$0"], "description": "Un tipo con campos" },
+  "opciones": { "prefix": "opciones", "body": ["opciones ${1:Pago}:", "  ${2:efectivo}", "  ${3:tarjeta(cuotas: entero)}$0"], "description": "Un tipo que es una de varias cosas" },
+  "intentar": { "prefix": "intentar", "body": ["intentar:", "  $1", "si falla ${2:motivo}:", "  ${0:mostrar ${2:motivo}}"], "description": "Hacer algo que puede fallar" },
+  "atender": { "prefix": "atender", "body": ["atender \"GET /${1:hola}\":", "  devolver html:", "    <h1>${0:Hola}</h1>"], "description": "Una ruta de una web" },
+  "prueba": { "prefix": "prueba", "body": ["prueba \"${1:qué tiene que pasar}\":", "  comprobar ${0:1 + 1 == 2}"], "description": "Una prueba" }
+}

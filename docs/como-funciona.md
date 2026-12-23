@@ -151,6 +151,7 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 | `npm run azar` | Inventa programas y compara los dos motores. Encuentra lo que a nadie se le ocurrió probar |
 | `npm run romper` | Rompe programas a propósito: ninguno puede dar un error interno |
 | `npm run paquete` | Arma el paquete, lo instala en una carpeta vacía y lo usa como lo usaría cualquiera |
+| `npm run editor` | Arma la extensión de VS Code, que está en `editor/vscode` |
 | `npm run medir` | Cuánto tardan los programas de `tests/velocidad`, contra la medición guardada y contra Rust escrito a mano |
 
 **Los dos motores se comparan.** `npm run test:nativo` compila los ejemplos, el manual, las explicaciones de errores y `tests/programas`, y comprueba que el ejecutable muestre **exactamente** lo mismo que JavaScript, errores incluidos. A los programas que atienden una web les hace los mismos pedidos y compara las respuestas. Necesita Rust y no forma parte de `npm test`.

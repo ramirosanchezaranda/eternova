@@ -2457,6 +2457,8 @@ Lo que crea anda sin tocar nada: `eternova probar` da todo bien y `eternova form
 
 ### 5.5 Editor
 
+✓ Hecho
+
 Una extensión para VS Code, en `editor/vscode`:
 
 - Colores para todo el lenguaje, incluido lo que va entre llaves en los textos y el html.

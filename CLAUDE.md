@@ -21,6 +21,7 @@ npm run azar                      # inventa programas y compara los motores: si 
 npm run romper                    # rompe programas a propósito: si tocaste lexer, parser o checker
 npm run medir                     # velocidad: si tocaste runtime, prelude o native
 npm run paquete                   # arma el paquete, lo instala y lo usa: si tocaste package.json o cli
+npm run editor                    # arma la extensión de VS Code. Con editor:gramatica, solo los colores: si tocaste gramatica.ts
 npm run docs                      # rehace la tabla de errores del manual: si tocaste explain
 npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo que hay en src
 ```
@@ -31,10 +32,12 @@ npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo
 
 | Si vas a tocar... | Está en... |
 |---|---|
-| Una palabra nueva | `src/ast/nodes.ts`, `src/parser/parser.ts`, `src/checker/checker.ts`, `src/compiler/compiler.ts`, `src/native/native.ts` |
+| Una palabra nueva | `src/ast/nodes.ts`, `src/parser/parser.ts` (y `CONTEXTUAL`), `src/checker/checker.ts`, `src/compiler/compiler.ts`, `src/native/native.ts`, `editor/vscode/gramatica.ts` |
 | Una acción que hace cada motor | `src/builtins.ts`, `src/runtime/runtime.ts`, `src/native/prelude.ts`, y su caso en los dos traductores |
 | Una acción que se puede escribir en eterNova | `src/stdlib.ts`, y nada más |
 | Archivos, teclado o red | `src/node.ts`, `src/native/server.ts` |
+| Un comando de la terminal | `src/cli.ts` |
+| Los colores, el editor | `editor/vscode` |
 | Lo que entra y sale de JavaScript con `load` | `src/compiler/bridge.ts` |
 | Un mensaje de error | Donde se informa, y `src/explain.ts` |
 

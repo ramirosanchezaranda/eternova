@@ -1,0 +1,929 @@
+{
+ "name": "eterNova",
+ "scopeName": "source.nova",
+ "patterns": [
+  {
+   "include": "#definición"
+  },
+  {
+   "include": "#código"
+  }
+ ],
+ "repository": {
+  "comentario": {
+   "name": "comment.line.number-sign.nova",
+   "match": "#.*$"
+  },
+  "número": {
+   "name": "constant.numeric.nova",
+   "match": "(?<![\\p{L}\\p{Nd}_])\\d+(?:\\.\\d+)?"
+  },
+  "escape": {
+   "name": "constant.character.escape.nova",
+   "match": "\\\\."
+  },
+  "escape_de_bloque": {
+   "name": "constant.character.escape.nova",
+   "match": "\\\\[{}]"
+  },
+  "entidad": {
+   "name": "constant.character.entity.html",
+   "match": "&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9a-fA-F]+);"
+  },
+  "llaves": {
+   "begin": "\\{",
+   "end": "\\}|$",
+   "contentName": "meta.embedded.expression.nova",
+   "patterns": [
+    {
+     "include": "#diccionario"
+    },
+    {
+     "include": "#código"
+    }
+   ],
+   "beginCaptures": {
+    "0": {
+     "name": "punctuation.definition.template-expression.begin.nova"
+    }
+   },
+   "endCaptures": {
+    "0": {
+     "name": "punctuation.definition.template-expression.end.nova"
+    }
+   }
+  },
+  "diccionario": {
+   "begin": "\\{",
+   "end": "\\}|$",
+   "patterns": [
+    {
+     "include": "#diccionario"
+    },
+    {
+     "include": "#código"
+    }
+   ]
+  },
+  "texto": {
+   "name": "string.quoted.double.nova",
+   "begin": "\"",
+   "end": "\"|$",
+   "patterns": [
+    {
+     "include": "#escape"
+    },
+    {
+     "include": "#llaves"
+    }
+   ]
+  },
+  "html": {
+   "name": "meta.html.nova",
+   "contentName": "text.html.nova",
+   "begin": "(?<![\\p{L}\\p{Nd}_])(html)\\s*(\")",
+   "end": "(\")|$",
+   "beginCaptures": {
+    "1": {
+     "name": "support.type.nova"
+    },
+    "2": {
+     "name": "string.quoted.double.nova"
+    }
+   },
+   "endCaptures": {
+    "1": {
+     "name": "string.quoted.double.nova"
+    }
+   },
+   "patterns": [
+    {
+     "include": "#en_línea"
+    }
+   ]
+  },
+  "en_línea": {
+   "patterns": [
+    {
+     "include": "#escape"
+    },
+    {
+     "include": "#llaves"
+    },
+    {
+     "include": "#entidad"
+    },
+    {
+     "name": "comment.block.html",
+     "begin": "<!--",
+     "end": "-->|(?=\")|$"
+    },
+    {
+     "name": "meta.tag.html",
+     "begin": "<!",
+     "end": ">|(?=\")|$"
+    },
+    {
+     "begin": "(<)(script|style|noscript|iframe|xmp|noembed|noframes)(?![^\\s/>])((?:\"[^\"]*\"|'[^']*'|[^>\"'])*)(>)",
+     "end": "(</)(\\2)\\s*(>)|(?=\")|$",
+     "contentName": "source.embedded.html",
+     "beginCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      },
+      "2": {
+       "name": "entity.name.tag.html"
+      },
+      "3": {
+       "patterns": [
+        {
+         "include": "#en_líneaatributos"
+        }
+       ]
+      },
+      "4": {
+       "name": "punctuation.definition.tag.html"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      },
+      "2": {
+       "name": "entity.name.tag.html"
+      },
+      "3": {
+       "name": "punctuation.definition.tag.html"
+      }
+     }
+    },
+    {
+     "name": "meta.tag.html",
+     "begin": "(</?)([A-Za-z][^\\s/>{}\"'\\\\]*)",
+     "end": "(/?>)|(?=\")|$",
+     "beginCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      },
+      "2": {
+       "name": "entity.name.tag.html"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#en_líneaatributos"
+      }
+     ]
+    }
+   ]
+  },
+  "en_líneaatributos": {
+   "patterns": [
+    {
+     "name": "string.quoted.double.html",
+     "begin": "\\\\\"",
+     "end": "\\\\\"|(?=\")|$",
+     "patterns": [
+      {
+       "include": "#escape"
+      },
+      {
+       "include": "#llaves"
+      },
+      {
+       "include": "#entidad"
+      }
+     ]
+    },
+    {
+     "name": "string.quoted.single.html",
+     "begin": "'",
+     "end": "'|(?=\")|$",
+     "patterns": [
+      {
+       "include": "#escape"
+      },
+      {
+       "include": "#llaves"
+      },
+      {
+       "include": "#entidad"
+      }
+     ]
+    },
+    {
+     "include": "#llaves"
+    },
+    {
+     "name": "entity.other.attribute-name.html",
+     "match": "[^\\s=/>\"'{}\\\\]+"
+    }
+   ]
+  },
+  "en_bloque": {
+   "patterns": [
+    {
+     "include": "#escape_de_bloque"
+    },
+    {
+     "include": "#llaves"
+    },
+    {
+     "include": "#entidad"
+    },
+    {
+     "name": "comment.block.html",
+     "begin": "<!--",
+     "end": "-->"
+    },
+    {
+     "name": "meta.tag.html",
+     "begin": "<!",
+     "end": ">"
+    },
+    {
+     "begin": "(<)(script|style|noscript|iframe|xmp|noembed|noframes)(?![^\\s/>])((?:\"[^\"]*\"|'[^']*'|[^>\"'])*)(>)",
+     "end": "(</)(\\2)\\s*(>)",
+     "contentName": "source.embedded.html",
+     "beginCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      },
+      "2": {
+       "name": "entity.name.tag.html"
+      },
+      "3": {
+       "patterns": [
+        {
+         "include": "#en_bloqueatributos"
+        }
+       ]
+      },
+      "4": {
+       "name": "punctuation.definition.tag.html"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      },
+      "2": {
+       "name": "entity.name.tag.html"
+      },
+      "3": {
+       "name": "punctuation.definition.tag.html"
+      }
+     }
+    },
+    {
+     "name": "meta.tag.html",
+     "begin": "(</?)([A-Za-z][^\\s/>{}\"'\\\\]*)",
+     "end": "(/?>)",
+     "beginCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      },
+      "2": {
+       "name": "entity.name.tag.html"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "punctuation.definition.tag.html"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#en_bloqueatributos"
+      }
+     ]
+    }
+   ]
+  },
+  "en_bloqueatributos": {
+   "patterns": [
+    {
+     "name": "string.quoted.double.html",
+     "begin": "\"",
+     "end": "\"",
+     "patterns": [
+      {
+       "include": "#escape_de_bloque"
+      },
+      {
+       "include": "#llaves"
+      },
+      {
+       "include": "#entidad"
+      }
+     ]
+    },
+    {
+     "name": "string.quoted.single.html",
+     "begin": "'",
+     "end": "'",
+     "patterns": [
+      {
+       "include": "#escape_de_bloque"
+      },
+      {
+       "include": "#llaves"
+      },
+      {
+       "include": "#entidad"
+      }
+     ]
+    },
+    {
+     "include": "#llaves"
+    },
+    {
+     "name": "entity.other.attribute-name.html",
+     "match": "[^\\s=/>\"'{}\\\\]+"
+    }
+   ]
+  },
+  "tipo": {
+   "patterns": [
+    {
+     "include": "#comentario"
+    },
+    {
+     "name": "keyword.control.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:devuelve|de|a)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "storage.type.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:acci[oó]n)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "support.type.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:texto|entero|decimal|booleano|html|lista|diccionario|opcional)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "entity.name.type.nova",
+     "match": "[\\p{L}_][\\p{L}\\p{Nd}_]*"
+    },
+    {
+     "begin": "\\(",
+     "end": "\\)|$",
+     "patterns": [
+      {
+       "include": "#tipo"
+      }
+     ]
+    }
+   ]
+  },
+  "campo": {
+   "begin": "([\\p{L}_][\\p{L}\\p{Nd}_]*)\\s*:",
+   "end": "(?=[=,)#])|$",
+   "beginCaptures": {
+    "1": {
+     "name": "variable.other.property.nova"
+    }
+   },
+   "patterns": [
+    {
+     "include": "#tipo"
+    }
+   ]
+  },
+  "por_defecto": {
+   "begin": "=",
+   "end": "(?=[,)#])|$",
+   "beginCaptures": {
+    "0": {
+     "name": "keyword.operator.nova"
+    }
+   },
+   "patterns": [
+    {
+     "include": "#valor"
+    }
+   ]
+  },
+  "valor": {
+   "patterns": [
+    {
+     "begin": "[(\\[{]",
+     "end": "[)\\]}]|$",
+     "patterns": [
+      {
+       "include": "#valor"
+      }
+     ]
+    },
+    {
+     "include": "#código"
+    }
+   ]
+  },
+  "definición": {
+   "patterns": [
+    {
+     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_])html\\s*:\\s*(?:#.*)?$)",
+     "while": "^(?=\\1\\s+\\S|\\s*$)",
+     "beginCaptures": {
+      "2": {
+       "patterns": [
+        {
+         "include": "#código"
+        }
+       ]
+      }
+     },
+     "contentName": "text.html.nova",
+     "patterns": [
+      {
+       "include": "#en_bloque"
+      }
+     ]
+    },
+    {
+     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_])texto\\s*:\\s*(?:#.*)?$)",
+     "while": "^(?=\\1\\s+\\S|\\s*$)",
+     "beginCaptures": {
+      "2": {
+       "patterns": [
+        {
+         "include": "#código"
+        }
+       ]
+      }
+     },
+     "contentName": "string.unquoted.block.nova",
+     "patterns": [
+      {
+       "include": "#escape_de_bloque"
+      },
+      {
+       "include": "#llaves"
+      }
+     ]
+    },
+    {
+     "begin": "^(\\s*)(estructura)\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)((?:\\s+(?:de|a)\\s+[\\p{L}_][\\p{L}\\p{Nd}_]*)*)\\s*(?=:)",
+     "while": "^(?=\\1\\s+\\S|\\s*$)",
+     "beginCaptures": {
+      "2": {
+       "name": "storage.type.nova"
+      },
+      "3": {
+       "name": "entity.name.type.nova"
+      },
+      "4": {
+       "patterns": [
+        {
+         "include": "#tipo"
+        }
+       ]
+      }
+     },
+     "patterns": [
+      {
+       "include": "#comentario"
+      },
+      {
+       "include": "#campo"
+      },
+      {
+       "include": "#por_defecto"
+      }
+     ]
+    },
+    {
+     "begin": "^(\\s*)(opciones)\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)((?:\\s+(?:de|a)\\s+[\\p{L}_][\\p{L}\\p{Nd}_]*)*)\\s*(?=:)",
+     "while": "^(?=\\1\\s+\\S|\\s*$)",
+     "beginCaptures": {
+      "2": {
+       "name": "storage.type.nova"
+      },
+      "3": {
+       "name": "entity.name.type.nova"
+      },
+      "4": {
+       "patterns": [
+        {
+         "include": "#tipo"
+        }
+       ]
+      }
+     },
+     "patterns": [
+      {
+       "include": "#comentario"
+      },
+      {
+       "begin": "\\(",
+       "end": "\\)|$",
+       "patterns": [
+        {
+         "include": "#comentario"
+        },
+        {
+         "include": "#campo"
+        },
+        {
+         "include": "#por_defecto"
+        }
+       ]
+      },
+      {
+       "name": "variable.other.enummember.nova",
+       "match": "[\\p{L}_][\\p{L}\\p{Nd}_]*"
+      }
+     ]
+    },
+    {
+     "begin": "((?<![\\p{L}\\p{Nd}_])(?:acci[oó]n)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)",
+     "end": ":(?=\\s*(?:#.*)?$)|^(?=[^\\s)#])",
+     "beginCaptures": {
+      "1": {
+       "name": "storage.type.nova"
+      },
+      "2": {
+       "name": "entity.name.function.nova"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#comentario"
+      },
+      {
+       "begin": "((?<![\\p{L}\\p{Nd}_])(?:acci[oó]n)(?![\\p{L}\\p{Nd}_]))\\(",
+       "end": "\\)|$",
+       "beginCaptures": {
+        "1": {
+         "name": "storage.type.nova"
+        }
+       },
+       "patterns": [
+        {
+         "include": "#tipo"
+        }
+       ]
+      },
+      {
+       "begin": "\\(",
+       "end": "\\)|^(?=[^\\s)#])",
+       "patterns": [
+        {
+         "include": "#comentario"
+        },
+        {
+         "include": "#campo"
+        }
+       ]
+      },
+      {
+       "match": "((?<![\\p{L}\\p{Nd}_])(?:o)(?![\\p{L}\\p{Nd}_]))\\s+((?<![\\p{L}\\p{Nd}_])(?:falla)(?![\\p{L}\\p{Nd}_]))",
+       "captures": {
+        "1": {
+         "name": "keyword.control.nova"
+        },
+        "2": {
+         "name": "keyword.control.nova"
+        }
+       }
+      },
+      {
+       "include": "#tipo"
+      }
+     ]
+    },
+    {
+     "begin": "((?<![\\p{L}\\p{Nd}_])(?:dato|fijo)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)\\s*:",
+     "end": "(?=[=#])|$",
+     "beginCaptures": {
+      "1": {
+       "name": "storage.type.nova"
+      },
+      "2": {
+       "name": "variable.other.nova"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#tipo"
+      }
+     ]
+    }
+   ]
+  },
+  "instrucción": {
+   "patterns": [
+    {
+     "begin": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:usar)(?![\\p{L}\\p{Nd}_]))",
+     "end": "$",
+     "beginCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     },
+     "patterns": [
+      {
+       "name": "keyword.control.nova",
+       "match": "(?<![\\p{L}\\p{Nd}_])(?:de)(?![\\p{L}\\p{Nd}_])(?=\\s*\")"
+      },
+      {
+       "include": "#código"
+      }
+     ]
+    },
+    {
+     "begin": "((?<![\\p{L}\\p{Nd}_])(?:por)(?![\\p{L}\\p{Nd}_]))\\s+((?<![\\p{L}\\p{Nd}_])(?:cada)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)(?:\\s*,\\s*([\\p{L}_][\\p{L}\\p{Nd}_]*))?",
+     "end": "$",
+     "beginCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      },
+      "2": {
+       "name": "keyword.control.nova"
+      },
+      "3": {
+       "name": "variable.other.nova"
+      },
+      "4": {
+       "name": "variable.other.nova"
+      }
+     },
+     "patterns": [
+      {
+       "name": "keyword.control.nova",
+       "match": "(?<=[\\p{L}\\p{Nd}_)\\]}\"] )(?:en|desde|hasta|de\\s+a)(?=\\s+-?[^\\s=+*/%<>!.,:)-])"
+      },
+      {
+       "include": "#código"
+      }
+     ]
+    },
+    {
+     "begin": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:repetir)(?![\\p{L}\\p{Nd}_]))",
+     "end": "$",
+     "beginCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     },
+     "patterns": [
+      {
+       "name": "keyword.control.nova",
+       "match": "(?<=[\\p{L}\\p{Nd}_)\\]}\"] )veces(?=\\s*:\\s*(?:#.*)?$)"
+      },
+      {
+       "include": "#código"
+      }
+     ]
+    },
+    {
+     "begin": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:cambiar)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)",
+     "end": "(?<=[\\p{L}\\p{Nd}_)\\]}\"] )(a)(?=\\s)|$",
+     "beginCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      },
+      "2": {
+       "name": "variable.other.nova"
+      }
+     },
+     "endCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#posición"
+      },
+      {
+       "include": "#código"
+      }
+     ]
+    },
+    {
+     "begin": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:agregar)(?![\\p{L}\\p{Nd}_]))",
+     "end": "$",
+     "beginCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     },
+     "patterns": [
+      {
+       "name": "keyword.control.nova",
+       "match": "(?<=[\\p{L}\\p{Nd}_)\\]}\"] )a(?=\\s+[\\p{L}_][\\p{L}\\p{Nd}_]*(?:[.\\[].*)?\\s*(?:#.*)?$)"
+      },
+      {
+       "include": "#código"
+      }
+     ]
+    },
+    {
+     "begin": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:escuchar)(?![\\p{L}\\p{Nd}_]))",
+     "end": "$",
+     "beginCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     },
+     "patterns": [
+      {
+       "name": "keyword.control.nova",
+       "match": "(?<=[\\p{L}\\p{Nd}_)\\]}\"] )en(?=\\s+-?[^\\s=+*/%<>!.,:)-])"
+      },
+      {
+       "include": "#código"
+      }
+     ]
+    },
+    {
+     "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:publicar|permitir)(?![\\p{L}\\p{Nd}_]))(?!\\s*[(.\\[=])",
+     "captures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     }
+    },
+    {
+     "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:prueba)(?![\\p{L}\\p{Nd}_]))(?=\\s*\")",
+     "captures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     }
+    },
+    {
+     "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:comprobar)(?![\\p{L}\\p{Nd}_]))(?![(.\\[]|\\s*=(?!=))",
+     "captures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     }
+    },
+    {
+     "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:cortar|seguir)(?![\\p{L}\\p{Nd}_]))(?=\\s*(?:#.*)?$)",
+     "captures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     }
+    },
+    {
+     "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:caso)(?![\\p{L}\\p{Nd}_]))(?=\\s*[\"\\p{L}\\p{Nd}_-])",
+     "captures": {
+      "1": {
+       "name": "keyword.control.nova"
+      }
+     }
+    },
+    {
+     "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:opciones)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)",
+     "captures": {
+      "1": {
+       "name": "storage.type.nova"
+      },
+      "2": {
+       "name": "entity.name.type.nova"
+      }
+     }
+    },
+    {
+     "match": "((?<![\\p{L}\\p{Nd}_])(?:estructura)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)",
+     "captures": {
+      "1": {
+       "name": "storage.type.nova"
+      },
+      "2": {
+       "name": "entity.name.type.nova"
+      }
+     }
+    },
+    {
+     "match": "((?<![\\p{L}\\p{Nd}_])(?:dato|fijo)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)",
+     "captures": {
+      "1": {
+       "name": "storage.type.nova"
+      },
+      "2": {
+       "name": "variable.other.nova"
+      }
+     }
+    },
+    {
+     "name": "keyword.control.nova",
+     "match": "(?<=[\\p{L}\\p{Nd}_)\\]}\"] )guardado\\s+en(?=\\s*\")"
+    }
+   ]
+  },
+  "posición": {
+   "begin": "\\[",
+   "end": "\\]|$",
+   "patterns": [
+    {
+     "include": "#posición"
+    },
+    {
+     "include": "#código"
+    }
+   ]
+  },
+  "código": {
+   "patterns": [
+    {
+     "include": "#comentario"
+    },
+    {
+     "include": "#html"
+    },
+    {
+     "include": "#texto"
+    },
+    {
+     "include": "#número"
+    },
+    {
+     "include": "#instrucción"
+    },
+    {
+     "name": "variable.other.property.nova",
+     "match": "(?<=\\.)[\\p{L}_][\\p{L}\\p{Nd}_]*(?![\\p{L}\\p{Nd}_]|\\()|(?<=\\(|, )[\\p{L}_][\\p{L}\\p{Nd}_]*(?=\\s*:)"
+    },
+    {
+     "name": "keyword.operator.expression.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:es)(?![\\p{L}\\p{Nd}_])\\s+(?:igual\\s+a|distinto\\s+de|(?:mayor|menor)\\s+(?:que|o\\s+igual\\s+(?:que|a)))(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "match": "((?<![\\p{L}\\p{Nd}_])(?:es)(?![\\p{L}\\p{Nd}_]))\\s+([\\p{L}_][\\p{L}\\p{Nd}_]*)",
+     "captures": {
+      "1": {
+       "name": "keyword.operator.expression.nova"
+      },
+      "2": {
+       "name": "variable.other.enummember.nova"
+      }
+     }
+    },
+    {
+     "name": "storage.type.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:con)(?![\\p{L}\\p{Nd}_])(?=\\s+[\\p{L}_][\\p{L}\\p{Nd}_]*\\s*(?:,\\s*[\\p{L}_][\\p{L}\\p{Nd}_]*\\s*)*:)"
+    },
+    {
+     "begin": "(?<=\\) )como(?=\\s)",
+     "end": "(?=[^\\p{L}\\p{Nd}_\\s]|(?<![\\p{L}\\p{Nd}_])(?:si|sino|y|o|es|como)(?![\\p{L}\\p{Nd}_]))|$",
+     "beginCaptures": {
+      "0": {
+       "name": "keyword.control.nova"
+      }
+     },
+     "patterns": [
+      {
+       "include": "#tipo"
+      }
+     ]
+    },
+    {
+     "name": "constant.language.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:verdadero|falso|nada)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "variable.language.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:resultado)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "keyword.operator.expression.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:y|o|no|es|hay)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "storage.type.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:dato|fijo|acci[oó]n|estructura)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "keyword.control.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])(?:programa|cambiar|agregar|quitar|mostrar|devolver|requiere|asegura|si|sino|mientras|repetir|por|falta|falla|fallar|intentar|usar|atender|escuchar|seg[uú]n)(?![\\p{L}\\p{Nd}_])"
+    },
+    {
+     "name": "entity.name.type.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])\\p{Lu}[\\p{L}\\p{Nd}_]*"
+    },
+    {
+     "name": "entity.name.function.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*(?=\\()"
+    },
+    {
+     "name": "variable.other.nova",
+     "match": "(?<![\\p{L}\\p{Nd}_])[\\p{L}_][\\p{L}\\p{Nd}_]*"
+    },
+    {
+     "name": "keyword.operator.nova",
+     "match": "[=!<>]=|[=<>+*/%-]"
+    }
+   ]
+  }
+ }
+}

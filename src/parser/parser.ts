@@ -19,6 +19,11 @@ export const RESERVED = new Set([
   "si", "no", "sino", "mientras", "repetir", "por", "y", "o", "es", "verdadero", "falso", "resultado", "largo",
   "nada", "hay", "falta", "falla", "fallar", "intentar", "quitar", "usar", "atender", "escuchar", "segun"
 ]);
+/** Las que son del lenguaje solo en su lugar: en los demás se pueden usar como nombres. */
+export const CONTEXTUAL = new Set([
+  "a", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "guardado", "hasta", "igual",
+  "mayor", "menor", "opciones", "permitir", "prueba", "publicar", "que", "seguir", "veces"
+]);
 const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "permitir", "prueba", "comprobar", "cortar", "seguir", "opciones", "según"];
 const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
 /** Palabras de otros lenguajes que van delante de un valor: el error recién se nota en lo que sigue. */

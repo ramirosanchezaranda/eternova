@@ -1,0 +1,46 @@
+{
+  "name": "eternova",
+  "displayName": "eterNova",
+  "description": "Colores, errores mientras escribís, formato y un botón para ejecutar programas en eterNova, el lenguaje de programación en español",
+  "version": "0.10.0",
+  "publisher": "ramirosanchezaranda",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/ramirosanchezaranda/eternova.git" },
+  "engines": { "vscode": "^1.101.0" },
+  "categories": ["Programming Languages", "Formatters", "Snippets"],
+  "keywords": ["eternova", "español", "lenguaje"],
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "files": ["dist", "syntaxes", "snippets", "iconos", "language-configuration.json", "LICENSE.txt"],
+  "icon": "iconos/extension.png",
+  "contributes": {
+    "languages": [
+      { "id": "nova", "aliases": ["eterNova", "nova"], "extensions": [".nova"], "configuration": "./language-configuration.json", "icon": { "light": "./iconos/claro.svg", "dark": "./iconos/oscuro.svg" } }
+    ],
+    "grammars": [
+      { "language": "nova", "scopeName": "source.nova", "path": "./syntaxes/nova.tmLanguage.json" }
+    ],
+    "snippets": [
+      { "language": "nova", "path": "./snippets/nova.json" }
+    ],
+    "configurationDefaults": {
+      "[nova]": { "editor.tabSize": 2, "editor.insertSpaces": true, "editor.detectIndentation": false, "editor.formatOnSave": true, "editor.defaultFormatter": "ramirosanchezaranda.eternova" }
+    },
+    "taskDefinitions": [
+      { "type": "eternova", "required": ["file"], "properties": { "file": { "type": "string" }, "command": { "type": "array" } } }
+    ],
+    "commands": [
+      { "command": "eternova.ejecutar", "title": "Ejecutar", "category": "eterNova", "icon": "$(play)", "enablement": "editorLangId == nova" },
+      { "command": "eternova.probar", "title": "Ejecutar las pruebas", "category": "eterNova", "icon": "$(beaker)", "enablement": "editorLangId == nova" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "eternova.ejecutar", "when": "resourceLangId == nova", "group": "1_run@1" },
+        { "command": "eternova.probar", "when": "resourceLangId == nova", "group": "1_run@2" }
+      ]
+    },
+    "keybindings": [
+      { "command": "eternova.ejecutar", "key": "ctrl+f5", "mac": "cmd+f5", "when": "editorTextFocus && editorLangId == nova" }
+    ]
+  }
+}

@@ -2327,6 +2327,8 @@ eternova formatear --revisar
 
 El primero ejecuta las [pruebas](#19-pruebas), el segundo busca [errores y avisos](#26-errores) y el tercero dice qué archivos están desparejos, sin cambiarlos. Los tres recorren la carpeta donde estás. También se les puede decir un archivo u otra carpeta, y terminan con código 1 si algo está mal.
 
+**Escribir en VS Code.** La extensión pinta el código, marca los errores mientras escribís, da formato al guardar, completa los nombres y ejecuta con un botón. Trae eterNova adentro, así que no necesita nada más. En la carpeta del proyecto, `npm run editor` crea el archivo `eternova-<versión>.vsix` en `editor/vscode`. Se instala desde VS Code: en **Extensiones**, el menú de los tres puntos, **Instalar desde VSIX**.
+
 ## 28. Crear un ejecutable
 
 `eternova programa.nova` compila a JavaScript y ejecuta en el momento. Para la mayor velocidad, se puede crear un programa nativo:

@@ -2,19 +2,43 @@
   "name": "eternova",
   "version": "0.10.0",
   "description": "eterNova: lenguaje de programación en español, con tipos estáticos y contratos",
-  "keywords": ["eternova", "lenguaje", "programación", "español", "compilador", "programming-language", "compiler", "spanish"],
+  "keywords": [
+    "eternova",
+    "lenguaje",
+    "programación",
+    "español",
+    "compilador",
+    "programming-language",
+    "compiler",
+    "spanish"
+  ],
   "author": "Ramiro Sánchez Aranda",
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+https://github.com/ramirosanchezaranda/eternova.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ramirosanchezaranda/eternova.git"
+  },
   "homepage": "https://github.com/ramirosanchezaranda/eternova#readme",
   "type": "module",
-  "bin": { "eternova": "dist/src/cli.js" },
-  "exports": {
-    ".": { "types": "./dist/src/index.d.ts", "default": "./dist/src/index.js" },
-    "./node": { "types": "./dist/src/node.d.ts", "default": "./dist/src/node.js" }
+  "bin": {
+    "eternova": "dist/src/cli.js"
   },
-  "files": ["dist/src"],
-  "engines": { "node": ">=22.12" },
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/src/index.js"
+    },
+    "./node": {
+      "types": "./dist/src/node.d.ts",
+      "default": "./dist/src/node.js"
+    }
+  },
+  "files": [
+    "dist/src"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
     "build": "npm run clean && tsc -p tsconfig.build.json",
@@ -28,12 +52,18 @@
     "medir": "tsx tests/medir.ts",
     "paquete": "tsx tests/paquete.ts",
     "nova": "tsx src/cli.ts",
+    "editor": "npm run editor:gramatica && tsx editor/vscode/armar.ts",
+    "editor:gramatica": "tsx editor/vscode/gramatica.ts",
     "docs": "tsx docs/generar.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/vscode": "~1.101.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
   }
 }

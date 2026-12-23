@@ -3,7 +3,7 @@ import type { Module } from "../modules.js";
 import { lastUses } from "../uses.js";
 import { asAction, dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, pathOf, splitProgram } from "../types.js";
 import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
-import { createRuntime, NovaExit, NovaFailure, toText, type Host, type Reply, type Request } from "../runtime/runtime.js";
+import { createRuntime, NovaExit, NovaFailure, toText, type Host, type Reply, type Request, type Server } from "../runtime/runtime.js";
 import { partsOf, type Part } from "../runtime/forms.js";
 import { createBridge, type Compiled } from "./bridge.js";
 
@@ -533,6 +533,7 @@ class Compiler {
       case "_azar": return "$.secret()";
       case "_cifrar": return `$.hash(${all}, ${l})`;
       case "huella": return `$.digest(${all})`;
+      case "_visitar": return `$.visit(${all}, ${l})`;
       case "_clave_coincide": return `$.verify(${all}, ${l})`;
     }
     throw new Error(`acción desconocida: ${e.name}`);
@@ -634,7 +635,7 @@ export function compile(modules: Module[], main: Module, options: { tests?: bool
       // De un pedido rechazado solo importa cómo contestarle: si viene de una web permitida, y si espera datos.
       const reject = (status: number, headers: Request["headers"] = []) =>
         answer({ method: "GET", target: "/", headers: headers.filter(([name]) => ["origin", "accept", "content-type"].includes(name.toLowerCase())), body: new Uint8Array(), ip: "" }, status);
-      host.serve({
+      const server: Server = {
         port, address, reject, failure,
         handle(request) {
           const parts = partsOf(request);
@@ -647,19 +648,21 @@ export function compile(modules: Module[], main: Module, options: { tests?: bool
             runtime.save();
             return reply;
           } catch (error) {
-            if (error instanceof NovaExit) { // "salir" ya guardó
+            if (error instanceof NovaExit && !host.testing) { // "salir" ya guardó
               host.exit?.(error.code);
               return undefined;
             }
             runtime.restore();
-            if (!(error instanceof NovaError)) throw error;
+            if (!(error instanceof NovaError) || host.testing) throw error; // en una prueba, es ella la que sale mal
             host.report?.(error.diagnostic);
             return reject(500, request.headers);
           } finally {
             held?.discard();
           }
         }
-      });
+      };
+      runtime.attach(server);
+      host.serve(server);
     }
 
     return { runtime, actions: Object.fromEntries(own.map((action, i) => [action.name, action.variables.length

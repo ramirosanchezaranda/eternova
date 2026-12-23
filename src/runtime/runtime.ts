@@ -253,6 +253,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   let published = "";
   const allowed: string[] = [];
   const tests: (() => void)[] = [];
+  let server: Server | undefined;
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
   const TROUBLES: Record<FileTrouble, (path: string) => string> = {
     "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
@@ -523,6 +524,16 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     },
     isNumber: (kind: Kind, text: string) => KINDS[kind].parse(text) !== undefined,
 
+    /** El servidor del programa, para que las pruebas le hagan pedidos. */
+    attach(own: Server) { server = own; },
+    visit(method: string, target: string, headers: Dict, body: string, l: number): Value[] {
+      if (!host.testing) fail("N406", '"visitar" solo funciona en una prueba', locations[l], "se ejecuta con: eternova probar");
+      if (!server) return fail("N406", "este programa no atiende pedidos", locations[l], 'hace falta alguna ruta, y "escuchar"');
+      const reply = server.handle({ method, target, headers: [...headers] as [string, string][], body: encoder.encode(body), ip: "127.0.0.1" })!;
+      const { file: part } = reply;
+      const content = part ? toText(encoder.encode(file(l, files => files.read(part.path))).subarray(part.from, part.from + part.count)) : reply.body;
+      return [String(reply.status), content, ...reply.headers.flat()];
+    },
     tests,
     define(all: (() => void)[]) { tests.push(...all); },
     expected: (text: string, l: number, what: string, values: Value[]): never => fail("N503", `${what}: ${text}`, locations[l],

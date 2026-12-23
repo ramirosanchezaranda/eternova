@@ -1,11 +1,13 @@
 programa "Login"
 
 # Un login completo. Se inicia con: npm run login
+# Las pruebas están al final: npm run nova -- probar examples/login
 #   reglas.nova   cuándo se deja entrar y cuándo no
 #   cuentas.nova  las cuentas y las sesiones abiertas
 #   paginas.nova  lo que se ve
 
 usar Cookie, Respuesta, redirigir, responder de "web"
+usar visitar de "pruebas"
 usar normalizar_correo, revisar_formulario de "reglas.nova"
 usar duración, crear_cuenta, ingresar, usuario_de, cerrar_sesión de "cuentas.nova"
 usar página_de_ingreso, página_de_registro, página_privada de "paginas.nova"
@@ -54,3 +56,29 @@ atender "POST /salir" con pedido:
   devolver entrar("", 0)
 
 escuchar 3000
+
+# ---------- pruebas ----------
+
+# Manda el formulario y devuelve la sesión que dio, o "" si no dejó entrar.
+acción sesión_al_enviar(ruta: texto, correo: texto, clave: texto) devuelve texto:
+  si hay cookie = visitar("POST /{ruta}", {"correo": correo, "clave": clave}).cookies["sesion"]:
+    devolver cookie.valor
+  devolver ""
+
+prueba "al crear la cuenta queda adentro":
+  fijo sesión = sesión_al_enviar("crear-cuenta", " Ana@Mail.com", "una clave larga")
+  comprobar contiene(visitar("GET /", {}, {"sesion": sesión}).cuerpo, "Ingresaste como ana@mail.com")
+  comprobar visitar("GET /").cabeceras["Location"] == "/ingresar"
+
+prueba "con otra clave no se entra":
+  comprobar sesión_al_enviar("crear-cuenta", "ana@mail.com", "una clave larga") != ""
+  comprobar sesión_al_enviar("ingresar", "ana@mail.com", "otra clave larga") == ""
+  fijo r = visitar("POST /ingresar", {"correo": "ana@mail.com", "clave": "otra clave larga"})
+  comprobar r.estado == 401
+  comprobar contiene(r.cuerpo, "Correo o contraseña incorrectos")
+
+prueba "al salir, la sesión no sirve más":
+  fijo sesión = sesión_al_enviar("crear-cuenta", "ana@mail.com", "una clave larga")
+  comprobar visitar("GET /", {}, {"sesion": sesión}).estado == 200
+  comprobar visitar("POST /salir", {}, {"sesion": sesión}).estado == 303
+  comprobar visitar("GET /", {}, {"sesion": sesión}).estado == 303

@@ -93,5 +93,7 @@ export const BUILTINS: Record<string, Builtin> = {
   _azar: { name: "_azar", params: [], returns: "texto", internal: true },
   _cifrar: { name: "_cifrar", params: ["texto"], returns: "texto", internal: true },
   huella: { name: "huella", from: "seguridad", params: ["texto"], returns: "texto" },
+  // Método, destino, cabeceras y cuerpo. Devuelve el estado, el cuerpo y después cada cabecera con su valor.
+  _visitar: { name: "_visitar", params: ["texto", "texto", { key: "texto", value: "texto" }, "texto"], returns: { list: "texto" }, internal: true },
   _clave_coincide: { name: "_clave_coincide", params: ["texto", "texto"], returns: "booleano", internal: true }
 };

@@ -2194,6 +2194,8 @@ Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
 
 ### 5.1 Pruebas
 
+✓ Hecho
+
 `prueba "nombre":` comprueba que el programa haga lo que tiene que hacer. `eternova probar archivo.nova` ejecuta las de un archivo; con una carpeta, o sin nada, las de todos los `.nova` que tenga adentro.
 
 - Va en el nivel principal. Al ejecutar o compilar el programa, las pruebas se revisan pero no se ejecutan.
@@ -2264,7 +2266,7 @@ usar redirigir de "web"
 dato nombres: lista de texto = [] guardado en "nombres.json"
 
 atender "GET /":
-  devolver html "<p>{nombres}</p>"
+  devolver html "<p>{unir(nombres, ", ")}</p>"
 
 atender "POST /anotar" con pedido:
   agregar pedido.formulario["nombre"] si falta "?" a nombres

@@ -180,6 +180,42 @@ describe("ejecutar las pruebas", () => {
   });
 });
 
+describe("visitar", () => {
+  const web = ['usar visitar de "pruebas"', 'usar Cookie, redirigir, archivo, json, responder de "web"', "dato veces = 0", 'publicar "publico"',
+    'atender "GET /":', '  devolver html "<p>hola</p>"', 'atender "GET /ver/{id}" con p:', '  devolver archivo("text/plain", "{id} {p.consulta} {p.cookies} {p.cabeceras["x-a"]} {p.ip}")',
+    'atender "POST /datos" con p:', '  devolver json("[1]", 201) si p.cuerpo == "" si no archivo(p.cabeceras["content-type"] si falta "", "{p.formulario}|{p.cuerpo}")',
+    'atender "POST /entrar":', "  cambiar veces a veces + 1", '  dato r = redirigir("/")', '  cambiar r.cookies["sesion"] a Cookie(valor: "á;=1", segundos: 60)', "  devolver r",
+    'atender "GET /error":', "  devolver html \"{1 / largo(\"\")}\"", "escuchar 3000"];
+  const visit = (...body: string[]) => { const { results, diagnostics } = runTests(program(...web, 'prueba "a":', ...body.map(l => `  ${l}`)), "p.nova"); return diagnostics.length ? diagnostics.map(d => d.message).join() : results[0].problem ? `${results[0].problem.code}@${results[0].problem.location.line} ${results[0].problem.message}` : "bien"; };
+  it("devuelve lo que recibiría el navegador", () => {
+    expect(visit('fijo r = visitar("GET /")', "comprobar r.estado == 200", 'comprobar r.tipo == "text/html; charset=utf-8"', 'comprobar r.cuerpo == "<p>hola</p>"', 'comprobar r.cabeceras["Cache-Control"] == "no-store"', "comprobar largo(r.cookies) == 0")).toBe("bien");
+    expect(visit('comprobar visitar("GET /nada").estado == 404', 'comprobar visitar("PUT /").estado == 405', 'comprobar visitar("HEAD /").estado == 200')).toBe("bien");
+  });
+  it("con consulta, cookies y cabeceras", () => {
+    expect(visit('comprobar visitar("GET /ver/año nuevo?a=1&b=ñ", {}, {"c": "á;=1"}, {"X-A": "z"}).cuerpo == "año nuevo \\{\\"a\\": \\"1\\", \\"b\\": \\"ñ\\"} \\{\\"c\\": \\"á;=1\\"} z 127.0.0.1"')).toBe("bien");
+  });
+  it("con un formulario, o con un cuerpo", () => {
+    expect(visit('comprobar visitar("POST /datos", {"a b": "1&2", "ñ": "+"}).cuerpo == "\\{\\"a b\\": \\"1&2\\", \\"ñ\\": \\"+\\"}|a%20b=1%262&%C3%B1=%2B"')).toBe("bien");
+    expect(visit('fijo r = visitar("POST /datos", {}, {}, {}, "[1]")', 'comprobar r.tipo == "application/json"', 'comprobar r.cuerpo == "\\{}|[1]"')).toBe("bien");
+    expect(visit('comprobar visitar("POST /datos", {}, {}, {"Content-Type": "text/x"}, "hola").tipo == "text/x"', 'comprobar visitar("POST /datos").cuerpo == "[1]"')).toBe("bien");
+  });
+  it("las cookies que pone una visita se pueden pasar en otra", () => {
+    const source = program(...web, 'prueba "a":', '  si hay c = visitar("POST /entrar").cookies["sesion"]:', '    comprobar c == Cookie(valor: "á;=1", segundos: 60)', '    comprobar contiene(visitar("GET /ver/1", {}, {"sesion": c.valor}).cuerpo, "á;=1")', "  si no:", "    comprobar falso", "  comprobar veces == 1");
+    expect(runTests(source, "p.nova").results).toEqual([{ name: "a" }]);
+  });
+  it("los archivos publicados son los de mentira", () => {
+    const source = program('usar visitar de "pruebas"', 'usar crear_carpeta, escribir_archivo de "archivos"', 'publicar "publico"', "escuchar 3000", 'prueba "a":', '  crear_carpeta("publico")', '  escribir_archivo("publico/a.css", "h1 ñ")', '  fijo r = visitar("GET /a.css")', '  comprobar r.cuerpo == "h1 ñ" y r.tipo == "text/css; charset=utf-8"', '  comprobar visitar("GET /a.css", {}, {}, {"Range": "bytes=0-1"}).cuerpo == "h1"');
+    expect(runTests(source, "p.nova").results).toEqual([{ name: "a" }]);
+  });
+  it("un error en una ruta es un error de la prueba, y señala la ruta", () => expect(visit('comprobar visitar("GET /error").estado == 500')).toBe(`N402@${web.findIndex(l => l.includes("1 / largo")) + 1} no se puede dividir por cero`));
+  it("si no se puede visitar, dice por qué", () => {
+    expect(visit('comprobar visitar("/").estado == 200')).toMatch(/^N501@\d+ "visitar" requiere/);
+    const none = 'usar visitar de "pruebas"\nprueba "a":\n  comprobar visitar("GET /").estado == 200';
+    expect(runTests(none, "p.nova").results[0].problem).toMatchObject({ code: "N406", message: "este programa no atiende pedidos", location: { line: 3 } });
+    expect(run('usar visitar de "pruebas"\nmostrar visitar("GET /").estado').diagnostics).toMatchObject([{ code: "N406", message: '"visitar" solo funciona en una prueba', location: { line: 2 } }]);
+  });
+});
+
 /** Ejecuta el comando en una carpeta con esos archivos. */
 const command = (args: string[], files: Record<string, string>) => inFolder(() => {
   writeAll(".", files);

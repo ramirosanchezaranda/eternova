@@ -120,7 +120,7 @@ sudo cp -r publico /srv/mi-web/
 sudo systemctl restart mi-web
 ```
 
-Los datos quedan como estaban. Si a una estructura guardada le agregaste un campo, dale un [valor por defecto](manual.md#19-guardar-datos): si no, la versión nueva no puede leer lo anterior y no arranca.
+Los datos quedan como estaban. Si a una estructura guardada le agregaste un campo, dale un [valor por defecto](manual.md#20-guardar-datos): si no, la versión nueva no puede leer lo anterior y no arranca.
 
 ## 8. Con Docker
 

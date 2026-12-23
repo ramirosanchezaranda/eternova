@@ -859,6 +859,54 @@ acción con_formato(n: decimal, decimales: entero) devuelve texto:
   devolver "-" + r si n < 0 y total > 0 si no r
 `,
 
+  pruebas: String.raw`
+usar Cookie, Respuesta de "web"
+
+# Le hace un pedido al programa, sin pasar por la red. Las cookies no se recuerdan de una visita a otra.
+acción visitar(ruta: texto, formulario: diccionario de texto a texto = {}, cookies: diccionario de texto a texto = {}, cabeceras: diccionario de texto a texto = {}, cuerpo: texto = "") devuelve Respuesta:
+  requiere contiene(ruta, " /")
+  fijo corte = posición(ruta, " ") si falta 0
+  dato todas = {"Host": "localhost"}
+  dato contenido = cuerpo
+  si cuerpo != "":
+    cambiar todas["Content-Type"] a "application/json" si empieza_con(cuerpo, "\{") o empieza_con(cuerpo, "[") si no "text/plain"
+  si largo(formulario) > 0:
+    cambiar todas["Content-Type"] a "application/x-www-form-urlencoded"
+    cambiar contenido a unir(_pares(formulario), "&")
+  si largo(cookies) > 0:
+    cambiar todas["Cookie"] a unir(_pares(cookies), "; ")
+  por cada nombre, valor en cabeceras:
+    por cada otro, _ en todas:
+      si minúsculas(otro) == minúsculas(nombre):
+        quitar todas[otro]
+    cambiar todas[nombre] a valor
+
+  dato partes = _visitar(tramo(ruta, 0, corte), _dirección(tramo(ruta, corte + 1, largo(ruta))), todas, contenido)
+  dato r = Respuesta(estado: entero(partes[0]) si falla 0, tipo: "", cuerpo: partes[1], cabeceras: {}, cookies: {})
+  por cada i desde 2 hasta largo(partes) - 1 de a 2:
+    fijo valor = partes[i + 1]
+    según minúsculas(partes[i]):
+      caso "content-type":
+        cambiar r.tipo a valor
+      caso "set-cookie":
+        fijo trozos = separar(valor, "; ")
+        fijo igual = posición(trozos[0], "=") si falta 0
+        dato segundos = 0
+        por cada t en trozos:
+          si empieza_con(t, "Max-Age="):
+            cambiar segundos a entero(tramo(t, 8, largo(t))) si falla 0
+        cambiar r.cookies[tramo(trozos[0], 0, igual)] a Cookie(valor: _decodificar(tramo(trozos[0], igual + 1, largo(trozos[0]))), segundos: segundos)
+      si no:
+        cambiar r.cabeceras[partes[i]] a valor
+  devolver r
+
+acción _pares(datos: diccionario de texto a texto) devuelve lista de texto:
+  dato r: lista de texto = []
+  por cada nombre, valor en datos:
+    agregar "{_codificar(nombre)}={_codificar(valor)}" a r
+  devolver r
+`,
+
   tiempo: String.raw`
 # Segundos desde el comienzo de 1970. Sirve para medir cuánto pasó.
 acción ahora() devuelve entero:

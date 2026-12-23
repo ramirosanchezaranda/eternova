@@ -17,7 +17,9 @@ export const libraryErrors: [use: string, call: string, code: string][] = [
   ['momento_de de "fechas"', "momento_de(9007199254740991)", "N501"],
   ['entero_al_azar de "azar"', "entero_al_azar(5, 1)", "N501"],
   ['entero_al_azar de "azar"', "entero_al_azar(-9007199254740991, 1)", "N501"],
-  ['elegir de "azar"\ndato xs: lista de entero = []', "elegir(xs)", "N501"]
+  ['elegir de "azar"\ndato xs: lista de entero = []', "elegir(xs)", "N501"],
+  ['visitar de "pruebas"', 'visitar("GET /").estado', "N406"],
+  ['visitar de "pruebas"', 'visitar("/").estado', "N501"]
 ];
 
 /** Una carpeta que se publica, y algo afuera de ella. Los nombres tienen que valer también en Windows. */

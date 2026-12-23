@@ -161,7 +161,7 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 - Si después hay un bloque `salida`, tiene que coincidir.
 - `nova error N301` tiene que dar ese error.
 - `nova respuestas: Ana | 30` recibe esas respuestas.
-- `nova archivo: precios.nova` queda disponible para los demás ejemplos.
+- `nova archivo: precios.nova` queda disponible para los demás ejemplos. Con otro lenguaje, como `css archivo: publico/estilos.css`, es un archivo que ya está en la carpeta donde corren.
 - `nova pedido: GET /hola/Ana` recibe ese pedido, y `salida` es lo que responde. Después de la ruta puede ir un formulario (`nombre=Ana&foto=<gato.txt>miau`, donde lo que está entre `<>` es un archivo) o un JSON.
 - `nova revisar` se revisa y no se ejecuta: es para lo que necesita internet.
 - `nova probar`, `nova formatear` y `nova avisos` pasan el programa por esa herramienta.

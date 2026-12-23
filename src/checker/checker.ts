@@ -235,9 +235,14 @@ class Checker {
       if (other) this.report("N302", `la ruta "${action.name}" ya existe`, action.location, `está en ${other.location.file}, línea ${other.location.line}`);
       seen.set(key, action);
     }
+    const folders = modules.flatMap(m => m.ast.body.filter(s => s.kind === "Publish"));
+    const [first, ...others] = folders;
+    for (const { location } of others) this.report("N302", "se puede publicar una sola carpeta", location, `ya está en ${first.location.file}, línea ${first.location.line}`);
+
     const listen = this.main.ast.body.find(s => s.kind === "Listen");
-    if (routes.length && !listen) this.report("N207", "hay rutas pero nadie las escucha", routes[0].location, 'agregá "escuchar 3000" al final del programa principal');
-    if (listen && !routes.length) this.report("N207", "no hay ninguna ruta para atender", listen.location, 'definí al menos una: atender "GET /":');
+    if (!listen && routes.length) this.report("N207", "hay rutas pero nadie las escucha", routes[0].location, 'agregá "escuchar 3000" al final del programa principal');
+    else if (!listen && first) this.report("N207", "se publica una carpeta pero nadie escucha", first.location, 'agregá "escuchar 3000" al final del programa principal');
+    if (listen && !routes.length && !first) this.report("N207", "no hay ninguna ruta para atender", listen.location, 'definí al menos una: atender "GET /": o publicá una carpeta: publicar "publico"');
   }
 
   private checkStruct(struct: StructNode): void {
@@ -407,6 +412,7 @@ class Checker {
         else if (last !== s) this.report("N207", '"escuchar" tiene que ser la última instrucción', s.location, "el programa se queda atendiendo ahí: lo que siga no se ejecutaría nunca");
         break;
       }
+      case "Publish": this.assign("texto", s.folder, scope, 'lo que se publica es una carpeta, por ejemplo: publicar "publico"'); break;
       case "Action": case "Struct": case "Union": break;
     }
   }

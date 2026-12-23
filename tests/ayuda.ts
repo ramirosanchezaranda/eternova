@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { nodeHost } from "../src/node.js";
 import { NovaError, build, type Diagnostic, type ReadFile, type Reply, type Server } from "../src/index.js";
 
@@ -10,6 +10,9 @@ export const program = (...lines: string[]) => lines.join("\n");
 export const from = (files: Record<string, string>): ReadFile => path => Object.hasOwn(files, path) ? files[path] : undefined;
 
 const newFolder = () => mkdtempSync(join(tmpdir(), "eternova-"));
+/** Las que siguen en uso hasta que terminen las pruebas. */
+const folders: string[] = [];
+process.once("exit", () => { for (const folder of folders) rmSync(folder, { recursive: true, force: true }); });
 
 function inside<T>(folder: string, work: () => T): T {
   const home = process.cwd();
@@ -31,10 +34,21 @@ export function inFolder<T>(work: () => T): T {
   }
 }
 
-interface Options { answers?: string[]; files?: Record<string, string>; file?: string }
+/** Crea archivos en una carpeta, con las carpetas que hagan falta. */
+export function writeAll(folder: string, files: Record<string, string | Uint8Array>): void {
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(folder, name)), { recursive: true });
+    writeFileSync(join(folder, name), content);
+  }
+}
+
+interface Options { answers?: string[]; files?: Record<string, string>; file?: string; /** Archivos que ya están en la carpeta. */ disk?: Record<string, string> }
 
 /** Ejecuta un programa en una carpeta vacía y sin red: si escucha, le hace un pedido a "/" y guarda los errores que dé. */
-export const run = (source: string, options: Options = {}) => inFolder(() => runHere(source, options));
+export const run = (source: string, options: Options = {}) => inFolder(() => {
+  writeAll(".", options.disk ?? {});
+  return runHere(source, options);
+});
 
 export function runHere(source: string, { answers = [], files = {}, file = "principal.nova" }: Options = {}) {
   const lines: string[] = [];
@@ -54,7 +68,7 @@ export function runHere(source: string, { answers = [], files = {}, file = "prin
   return { lines, diagnostics, sources };
 }
 
-export interface Visit { headers?: Record<string, string>; form?: Record<string, string>; body?: string }
+export interface Visit { headers?: Record<string, string>; form?: Record<string, string>; body?: string; ip?: string }
 
 /** Las cabeceras y el cuerpo que mandaría un navegador. En un formulario, "<gato.txt>miau" es un archivo. */
 export function payload({ headers = {}, form, body }: Visit): { headers: Record<string, string>; body?: string } {
@@ -68,23 +82,28 @@ export function payload({ headers = {}, form, body }: Visit): { headers: Record<
   return { headers: { "content-type": "multipart/form-data; boundary=limite", ...headers }, body: `${parts.join("")}--limite--\r\n` };
 }
 
-/** Le hace un pedido al programa, como si llegara por la red: visit(server, "POST /ingresar", { form }). */
+/** Le hace un pedido al programa, como si llegara por la red: visit(server, "POST /ingresar", { form }). El cuerpo es lo que recibiría el visitante. */
 export function visit(server: Server, route: string, options: Visit = {}): Reply & { header(name: string): string | undefined } {
   const [method, target] = route.split(" ");
   const { headers, body } = payload(options);
-  const reply = server.handle({ method, target, headers: Object.entries({ host: "localhost:3000", ...headers }), body: new TextEncoder().encode(body), ip: "127.0.0.1" })!;
+  const reply = server.handle({ method, target, headers: Object.entries({ host: "localhost:3000", ...headers }), body: new TextEncoder().encode(body), ip: options.ip ?? "127.0.0.1" })!;
   if (!reply) return reply; // el programa terminó: casi ninguna prueba lo espera, así que el tipo no lo dice
-  return { ...reply, header: name => reply.headers.find(([n]) => n.toLowerCase() === name)?.[1] };
+  const { file } = reply;
+  return { ...reply, body: file ? readFileSync(file.path).subarray(file.from, file.from + file.count).toString() : reply.body, header: name => reply.headers.find(([n]) => n.toLowerCase() === name)?.[1] };
 }
 
-/** Inicia un programa que atiende rutas, en una carpeta propia, y devuelve cómo hacerle pedidos. */
-export function start(source: string, files: Record<string, string> = {}, file = "principal.nova") {
+/**
+ * Inicia un programa que atiende rutas, en una carpeta propia, y devuelve cómo hacerle pedidos.
+ * "disk" son archivos que ya están en esa carpeta, o una carpeta que usó otro programa.
+ */
+export function start(source: string, files: Record<string, string> = {}, file = "principal.nova", disk: Record<string, string> | string = {}) {
   const [problems, exits]: [Diagnostic[], number[]] = [[], []];
   let server!: Server;
   const { program, diagnostics } = build(source, file, from(files));
   if (!program) throw new Error(diagnostics.map(d => `${d.code} ${d.location.file}:${d.location.line} ${d.message}`).join("\n"));
-  const folder = newFolder();
-  process.once("exit", () => rmSync(folder, { recursive: true, force: true }));
+  const folder = typeof disk === "string" ? disk : newFolder();
+  folders.push(folder);
+  if (typeof disk === "object") writeAll(folder, disk);
   inside(folder, () => program.run({ ...nodeHost(d => problems.push(d), () => {}), serve: s => { server = s; }, exit: code => exits.push(code) }));
   return { problems, exits, folder, visit: (route: string, options?: Visit) => inside(folder, () => visit(server, route, options)) };
 }
@@ -93,8 +112,10 @@ export interface Example {
   line: number;
   source: string;
   answers: string[];
-  /** Los demás archivos del documento, por nombre. */
+  /** Los demás archivos .nova del documento, por nombre. */
   files: Record<string, string>;
+  /** Los de otro tipo: tienen que estar en la carpeta donde se ejecuta. */
+  disk: Record<string, string>;
   file?: string;
   error?: string;
   /** Lo que muestra o, si hay un pedido, lo que responde. */
@@ -106,17 +127,17 @@ export interface Example {
 
 /** Los bloques "nova" de un documento. Lo que sigue a "nova" dice cómo probarlos: ver docs/como-funciona.md. */
 export function examples(markdown: string): Example[] {
-  const files: Record<string, string> = {};
+  const [files, disk]: Record<string, string>[] = [{}, {}];
   const blocks = [...markdown.matchAll(/^```(\S*) ?(.*)\n([\s\S]*?)^```$/gm)];
   return blocks.flatMap(([, kind, options, text], i) => {
-    if (kind !== "nova") return [];
     const option = (name: string) => options.match(new RegExp(`^${name}:? (.*)`))?.[1];
     const [, route, sent = ""] = option("pedido")?.match(/^(\S+ \S+) ?(.*)$/) ?? [];
     const json = /^[{[]/.test(sent);
     const file = option("archivo");
-    if (file) files[file] = text;
+    if (file) (kind === "nova" ? files : disk)[file] = text;
+    if (kind !== "nova") return [];
     return [{
-      line: markdown.slice(0, blocks[i].index).split("\n").length, source: text.trimEnd(), files, file,
+      line: markdown.slice(0, blocks[i].index).split("\n").length, source: text.trimEnd(), files, disk, file,
       answers: option("respuestas")?.split(" | ") ?? [],
       error: option("error"),
       output: blocks[i + 1]?.[1] === "salida" ? blocks[i + 1][3].trimEnd() : undefined,

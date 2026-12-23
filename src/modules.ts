@@ -85,7 +85,8 @@ export function loadModules(source: string, file: string, read: ReadFile = () =>
   const main = load(normalize(file), source, false);
   if (main && !diagnostics.length) {
     const routes = modules.flatMap(m => m.ast.body.filter(s => s.kind === "Action" && s.route) as ActionNode[]);
-    if (routes.length) modules.push(dispatcher(routes, fromLibrary("web"), sources));
+    const publishes = modules.some(m => m.ast.body.some(s => s.kind === "Publish"));
+    if (routes.length || publishes) modules.push(dispatcher(routes, publishes, fromLibrary("web"), sources));
   }
   return { modules, main, sources, diagnostics };
 }
@@ -127,14 +128,15 @@ export function tooNested(sources: Map<string, string>): Diagnostic {
 /**
  * Escribe, en eterNova, la acción que recibe cada pedido y elige la ruta. Prueba primero
  * las más precisas: "/ver/nuevo" gana sobre "/ver/{id}", estén en el orden que estén.
+ * Si ninguna atiende el pedido, busca un archivo en la carpeta publicada.
  */
-function dispatcher(routes: ActionNode[], web: Module, sources: Map<string, string>): Module {
+function dispatcher(routes: ActionNode[], publishes: boolean, web: Module, sources: Map<string, string>): Module {
   const order = (r: ActionNode) => r.route!.path.map(part => part === null ? "1" : "0").join("");
   routes.sort((a, b) => order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0);
   const quote = (text: string) => `"${text.replace(/["\\{}]/g, "\\$&")}"`;
 
   const source = [
-    'usar _Crudo, _Salida, _leer, _coincide, _enviar, _sin_ruta de "web"', "",
+    'usar _Crudo, _Salida, _leer, _coincide, _enviar, _sin_ruta, _publicado de "web"', "",
     "acción _despachar(crudo: _Crudo) devuelve _Salida:",
     "  fijo p = _leer(crudo)",
     "  dato respuesta = p.rechazo",
@@ -144,12 +146,14 @@ function dispatcher(routes: ActionNode[], web: Module, sources: Map<string, stri
       `    si hay v = _coincide(p.partes, [${route!.path.map(part => part === null ? "nada" : quote(part)).join(", ")}]):`,
       `      si p.pedido.método == "${route!.method}":`,
       "        intentar:",
-      `          devolver _enviar(_ruta${i}(${["p.pedido", ...params.slice(1).map((_, n) => `v[${n}]`)].join(", ")}), p.seguro)`,
+      `          devolver _enviar(_ruta${i}(${["p.pedido", ...params.slice(1).map((_, n) => `v[${n}]`)].join(", ")}), p)`,
       "        si falla motivo:",
       "          _respuesta_inválida(motivo)",
       `      agregar "${route!.method}" a métodos`
     ]),
-    "  devolver _enviar(respuesta si falta _sin_ruta(métodos), p.seguro) si falla _Salida(estado: 500, cabeceras: [], cuerpo: \"\")", ""
+    ...(publishes ? ["  si no hay respuesta:", "    cambiar respuesta a _publicado(p, crudo)"] : []),
+    // Lo único que acá puede fallar es que borren el archivo justo antes de mandarlo.
+    "  devolver _enviar(respuesta si falta _sin_ruta(métodos, crudo.carpeta), p) si falla _Salida(estado: 404, cabeceras: [], cuerpo: \"\")", ""
   ].join("\n");
   sources.set("servidor", source);
   const { ast, diagnostics } = parse(source, "servidor");

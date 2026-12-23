@@ -1945,18 +1945,22 @@ escuchar 3000
 
 ### 4.2 Publicar archivos
 
+✓ Hecho
+
 `publicar "publico"` entrega los archivos de esa carpeta: estilos, imágenes, o un front ya armado.
 
 - Va en el nivel principal, una sola vez. La carpeta se cuenta desde donde se ejecuta el programa. Si no existe, no arranca (N407).
+- No puede ser la carpeta donde se ejecuta el programa, ni una que la contenga (N407): cualquiera vería el código y los datos guardados.
 - **Primero se prueban las rutas**; si ninguna coincide, se busca el archivo. Solo con GET y HEAD.
 - `/` y `/algo/` entregan su `index.html`. `/algo`, si es una carpeta con `index.html`, redirige a `/algo/` (301).
 - **Nunca se entrega** algo que esté fuera de la carpeta, ni siquiera por un enlace, ni nada que empiece con punto: dan 404.
 - El tipo sale de la extensión. Las que no conoce van como `application/octet-stream`.
 - Van con `ETag` y `Cache-Control: no-cache`: el navegador pregunta siempre, y si no cambió recibe un 304 sin contenido.
-- Los archivos grandes se mandan de a partes, sin cargarlos enteros en memoria.
+- Los archivos grandes se mandan de a partes, sin cargarlos enteros en memoria. Si el navegador pide un pedazo (`Range`), recibe ese pedazo (206): así un video se puede adelantar.
+- Si la carpeta tiene un `404.html`, esa es la página que ve quien pide algo que no existe.
 - Con `publicar`, un programa puede no tener ninguna ruta.
 
-`usar enviar_archivo de "web"`: `enviar_archivo(ruta, nombre = "")` responde con un archivo cualquiera. Con `nombre`, el navegador lo descarga con ese nombre. Puede fallar.
+`usar enviar_archivo de "web"`: `enviar_archivo(ruta, nombre = "")` responde con un archivo cualquiera. Con `nombre`, el navegador lo descarga con ese nombre. Puede fallar: si el archivo no está, o si la ubicación lleva `..`, para que un nombre que llega de afuera no pueda sacarlo de su carpeta.
 
 ```nova pedido: GET /estilos.css
 usar escribir_archivo, crear_carpeta de "archivos"
@@ -2002,8 +2006,26 @@ día,total
 1,1500
 ```
 
+```html archivo: web/404.html
+<h1>Acá no hay nada</h1>
+```
+
+```nova pedido: GET /otra/cosa
+publicar "web"
+escuchar 3000
+```
+
+```salida
+<h1>Acá no hay nada</h1>
+```
+
 ```nova error N407
 publicar "no-existe"
+escuchar 3000
+```
+
+```nova error N407
+publicar "."
 escuchar 3000
 ```
 

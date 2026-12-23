@@ -77,7 +77,7 @@ class NativeCompiler {
 
     this.saves = modules.some(m => m.ast.body.some(s => s.kind === "Declare" && s.saved));
     const files = new Map(modules.map(module => [module, { globals: new Scope(), ...splitProgram(module.ast) }]));
-    this.out.push("#[derive(Default)]", "struct G {");
+    this.out.push("#[derive(Default)]", "struct G {", "published: T,");
     for (const [module, { globals, main, unready }] of files) {
       for (const [use, target] of module.targets) {
         for (const { name } of use.names) {
@@ -149,10 +149,12 @@ class NativeCompiler {
       "fn dispatch(g: &mut G, r: Raw) -> Reply {",
       `let headers = r.headers.into_iter().map(|(n, v)| ${this.type(headers.list)} { ${f("nombre")}: T::new(n), ${f("valor")}: T::new(v) }).collect();`,
       `let x = ${this.id("a", id)}(g, ${this.type(raw)} { ${f("método")}: T::new(r.method), ${f("destino")}: T::new(r.target), ${f("cabeceras")}: Rc::new(headers),`,
-      `${f("cuerpo")}: T::new(String::from_utf8_lossy(&r.body).into_owned()), ${f("ip")}: T::new(r.ip), ${f("problema")}: r.problem });`,
+      `${f("cuerpo")}: T::new(String::from_utf8_lossy(&r.body).into_owned()), ${f("ip")}: T::new(r.ip), ${f("problema")}: r.problem, ${f("carpeta")}: g.published.clone() });`,
       `let x: ${this.type(returns)} = x;`,
       `let headers = x.${f("cabeceras")}.iter().map(|h| (h.${f("nombre")}.s().to_string(), h.${f("valor")}.s().to_string())).collect();`,
-      `Reply { status: x.${f("estado")}, headers, body: x.${f("cuerpo")}.s().to_string() }`,
+      `let path = x.${f("archivo")}.s().to_string();`,
+      `let piece = if path.is_empty() { None } else { Some(Piece { path, from: x.${f("desde")} as u64, count: x.${f("cantidad")} as u64 }) };`,
+      `Reply { status: x.${f("estado")}, headers, body: x.${f("cuerpo")}.s().to_string(), piece }`,
       "}"
     );
   }
@@ -386,6 +388,7 @@ class NativeCompiler {
       }
       case "Expression": this.out.push(`${this.value(s.value, scope)};`); return;
       case "Listen": this.out.push(`let x = ${this.value(s.port, scope)};`, `serve(g, x, ${this.at(s.location)});`); return;
+      case "Publish": this.out.push(`g.published = publish(${this.value(s.folder, scope)}, ${this.at(s.location)});`); return;
       case "Action": case "Struct": case "Union": return;
     }
   }
@@ -667,8 +670,8 @@ class NativeCompiler {
       case "_desfase": return `zone(${this.value(first, scope)})`;
       case "_azar_entero": return "random_int()";
       case "_curl": return this.attended(waiting(`curl(${text()})`));
-      case "entero": return this.attended(`({ let t = ${text()}; parsed(to_integer(t.s()), t, INTEGER) })`);
-      case "decimal": return this.attended(`({ let t = ${text()}; parsed(to_decimal(t.s()), t, DECIMAL) })`);
+      case "entero": return this.attended(`(match ${text()} { t => parsed(to_integer(t.s()), t, INTEGER) })`);
+      case "decimal": return this.attended(`(match ${text()} { t => parsed(to_decimal(t.s()), t, DECIMAL) })`);
       case "es_entero": return `to_integer(${text()}.s()).is_some()`;
       case "es_decimal": return `to_decimal(${text()}.s()).is_some()`;
       case "separar": return `split(${this.held(first, second, scope)}, ${this.ref(second, scope)})`;
@@ -701,6 +704,8 @@ class NativeCompiler {
       case "_sin_tildes": return `T::new(${text()}.s().chars().map(plain).collect())`;
       case "_codigo": return `(${text()}.s().chars().next().map_or(0, |c| c as i64))`;
       case "_letra": return this.attended(`letter(${this.value(first, scope)})`);
+      case "_marca": return this.attended(`mark(${text()})`);
+      case "_ubicacion": return `real(${text()}.s()).map(T::new)`;
       case "_decodificar": return `decode(${text()})`;
       case "_codificar": return `T::new(encoded(${text()}.s()))`;
       case "_direccion": return `location(${text()})`;

@@ -18,7 +18,7 @@ export const RESERVED = new Set([
   "si", "no", "sino", "mientras", "repetir", "por", "y", "o", "es", "verdadero", "falso", "resultado", "largo",
   "nada", "hay", "falta", "falla", "fallar", "intentar", "quitar", "usar", "atender", "escuchar", "segun"
 ]);
-const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "cortar", "seguir", "opciones", "según"];
+const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "cortar", "seguir", "opciones", "según"];
 const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
 /** Palabras de otros lenguajes que van delante de un valor: el error recién se nota en lo que sigue. */
 const PREFIXES = ["not", "new", "await", "lambda"];
@@ -210,6 +210,15 @@ class Parser {
       const kind = fold(this.advance().value) === "cortar" ? "Break" : "Continue";
       this.endLine();
       return { kind, location };
+    }
+    // Son palabras del lenguaje solo acá: seguidas de "(" o "=", son algo del programa que se llama así.
+    const named = next?.kind === "PUNCT" && ["(", ".", "[", "="].includes(next.value);
+    if (this.isWord("publicar") && !named) {
+      this.advance();
+      if (this.depth > 0) fail("N202", "publicar va en el nivel principal", location, "sacalo fuera de este bloque");
+      const folder = this.expression();
+      this.endLine();
+      return { kind: "Publish", folder, location };
     }
     if (this.isWord("caso") && next && ["WORD", "STRING", "NUMBER"].includes(next.kind)) fail("N201", '"caso" va adentro de un "según"', location, "arriba va qué se compara, por ejemplo: según día:");
     if (token.kind === "WORD" && next?.kind === "PUNCT" && next.value === "(") {

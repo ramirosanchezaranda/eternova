@@ -268,6 +268,7 @@ class Compiler {
       }
       case "Expression": this.out.push(`${this.expression(s.value, scope)};`); return;
       case "Listen": this.out.push(`$.listen(${this.expression(s.port, scope)}, ${this.at(s.location)});`); return;
+      case "Publish": this.out.push(`$.publish(${this.expression(s.folder, scope)}, ${this.at(s.location)});`); return;
       case "Action": case "Struct": case "Union": return;
     }
   }
@@ -491,6 +492,8 @@ class Compiler {
       case "_sin_tildes": return `$.plain(${all})`;
       case "_codigo": return `$.code(${all})`;
       case "_letra": return `$.letter(${all})`;
+      case "_marca": return `$.mark(${all}, ${l})`;
+      case "_ubicacion": return `$.real(${all}, ${l})`;
       case "_decodificar": return `$.decode(${all})`;
       case "_codificar": return `$.encode(${all})`;
       case "_direccion": return `$.location(${all})`;
@@ -578,10 +581,13 @@ export function compile(modules: Module[], main: Module): Program {
         const answer = (raw: Request, problem: number): Reply => {
           const request = {
             "método": raw.method, destino: raw.target, cabeceras: raw.headers.map(([nombre, valor]) => ({ nombre, valor })),
-            cuerpo: toText(raw.body), ip: raw.ip, problema: problem
+            cuerpo: toText(raw.body), ip: raw.ip, problema: problem, carpeta: runtime.published()
           };
-          const reply = leave(guard(() => compiled.actions[dispatch.id](enter(request, dispatch.params[0].type, "pedido"), l)), dispatch.returns) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string };
-          return { status: reply.estado, headers: reply.cabeceras.map(c => [c.nombre, c.valor]), body: reply.cuerpo };
+          const reply = leave(guard(() => compiled.actions[dispatch.id](enter(request, dispatch.params[0].type, "pedido"), l)), dispatch.returns) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string; archivo: string; desde: number; cantidad: number };
+          return {
+            status: reply.estado, headers: reply.cabeceras.map(c => [c.nombre, c.valor]), body: reply.cuerpo,
+            file: reply.archivo ? { path: reply.archivo, from: reply.desde, count: reply.cantidad } : undefined
+          };
         };
         const reject = (status: number) => answer({ method: "GET", target: "/", headers: [], body: new Uint8Array(), ip: "" }, status);
         host.serve({

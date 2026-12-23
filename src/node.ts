@@ -1,7 +1,9 @@
 import { scryptSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { sep } from "node:path";
+import { pipeline } from "node:stream";
 import type { Diagnostic } from "./diagnostics.js";
 import { FileProblem, type Files, type Host, type Reply, type Server } from "./runtime/runtime.js";
 
@@ -102,8 +104,25 @@ const files: Files = {
   remove: path => attempt(path, () => rmSync(path)),
   exists: path => existsSync(path),
   list: path => attempt(path, () => readdirSync(path), true),
-  makeFolder: path => attempt(path, () => { mkdirSync(path, { recursive: true }); }, true)
+  makeFolder: path => attempt(path, () => { mkdirSync(path, { recursive: true }); }, true),
+  isFolder: path => orElse(() => statSync(path).isDirectory(), false),
+  // La versión "native" también cambia los nombres cortos de Windows: "GIT~1" es ".git".
+  real: path => orElse(() => realpathSync.native(path).split(sep).join("/").replace(/\/$/, ""), undefined),
+  mark: path => attempt(path, () => {
+    const info = statSync(path);
+    if (!info.isFile()) throw new FileProblem("otro", path); // un dispositivo dejaría el programa esperando
+    closeSync(openSync(path, "r"));
+    return `${info.size}-${Math.max(0, Math.floor(info.mtimeMs))}`;
+  })
 };
+
+function orElse<T>(work: () => T, fallback: T): T {
+  try {
+    return work();
+  } catch {
+    return fallback;
+  }
+}
 
 /** Lee una línea del teclado (o de un archivo) y espera a que llegue. */
 function readLine(): string | undefined {
@@ -144,12 +163,16 @@ function serve({ port, handle, reject, failure }: Server, report: (problem: Diag
       else req.socket.destroy();
     } catch (error) {
       if (req.destroyed && !req.complete) return; // el visitante cortó antes de terminar
-      console.error("Esto es un error interno de eterNova, no de tu programa.");
-      console.error(error);
-      if (!res.headersSent) send(req, res, reject(500), true);
+      const gone = (error as NodeJS.ErrnoException).code === "ENOENT"; // borraron el archivo justo antes de mandarlo
+      if (!gone) {
+        console.error("Esto es un error interno de eterNova, no de tu programa.");
+        console.error(error);
+      }
+      if (!res.headersSent) send(req, res, reject(gone ? 404 : 500), true);
     }
   });
   server.maxConnections = 256;
+  server.timeout = 30_000; // un visitante que dejó de leer no ocupa su lugar para siempre
   server.on("error", (error: NodeJS.ErrnoException) => {
     const reason = error.code === "EADDRINUSE" ? `el puerto ${port} ya está en uso`
       : error.code === "EACCES" ? `no hay permiso para usar el puerto ${port}` : `no se pudo abrir el puerto ${port}: ${error.message}`;
@@ -170,12 +193,21 @@ async function receive(req: IncomingMessage): Promise<Buffer | number> {
   return Buffer.concat(chunks);
 }
 
-function send(req: IncomingMessage, res: ServerResponse, { status, headers, body }: Reply, close = false): void {
+function send(req: IncomingMessage, res: ServerResponse, { status, headers, body, file }: Reply, close = false): void {
   const bytes = Buffer.from(body);
   const empty = status === 204 || status === 304;
+  const silent = empty || req.method === "HEAD";
+  const source = file?.count && !silent ? openSync(file.path, "r") : undefined; // antes de escribir nada: si falla, se contesta otra cosa
   res.statusCode = status;
   for (const [name, value] of headers) res.appendHeader(name, value);
-  if (!empty) res.setHeader("Content-Length", bytes.length);
+  if (!empty) res.setHeader("Content-Length", file?.count ?? bytes.length);
   if (close) res.setHeader("Connection", "close");
-  res.end(empty || req.method === "HEAD" ? undefined : bytes);
+  if (source === undefined) {
+    res.end(silent ? undefined : bytes);
+    return;
+  }
+  const { from, count } = file!;
+  const stream = createReadStream("", { fd: source, start: from, end: from + count - 1 });
+  // Si el archivo se achicó mientras se mandaba, faltan bytes: se corta para que el visitante no los espere.
+  pipeline(stream, res, () => { if (stream.bytesRead < count) req.socket.destroy(); });
 }

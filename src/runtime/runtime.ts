@@ -50,6 +50,11 @@ export interface Files {
   exists(path: string): boolean;
   list(path: string): string[];
   makeFolder(path: string): void;
+  isFolder(path: string): boolean;
+  /** La ubicación completa, sin enlaces, con "/" entre carpetas y sin "/" al final. Nada si no existe. */
+  real(path: string): string | undefined;
+  /** "tamaño-milisegundos" de un archivo que se puede leer. */
+  mark(path: string): string;
 }
 
 export interface Host {
@@ -79,7 +84,13 @@ export interface Request {
   body: Uint8Array;
   ip: string;
 }
-export interface Reply { status: number; headers: [name: string, value: string][]; body: string }
+export interface Reply {
+  status: number;
+  headers: [name: string, value: string][];
+  body: string;
+  /** Bytes de un archivo, en vez de "body". */
+  file?: { path: string; from: number; count: number };
+}
 
 /** Lo que recibe Host.serve. Los pedidos se atienden de a uno, enteros. */
 export interface Server {
@@ -219,6 +230,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
   const text = (s: string, l: number) => s.length < MAX_TEXT ? s : fail("N402", "el texto es demasiado largo", locations[l]);
   let listening: { port: number; l: number } | undefined;
+  let published = "";
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
   const TROUBLES: Record<FileTrouble, (path: string) => string> = {
     "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
@@ -290,6 +302,8 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     exists: (path: string, l: number) => file(l, files => files.exists(path)),
     listFolder: (path: string, l: number): Value[] => file(l, files => files.list(path)).sort(order),
     makeFolder: (path: string, l: number) => file(l, files => files.makeFolder(path)),
+    mark: (path: string, l: number) => file(l, files => files.mark(path)),
+    real: (path: string, l: number) => file(l, files => files.real(path)) ?? null,
     args: (): Value[] => [...host.args ?? []],
     env: (name: string) => host.env?.(name) ?? null,
     wait(seconds: number, l: number) {
@@ -364,6 +378,15 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     listen(port: number, l: number) {
       if (port < 1 || port > 65535) fail("N407", `el puerto ${port} no existe`, locations[l], "van de 1 a 65535; para probar se suele usar 3000");
       listening = { port, l };
+    },
+    published: () => published,
+    publish(folder: string, l: number) {
+      const files = host.files ?? missing("archivos", l);
+      if (!files.isFolder(folder)) fail("N407", `no existe la carpeta ${JSON.stringify(folder)}`, locations[l], "se cuenta desde donde se ejecuta el programa");
+      if (`${files.real(".")}/`.startsWith(`${files.real(folder)}/`)) {
+        fail("N407", `no se puede publicar ${JSON.stringify(folder)}: ahí está el programa`, locations[l], 'cualquiera vería el código y los datos guardados; poné lo que querés publicar en una carpeta aparte, por ejemplo "publico"');
+      }
+      published = folder;
     },
     print: (value: Value) => host.print(format(value)),
 

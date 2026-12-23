@@ -1843,6 +1843,113 @@ atender "GET /":
 escuchar 3000
 ```
 
+### Una API
+
+Para contestar datos en vez de páginas, por ejemplo a un front hecho en React, está `json`. El contenido sale de [`a_json`](#19-guardar-datos):
+
+```nova pedido: GET /api/productos
+usar json de "web"
+usar a_json de "json"
+
+estructura Producto:
+  nombre: texto
+  precio: decimal
+
+fijo productos = [Producto(nombre: "Yerba", precio: 3500), Producto(nombre: "Mate", precio: 12000.5)]
+
+atender "GET /api/productos":
+  devolver json(a_json(productos))
+
+escuchar 3000
+```
+
+```salida
+[{"nombre":"Yerba","precio":3500},{"nombre":"Mate","precio":12000.5}]
+```
+
+Lo que llega se lee con `de_json`. Si falta algo o no es del tipo que tiene que ser, el motivo ya dice qué corregir:
+
+```nova pedido: POST /api/productos {"nombre":"Mate"}
+usar json de "web"
+usar a_json, de_json de "json"
+
+estructura Producto:
+  nombre: texto
+  precio: decimal
+
+dato productos: lista de Producto = [] guardado en "productos.json"
+
+atender "POST /api/productos" con pedido:
+  intentar:
+    fijo nuevo = de_json(pedido.cuerpo) como Producto
+    agregar nuevo a productos
+    devolver json(a_json(nuevo), 201)
+  si falla motivo:
+    devolver json(a_json({"error": motivo}), 400)
+
+escuchar 3000
+```
+
+A `{"nombre":"Mate"}` le falta el precio, así que responde esto, con el estado 400:
+
+```salida
+{"error":"falta \"precio\""}
+```
+
+### Estilos, imágenes y otros archivos
+
+`publicar` entrega lo que haya en una carpeta. Si `publico/estilos.css` dice esto:
+
+```css archivo: publico/estilos.css
+h1 { color: darkgreen }
+```
+
+esta web lo entrega en `/estilos.css`:
+
+```nova pedido: GET /estilos.css
+publicar "publico"
+
+atender "GET /":
+  devolver html:
+    <link rel="stylesheet" href="/estilos.css">
+    <h1>Mi web</h1>
+
+escuchar 3000
+```
+
+```salida
+h1 { color: darkgreen }
+```
+
+- Primero se prueban las rutas. Si ninguna atiende el pedido, se busca el archivo.
+- `/notas/` entrega `publico/notas/index.html`. Sin ninguna ruta, sirve para una web ya armada, hecha con React o Astro por ejemplo.
+- Si la carpeta tiene un `404.html`, es la página que ve quien pide algo que no existe.
+- **Nunca se entrega** lo que está fuera de la carpeta, ni lo que empieza con punto, como `.env` o `.git`. Por eso va en una carpeta aparte: la del programa tiene el código y los datos guardados, y no se puede publicar.
+
+Un archivo que no puede ver cualquiera va en otra carpeta, y lo manda una ruta con `enviar_archivo`: antes puede fijarse quién lo pide. Con un nombre, el navegador lo descarga; sin nombre, lo muestra.
+
+```csv archivo: ventas.csv
+día,total
+1,1500
+```
+
+```nova pedido: GET /informe
+usar enviar_archivo, responder de "web"
+
+atender "GET /informe":
+  intentar:
+    devolver enviar_archivo("ventas.csv", "ventas de diciembre.csv")
+  si falla motivo:
+    devolver responder(404, html "<p>{motivo}</p>")
+
+escuchar 3000
+```
+
+```salida
+día,total
+1,1500
+```
+
 **Lo que ya viene resuelto:**
 
 - Un formulario enviado desde otra web se rechaza.
@@ -1877,7 +1984,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 
 | Parte | Qué ofrece | Dónde se explica |
 |---|---|---|
-| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo`, `json` | [Servidor web](#23-servidor-web) |
+| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo`, `json`, `enviar_archivo` | [Servidor web](#23-servidor-web) |
 | `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto` | Abajo |
 | `"tiempo"` | `ahora` | Abajo |
 | `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` | [Listas](#7-listas) y [Acciones como valores](#15-acciones-como-valores) |

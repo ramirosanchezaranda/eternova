@@ -1,0 +1,24 @@
+# Publica una carpeta y manda archivos sueltos. Los archivos y los pedidos están en tests/nativo.ts.
+usar enviar_archivo, responder de "web"
+
+publicar "publico"
+
+atender "GET /":
+  devolver html "inicio"
+
+atender "POST /contacto/":
+  devolver html "enviado"
+
+atender "GET /archivo" con pedido:
+  intentar:
+    devolver enviar_archivo(pedido.consulta["a"] si falta "fuera.txt", pedido.consulta["n"] si falta "")
+  si falla motivo:
+    devolver responder(404, html "<p>{motivo}</p>")
+
+atender "GET /como/{estado}" con pedido:
+  dato r = enviar_archivo("fuera.txt") si falla responder(500, html "no")
+  cambiar r.estado a entero(estado) si falla 200
+  cambiar r.archivo a pedido.consulta["a"] si falta r.archivo
+  devolver r
+
+escuchar 3000

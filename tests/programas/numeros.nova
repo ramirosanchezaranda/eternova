@@ -26,4 +26,6 @@ cambiar d a 5
 mostrar d / 2
 por cada t en ["12", " -7 ", "1e3", "", "-", "9007199254740992", "00012", "1.500", "1,500", "0.125", "1500.250", "3.", ",5", "+4", "-0"]:
   mostrar "{t}: {es_entero(t)} {es_decimal(t)} {entero(t) si falla -99} {decimal(t) si falla -99}"
+mostrar entero(separar("12-x", "-")[0]) si falla 0
+mostrar decimal(separar("1,5 2", " ")[0]) si falla 0
 mostrar 9007199254740991 * 9007199254740991

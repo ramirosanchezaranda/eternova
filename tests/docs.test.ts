@@ -13,18 +13,18 @@ const manual = read(MANUAL);
 
 for (const [name, text] of [["manual", manual], ["README", read("../README.md")]]) {
   describe(`ejemplos: ${name}`, () => {
-    it.each(examples(text))("línea $line", ({ source, answers, files, file, error, output, request, tool }) => {
+    it.each(examples(text))("línea $line", ({ source, answers, files, disk, file, error, output, request, tool }) => {
       if (tool) {
         expect(TOOLS[tool](source)).toBe(output ?? "");
         return;
       }
       if (request) {
-        const site = start(source, files);
-        expect(site.visit(request.route, request).body).toBe(output);
+        const site = start(source, files, undefined, disk);
+        expect(site.visit(request.route, request).body.trimEnd()).toBe(output);
         expect(site.problems).toEqual([]);
         return;
       }
-      const { lines, diagnostics } = run(source, { answers, files, file });
+      const { lines, diagnostics } = run(source, { answers, files, file, disk });
       expect(diagnostics.map(d => d.code)).toEqual(error ? [error] : []);
       if (output !== undefined) expect(lines.join("\n")).toBe(output);
       else if (!error) expect(lines, "falta el bloque salida").toEqual([]);

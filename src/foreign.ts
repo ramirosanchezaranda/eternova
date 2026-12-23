@@ -62,6 +62,8 @@ WORDS.set("new", 'no hace falta: se crea con su nombre, por ejemplo Persona(nomb
 WORDS.set("lambda", "una acción corta se escribe: con n: n + 1");
 for (const word of ["await", "async"]) WORDS.set(word, "no hace falta: cada instrucción espera a que termine la anterior");
 
+WORDS.set("publicar", 'va sin paréntesis: publicar "publico"');
+
 const TYPES = new Map<string, string>();
 const type = (here: string, others: string) => { for (const word of others.split(" ")) TYPES.set(word, `en eterNova se escribe "${here}"`); };
 type("texto", "string str char");

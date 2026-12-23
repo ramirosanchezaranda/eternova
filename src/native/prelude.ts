@@ -422,6 +422,29 @@ fn list_folder(path: &T) -> Result<L<T>, T> {
     Ok(sorted(&Rc::new(names)))
 }
 fn make_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| std::fs::create_dir_all(p)) }
+/// La ubicación completa, sin enlaces, con "/" entre carpetas y sin "/" al final. Nada si no existe.
+fn real(path: &str) -> Option<String> {
+    let full = std::fs::canonicalize(path).ok()?.to_string_lossy().into_owned();
+    Some(if cfg!(windows) { full.replace('\\', "/") } else { full }.trim_end_matches('/').to_string())
+}
+/// "tamaño-milisegundos" de un archivo que se puede leer.
+fn mark(path: &T) -> Result<T, T> {
+    attempt(path, false, |p| {
+        let info = std::fs::metadata(p)?;
+        if !info.is_file() { return Err(io::ErrorKind::Other.into()) } // un dispositivo dejaría el programa esperando
+        std::fs::File::open(p)?;
+        Ok(T::new(format!("{}-{}", info.len(), info.modified()?.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis()))))
+    })
+}
+fn publish(folder: T, l: usize) -> T {
+    let (p, name) = (folder.s(), shown(&folder, true));
+    if !std::path::Path::new(p).is_dir() { fail("N407", &format!("no existe la carpeta {}", name), l, "se cuenta desde donde se ejecuta el programa") }
+    let at = |path: &str| format!("{}/", real(path).unwrap_or_default());
+    if at(".").starts_with(&at(p)) {
+        fail("N407", &format!("no se puede publicar {}: ahí está el programa", name), l, "cualquiera vería el código y los datos guardados; poné lo que querés publicar en una carpeta aparte, por ejemplo \"publico\"")
+    }
+    folder
+}
 fn curl(config: &T) -> Result<T, T> {
     use std::process::{Command, Stdio};
     let Ok(mut child) = Command::new("curl").args(["-q", "--config", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return Err(T::S("sin curl")) };

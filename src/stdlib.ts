@@ -28,6 +28,8 @@ estructura Respuesta:
   cuerpo: texto
   cabeceras: diccionario de texto a texto
   cookies: diccionario de texto a Cookie
+  # La ubicación de un archivo, para mandarlo en vez del cuerpo.
+  archivo: texto = ""
 
 acción página(contenido: html) devuelve Respuesta:
   devolver responder(200, contenido)
@@ -41,6 +43,18 @@ acción archivo(tipo: texto, contenido: texto) devuelve Respuesta:
 # Para una API: json(a_json(producto)).
 acción json(contenido: texto, estado: entero = 200) devuelve Respuesta:
   devolver Respuesta(estado: estado, tipo: "application/json; charset=utf-8", cuerpo: contenido, cabeceras: {}, cookies: {})
+
+# Con nombre, el navegador lo descarga con ese nombre. Sin nombre, lo muestra.
+acción enviar_archivo(ruta: texto, nombre: texto = "") devuelve Respuesta o falla:
+  # Si una parte llega de afuera, como en "fotos/{id}", no puede llevar a otra carpeta.
+  si contiene(separar(reemplazar(ruta, "\\", "/"), "/"), ".."):
+    fallar "la ubicación no puede llevar \"..\""
+  fijo _ = _marca(ruta)
+  dato r = Respuesta(estado: 200, tipo: _tipo_de(nombre si nombre != "" si no ruta), cuerpo: "", cabeceras: {}, cookies: {}, archivo: ruta)
+  si nombre != "":
+    fijo escrito = _codificar(nombre).reemplazar("'", "%27").reemplazar("(", "%28").reemplazar(")", "%29").reemplazar("*", "%2A")
+    cambiar r.cabeceras["Content-Disposition"] a "attachment; filename*=UTF-8''" + escrito
+  devolver r
 
 # Solo a rutas de la misma web: si la dirección viene de un usuario, no puede sacarlo a otra.
 acción redirigir(ruta: texto) devuelve Respuesta:
@@ -61,11 +75,17 @@ estructura _Crudo:
   cuerpo: texto
   ip: texto
   problema: entero
+  # La carpeta que se publica, o "".
+  carpeta: texto = ""
 
+# Con archivo, en vez del cuerpo van "cantidad" bytes de ese archivo.
 estructura _Salida:
   estado: entero
   cabeceras: lista de _Cabecera
   cuerpo: texto
+  archivo: texto = ""
+  desde: entero = 0
+  cantidad: entero = 0
 
 estructura _Lectura:
   pedido: Pedido
@@ -171,9 +191,100 @@ acción _coincide(partes: lista de texto, modelo: lista de opcional texto) devue
     cambiar i a i + 1
   devolver valores
 
-acción _sin_ruta(métodos: lista de texto) devuelve Respuesta:
+# ---------- archivos ----------
+
+fijo _tipos = {
+  "html": "text/html; charset=utf-8", "htm": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "mjs": "text/javascript; charset=utf-8",
+  "json": "application/json; charset=utf-8", "map": "application/json; charset=utf-8", "webmanifest": "application/manifest+json; charset=utf-8", "txt": "text/plain; charset=utf-8", "md": "text/markdown; charset=utf-8",
+  "csv": "text/csv; charset=utf-8", "xml": "application/xml; charset=utf-8", "svg": "image/svg+xml; charset=utf-8", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp",
+  "avif": "image/avif", "ico": "image/x-icon", "pdf": "application/pdf", "zip": "application/zip", "woff2": "font/woff2", "woff": "font/woff", "ttf": "font/ttf", "otf": "font/otf",
+  "mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg", "m4a": "audio/mp4", "mp4": "video/mp4", "webm": "video/webm", "mov": "video/quicktime", "wasm": "application/wasm", "glb": "model/gltf-binary", "gltf": "model/gltf+json"
+}
+
+acción _tipo_de(ruta: texto) devuelve texto:
+  fijo trozos = separar(ruta, ".")
+  fijo final = trozos[largo(trozos) - 1] si largo(trozos) > 1 si no ""
+  devolver _tipos[minúsculas(final)] si falta "application/octet-stream"
+
+# El archivo de la carpeta publicada que corresponde a este pedido, si hay uno.
+acción _publicado(p: _Lectura, crudo: _Crudo) devuelve opcional Respuesta:
+  si p.pedido.método != "GET":
+    devolver nada
+  dato partes = p.partes
+  fijo última = largo(partes) - 1
+  fijo con_barra = partes[última] == ""
+  si con_barra:
+    cambiar partes[última] a "index.html"
+  por cada parte en partes:
+    si no _es_nombre_simple(parte):
+      devolver nada
+  fijo ruta = "{crudo.carpeta}/{unir(partes, "/")}"
+  si _se_entrega(crudo.carpeta, ruta):
+    devolver Respuesta(estado: 200, tipo: _tipo_de(ruta), cuerpo: "", cabeceras: {"Cache-Control": "no-cache"}, cookies: {}, archivo: ruta)
+  # Sin la barra del final, los enlaces de adentro de esa página llevarían a otro lado.
+  si no con_barra y _se_entrega(crudo.carpeta, ruta + "/index.html"):
+    dato trozos = separar(crudo.destino, "?")
+    cambiar trozos[0] a trozos[0] + "/"
+    devolver Respuesta(estado: 301, tipo: "", cuerpo: "", cabeceras: {"Location": _dirección(unir(trozos, "?"))}, cookies: {})
+  devolver nada
+
+# Ni oculto, ni con algo que lleve a otra carpeta, ni que Windows entienda como otro nombre: "a.css." o "a.css::$DATA".
+acción _es_nombre_simple(t: texto) devuelve booleano:
+  si t == "" o empieza_con(t, ".") o termina_con(t, ".") o termina_con(t, " "):
+    devolver falso
+  por cada letra en separar(t, ""):
+    si contiene("/\\:", letra) o _código(letra) < 32 o _código(letra) == 127:
+      devolver falso
+  devolver verdadero
+
+# Un enlace puede llevar a cualquier lado: se mira dónde está de verdad, y que en el camino no haya nada oculto.
+acción _se_entrega(carpeta: texto, ruta: texto) devuelve booleano:
+  fijo base = "{_ubicación(carpeta) si falta ""}/"
+  fijo real = _ubicación(ruta) si falta ""
+  si no empieza_con(real, base) o contiene(tramo(real, largo(base) - 1, largo(real)), "/."):
+    devolver falso
+  devolver (_marca(ruta) si falla "") != ""
+
+# If-None-Match: las versiones que el navegador ya tiene.
+acción _ya_la_tiene(pedidas: texto, versión: texto) devuelve booleano:
+  por cada una en separar(pedidas, ","):
+    si contiene(["*", versión, "W/" + versión], recortar(una)):
+      devolver verdadero
+  devolver falso
+
+estructura _Parte:
+  desde: entero
+  cantidad: entero
+
+# Range: "bytes=0-99", "bytes=100-" o "bytes=-50" piden una parte, y así un video se puede adelantar.
+# Si no se entiende, va el archivo entero. Si esa parte no existe, la cantidad es 0.
+acción _parte_pedida(rango: texto, tamaño: entero) devuelve opcional _Parte:
+  fijo lados = separar(rango, "=")
+  si tamaño == 0 o largo(lados) != 2 o recortar(lados[0]) != "bytes":
+    devolver nada
+  fijo puntas = separar(lados[1], "-")
+  si largo(puntas) != 2:
+    devolver nada
+  fijo final = recortar(puntas[1])
+  si recortar(puntas[0]) == "":
+    si no es_entero(final):
+      devolver nada
+    fijo cantidad = mínimo(entero(final) si falla 0, tamaño)
+    devolver _Parte(desde: tamaño - cantidad, cantidad: cantidad)
+  si no es_entero(puntas[0]) o no (final == "" o es_entero(final)):
+    devolver nada
+  fijo desde = entero(puntas[0]) si falla 0
+  fijo hasta = entero(final) si falla tamaño - 1
+  si final != "" y hasta < desde:
+    devolver nada
+  devolver _Parte(desde: desde, cantidad: máximo(mínimo(hasta, tamaño - 1) - desde + 1, 0))
+
+acción _sin_ruta(métodos: lista de texto, carpeta: texto) devuelve Respuesta:
+  fijo propia = carpeta + "/404.html"
   si largo(métodos) == 0:
-    devolver _aviso(404)
+    si carpeta == "" o no _se_entrega(carpeta, propia):
+      devolver _aviso(404)
+    devolver Respuesta(estado: 404, tipo: _tipo_de(propia), cuerpo: "", cabeceras: {"Cache-Control": "no-cache"}, cookies: {}, archivo: propia)
   dato admitidos = métodos
   si contiene(admitidos, "GET"):
     agregar "HEAD" a admitidos
@@ -181,11 +292,32 @@ acción _sin_ruta(métodos: lista de texto) devuelve Respuesta:
   cambiar respuesta.cabeceras["Allow"] a unir(admitidos, ", ")
   devolver respuesta
 
-acción _enviar(r: Respuesta, seguro: booleano) devuelve _Salida o falla:
+acción _enviar(r: Respuesta, p: _Lectura) devuelve _Salida o falla:
   si r.estado < 200 o r.estado > 599:
     fallar "el estado {r.estado} no existe: van de 200 a 599"
+  dato salida = _Salida(estado: r.estado, cabeceras: [], cuerpo: r.cuerpo)
   dato finales = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Cache-Control": "no-store"}
-  si r.cuerpo != "":
+  si r.archivo != "":
+    fijo marca = _marca(r.archivo)
+    fijo tamaño = entero(separar(marca, "-")[0]) si falla 0
+    fijo versión = "\"{marca}\""
+    fijo pide = p.pedido.cabeceras
+    cambiar finales["ETag"] a versión
+    cambiar finales["Accept-Ranges"] a "bytes"
+    cambiar salida.cuerpo a ""
+    cambiar salida.archivo a r.archivo
+    cambiar salida.cantidad a tamaño
+    si r.estado == 200 y _ya_la_tiene(pide["if-none-match"] si falta "", versión):
+      cambiar salida.estado a 304
+    si no si r.estado == 200 y (pide["if-range"] si falta versión) == versión:
+      si hay parte = _parte_pedida(pide["range"] si falta "", tamaño):
+        cambiar salida.estado a 206 si parte.cantidad > 0 si no 416
+        cambiar salida.desde a parte.desde
+        cambiar salida.cantidad a parte.cantidad
+        cambiar finales["Content-Range"] a "bytes {parte.desde}-{parte.desde + parte.cantidad - 1}/{tamaño}" si parte.cantidad > 0 si no "bytes */{tamaño}"
+    si salida.estado == 304 o salida.estado == 416:
+      cambiar salida.archivo a ""
+  si salida.cuerpo != "" o salida.archivo != "":
     cambiar finales["Content-Type"] a r.tipo
   por cada nombre, valor en r.cabeceras:
     si contiene(["content-length", "transfer-encoding", "connection", "date", "set-cookie", "content-type"], minúsculas(nombre)):
@@ -196,22 +328,21 @@ acción _enviar(r: Respuesta, seguro: booleano) devuelve _Salida o falla:
         quitar finales[otro]
     cambiar finales[nombre] a valor
 
-  dato cabeceras: lista de _Cabecera = []
   por cada nombre, valor en finales:
     si no _es_palabra(nombre):
       fallar "\"{nombre}\" no sirve como nombre de cabecera: lleva letras, números y guiones, sin espacios ni tildes"
     si no _es_visible(valor):
       fallar "el valor de la cabecera \"{nombre}\" solo puede llevar letras sin tilde, números y signos comunes"
-    agregar _Cabecera(nombre: nombre, valor: valor) a cabeceras
+    agregar _Cabecera(nombre: nombre, valor: valor) a salida.cabeceras
 
   por cada nombre, cookie en r.cookies:
     si no _es_palabra(nombre):
       fallar "\"{nombre}\" no sirve como nombre de cookie: lleva letras, números y guiones, sin espacios ni tildes"
     dato valor = "{nombre}={_codificar(cookie.valor)}; Max-Age={cookie.segundos}; Path=/; HttpOnly; SameSite=Lax"
-    si seguro:
+    si p.seguro:
       cambiar valor a valor + "; Secure"
-    agregar _Cabecera(nombre: "Set-Cookie", valor: valor) a cabeceras
-  devolver _Salida(estado: r.estado, cabeceras: cabeceras, cuerpo: r.cuerpo)
+    agregar _Cabecera(nombre: "Set-Cookie", valor: valor) a salida.cabeceras
+  devolver salida
 
 acción _aviso(estado: entero) devuelve Respuesta:
   fijo títulos = {400: "El pedido no es válido", 403: "Este envío vino de otra web", 404: "Esta página no existe", 405: "Esto no se puede hacer acá", 411: "Falta el tamaño del envío", 413: "El envío es demasiado grande", 415: "No se pueden enviar archivos", 431: "El pedido trae demasiados datos"}

@@ -1,11 +1,11 @@
 /** Lee docs/especificacion.md y prueba sus ejemplos. Lo usan especificacion.test.ts y progreso.ts. */
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build, buildNative } from "../src/index.js";
-import { examples, from, payload, run, start, type Example } from "./ayuda.js";
+import { examples, from, payload, run, start, writeAll, type Example } from "./ayuda.js";
 
 export interface Section { id: string; title: string; done: boolean; examples: Example[] }
 
@@ -43,15 +43,15 @@ function outcome({ error, output = "" }: Example, codes: string[], shown: string
 
 /** Prueba un ejemplo con JavaScript. */
 export function tryExample(example: Example): Outcome {
-  const { source, answers, files, file, request, tool } = example;
+  const { source, answers, files, disk, file, request, tool } = example;
   try {
     if (tool) return tool in TOOLS ? outcome(example, [], TOOLS[tool](source)) : { ok: false, wanted: example.output ?? "", got: `falta la herramienta "${tool}"` };
     if (request) {
-      const { problems, visit } = start(source, files);
+      const { problems, visit } = start(source, files, undefined, disk);
       const { body } = visit(request.route, request);
       return outcome(example, problems.map(d => d.code), body);
     }
-    const { lines, diagnostics } = run(source, { answers, files, file });
+    const { lines, diagnostics } = run(source, { answers, files, file, disk });
     return outcome(example, diagnostics.map(d => d.code), lines.join("\n"));
   } catch (error) {
     return { ok: false, wanted: example.error ? `error ${example.error}` : example.output ?? "", got: `no anduvo: ${(error as Error).message}` };
@@ -67,7 +67,7 @@ const freePort = () => new Promise<number>(done => {
 
 /** Lo mismo con el ejecutable nativo. Necesita Rust. */
 export async function tryNative(example: Example): Promise<Outcome> {
-  const { answers, files, file = "principal.nova", request } = example;
+  const { answers, files, disk, file = "principal.nova", request } = example;
   const port = await freePort();
   const source = example.source.replace(/^escuchar 3000/m, `escuchar ${port}`);
   const { rust, diagnostics } = buildNative(source, file, from(files));
@@ -75,7 +75,7 @@ export async function tryNative(example: Example): Promise<Outcome> {
 
   const folder = mkdtempSync(join(tmpdir(), "eternova-"));
   try {
-    writeFileSync(join(folder, "p.rs"), rust);
+    writeAll(folder, { ...disk, "p.rs": rust });
     const compiled = await launch("rustc", ["--edition", "2021", "-C", "debuginfo=0", "-o", "p.exe", "p.rs"], folder);
     if (compiled.status !== 0) return { ok: false, wanted: "que rustc lo acepte", got: compiled.err.slice(0, 700) };
     const listens = /^escuchar /m.test(source);

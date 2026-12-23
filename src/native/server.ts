@@ -6,7 +6,7 @@
 export const SERVER = String.raw`
 // ---------- servidor web ----------
 
-use std::io::{BufReader, Read};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::AtomicUsize;
@@ -17,7 +17,16 @@ const MAX_BODY: usize = 1_000_000;
 const MAX_CONNECTIONS: usize = 256;
 
 struct Raw { method: String, target: String, headers: Vec<(String, String)>, body: Vec<u8>, ip: String, problem: i64 }
-struct Reply { status: i64, headers: Vec<(String, String)>, body: String }
+struct Reply { status: i64, headers: Vec<(String, String)>, body: String, piece: Option<Piece> }
+/// Bytes de un archivo, para mandar en vez del cuerpo.
+struct Piece { path: String, from: u64, count: u64 }
+impl Piece {
+    fn open(&self) -> io::Result<io::Take<std::fs::File>> {
+        let mut file = std::fs::File::open(&self.path)?;
+        file.seek(SeekFrom::Start(self.from))?;
+        Ok(file.take(self.count))
+    }
+}
 
 fn rejected(problem: i64) -> Raw {
     Raw { method: "GET".into(), target: "/".into(), headers: Vec::new(), body: Vec::new(), ip: String::new(), problem }
@@ -92,7 +101,7 @@ type Input = BufReader<Timed>;
 fn attend(stream: TcpStream, program: &Program) -> io::Result<()> {
     let ip = stream.peer_addr()?.ip().to_string();
     stream.set_nodelay(true)?;
-    stream.set_write_timeout(Some(Duration::from_secs(10)))?;
+    stream.set_write_timeout(Some(Duration::from_secs(30)))?;
     let mut out = stream.try_clone()?;
     let mut input = BufReader::new(Timed { stream, until: Instant::now() });
     loop {
@@ -101,7 +110,11 @@ fn attend(stream: TcpStream, program: &Program) -> io::Result<()> {
         input.get_mut().until = Instant::now() + Duration::from_secs(10);
         let (raw, keep) = receive(&mut input, &mut out, &ip)?.unwrap_or_else(|problem| (rejected(problem), false));
         let head = raw.method == "HEAD";
-        write_reply(&mut out, &answer(program, raw), head, keep)?;
+        let mut reply = answer(program, raw);
+        let mut file = reply.piece.as_ref().map(Piece::open).transpose();
+        // Borraron el archivo justo antes de mandarlo: todavía se puede contestar otra cosa.
+        if file.is_err() { (reply, file) = (answer(program, rejected(404)), Ok(None)) }
+        write_reply(&mut out, &reply, file?, head, keep)?;
         if !keep {
             // Termina de leer lo que falte: cerrar de golpe haría que la respuesta no llegue.
             out.shutdown(Shutdown::Write)?;
@@ -165,21 +178,27 @@ fn receive(input: &mut Input, out: &mut TcpStream, ip: &str) -> io::Result<Resul
     Ok(Ok((raw, !old && !close)))
 }
 
-fn write_reply(out: &mut TcpStream, r: &Reply, head: bool, keep: bool) -> io::Result<()> {
+fn write_reply(out: &mut TcpStream, r: &Reply, file: Option<io::Take<std::fs::File>>, head: bool, keep: bool) -> io::Result<()> {
     let reason = match r.status {
-        200 => "OK", 201 => "Created", 204 => "No Content", 301 => "Moved Permanently", 302 => "Found", 303 => "See Other", 304 => "Not Modified",
+        200 => "OK", 201 => "Created", 204 => "No Content", 206 => "Partial Content", 301 => "Moved Permanently", 302 => "Found", 303 => "See Other", 304 => "Not Modified",
         400 => "Bad Request", 401 => "Unauthorized", 403 => "Forbidden", 404 => "Not Found", 405 => "Method Not Allowed", 409 => "Conflict",
-        411 => "Length Required", 413 => "Payload Too Large", 415 => "Unsupported Media Type", 422 => "Unprocessable Entity", 429 => "Too Many Requests",
+        411 => "Length Required", 413 => "Payload Too Large", 415 => "Unsupported Media Type", 416 => "Range Not Satisfiable", 422 => "Unprocessable Entity", 429 => "Too Many Requests",
         431 => "Request Header Fields Too Large", 500 => "Internal Server Error", 503 => "Service Unavailable", _ => "",
     };
     let empty = r.status == 204 || r.status == 304;
     let mut text = format!("HTTP/1.1 {} {}\r\n", r.status, reason);
     for (name, value) in &r.headers { text.push_str(&format!("{}: {}\r\n", name, value)) }
-    if !empty { text.push_str(&format!("Content-Length: {}\r\n", r.body.len())) }
+    let length = file.as_ref().map_or(r.body.len() as u64, |f| f.limit());
+    if !empty { text.push_str(&format!("Content-Length: {}\r\n", length)) }
     text.push_str(&format!("Date: {}\r\n{}\r\n\r\n", date(), if keep { "Connection: keep-alive\r\nKeep-Alive: timeout=5" } else { "Connection: close" }));
     let mut bytes = text.into_bytes();
     if !head && !empty { bytes.extend_from_slice(r.body.as_bytes()) }
-    out.write_all(&bytes)
+    out.write_all(&bytes)?;
+    match file {
+        // Si el archivo se achicó mientras se mandaba, faltan bytes: se corta para que el visitante no los espere.
+        Some(mut file) if !head && !empty => if io::copy(&mut file, out)? < length { Err(io::ErrorKind::UnexpectedEof.into()) } else { Ok(()) },
+        _ => Ok(()),
+    }
 }
 
 /// La fecha como la pide HTTP: "Mon, 21 Dec 2026 22:15:00 GMT"

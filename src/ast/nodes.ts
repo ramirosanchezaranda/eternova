@@ -127,6 +127,7 @@ export type Statement =
   | (Base & { kind: "Match"; value: Expression; cases: CaseNode[]; otherwise?: Statement[] })
   | (Base & { kind: "Expression"; value: Expression })
   | (Base & { kind: "Listen"; port: Expression })
+  | (Base & { kind: "Publish"; folder: Expression })
   | ActionNode
   | StructNode
   | UnionNode;

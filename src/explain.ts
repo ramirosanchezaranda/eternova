@@ -64,7 +64,7 @@ export const EXPLANATIONS: Record<string, Explanation> = {
     wrong: 'dato nombre = preguntar("¿Nombre?")', right: 'dato nombre = "Ana"' },
   N406: { title: "Acá no se puede", why: "Los archivos, las esperas, las variables de entorno e internet dependen de dónde se ejecuta el programa. En el navegador, por ejemplo, no hay archivos. Desde la terminal andan todos.",
     wrong: 'usar leer_archivo de "archivos"\nmostrar leer_archivo("notas.txt") si falla "no está"', right: 'mostrar "Esto anda en todos lados"' },
-  N407: { title: "No se pudo empezar a escuchar", why: "El puerto no existe, ya lo está usando otro programa o hace falta permiso para usarlo.",
+  N407: { title: "No se pudo empezar a escuchar", why: "El puerto no existe, ya lo está usando otro programa o hace falta permiso para usarlo. También aparece si la carpeta que se publica no existe, o si es la del programa: cualquiera vería el código y los datos guardados.",
     wrong: 'atender "GET /":\n  devolver html "<h1>Hola</h1>"\nescuchar 99999', right: 'atender "GET /":\n  devolver html "<h1>Hola</h1>"\nescuchar 3000' },
   N408: { title: "Respuesta que no se puede enviar", why: "Una ruta devolvió una respuesta con un estado, una cabecera o una cookie que no es válida. El visitante recibe una página de error y el servidor sigue atendiendo.",
     wrong: 'usar redirigir de "web"\natender "GET /":\n  dato r = redirigir("/inicio")\n  cambiar r.cabeceras["mi cabecera"] a "1"\n  devolver r\nescuchar 3000',

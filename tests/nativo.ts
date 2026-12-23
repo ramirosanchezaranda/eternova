@@ -6,7 +6,7 @@
  *   npm run test:nativo -- lista.json   además, [{ source, answers }] de un archivo
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, connect, type AddressInfo } from "node:net";
 import { availableParallelism, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,10 +14,10 @@ import { fileURLToPath } from "node:url";
 import { EXPLANATIONS } from "../src/explain.js";
 import { build, buildNative, NovaError, render, type ReadFile } from "../src/index.js";
 import { nodeHost } from "../src/node.js";
-import { examples, from, inFolder } from "./ayuda.js";
-import { libraryErrors } from "./casos.js";
+import { examples, from, inFolder, writeAll } from "./ayuda.js";
+import { hiddenPaths, libraryErrors, publicFiles, publicPaths, ranges } from "./casos.js";
 
-interface Case { name: string; source: string; answers: string[]; file?: string; read?: ReadFile }
+interface Case { name: string; source: string; answers: string[]; file?: string; read?: ReadFile; /** Archivos que ya están en la carpeta donde se inicia. */ disk?: Record<string, string | Uint8Array> }
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const read: ReadFile = path => readFileSync(path, "utf8");
 const fromDisk = (path: string): Case => ({ name: path, file: here(path), source: read(here(path))!, answers: ["2", "Ana", "30", "Leo", "12"], read });
@@ -95,8 +95,13 @@ async function compare(c: Case, i: number): Promise<void> {
   if (/^escuchar/m.test(c.source)) return;
   const program = await compile(c, `p${i}`, 0);
   if (!program) return;
-  const { out, err } = await run(program, [], c.answers.map(a => `${a}\n`).join(""), mkdtempSync(join(folder, "d")));
-  const wanted = inFolder(() => expected(c));
+  const cwd = mkdtempSync(join(folder, "d"));
+  writeAll(cwd, c.disk ?? {});
+  const { out, err } = await run(program, [], c.answers.map(a => `${a}\n`).join(""), cwd);
+  const wanted = inFolder(() => {
+    writeAll(".", c.disk ?? {});
+    return expected(c);
+  });
   if (out + err !== wanted) differ(c.name, c.source, wanted, out + err);
 }
 
@@ -127,13 +132,19 @@ async function compareServer(c: Case, steps: Step[]): Promise<void> {
   const on = (port: number) => ({ ...c, source: c.source.replace(/^escuchar 3000/m, `escuchar ${port}`) });
   const program = await compile(on(theirs), "servidor", 1);
   if (!program) return;
-  const cli = spawn(process.execPath, ["--import", "tsx", "-e", `
+  const [mineAt, theirsAt] = [0, 1].map(() => {
+    const cwd = mkdtempSync(join(folder, "d"));
+    writeAll(cwd, c.disk ?? {});
+    for (const name of Object.keys(c.disk ?? {})) utimesSync(join(cwd, name), 1_766_450_000.789, 1_766_450_000.789); // la versión de un archivo sale de su fecha
+    return cwd;
+  });
+  const cli = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), "-e", `
     import { build, render } from ${JSON.stringify(new URL("../src/index.ts", import.meta.url).href)};
     import { nodeHost } from ${JSON.stringify(new URL("../src/node.ts", import.meta.url).href)};
     import { readFileSync } from "node:fs";
     const { program, sources } = build(${JSON.stringify(on(mine).source)}, ${JSON.stringify(c.file)}, p => readFileSync(p, "utf8"));
-    program.run(nodeHost(d => console.error("\\n" + render(d, sources) + "\\nMás detalle: eternova explicar " + d.code)));`, "--input-type=module"]);
-  const native = spawn(program);
+    program.run(nodeHost(d => console.error("\\n" + render(d, sources) + "\\nMás detalle: eternova explicar " + d.code)));`, "--input-type=module"], { cwd: mineAt });
+  const native = spawn(program, [], { cwd: theirsAt });
   const watch = (child: ChildProcess) => {
     const seen = { text: "" };
     child.stdout!.setEncoding("utf8").on("data", d => { seen.text += d; });
@@ -218,6 +229,16 @@ await compareServer(fromDisk("./programas/web/sitio.nova"), [
   { route: "POST /datos", form: "3\r\na=1\r\n0\r\n\r\n", headers: { "Content-Length": "-", "Transfer-Encoding": "chunked" } }, { route: "POST /datos", form: "", headers: { "Content-Length": "1000001" } }, { route: "POST /datos", form: "a", headers: { "Content-Length": "1x" }, broken: true },
   { route: "POST /ver/1", form: "", headers: { "Sec-Fetch-Site": "cross-site" } }, { route: "POST /ver/1", form: "", headers: { "Sec-Fetch-Site": "same-origin" } }, { route: "POST /ver/1", form: "", headers: { Origin: "null" } },
   { route: "GET /cookie", headers: { Host: "mi-web.com" } }, { route: "DELETE /ver/1" }, { route: "OPTIONS /ver/1" }, { route: "HEAD /ver/1" }
+]);
+
+const version = '"10-1766450000789"';
+await compareServer({ ...fromDisk("./programas/web/publico.nova"), disk: { ...publicFiles, "publico/grande.bin": Buffer.alloc(30_000_000, "eterNova\n") } }, [
+  ...[...publicPaths.map(([path]) => path), ...hiddenPaths, "/sub", "/sub?a=1&b=%C3%B1", "/100%25%20ya%23", "/contacto", "/grande.bin",
+    "/archivo", "/archivo?n=d%C3%ADa+%221%22+(it's)*.txt", "/archivo?a=no.txt", "/archivo?a=publico", "/archivo?a=publico/../fuera.txt", "/archivo?a=fuera.txt/x", "/archivo?a=a%00b", "/como/404", "/como/204", "/como/200?a=no"].map(path => ({ route: `GET ${path}` })),
+  { route: "HEAD /estilos.css" }, { route: "HEAD /grande.bin" }, { route: "POST /estilos.css" }, { route: "POST /contacto/" }, { route: "DELETE /contacto/" },
+  ...ranges.map(([range]) => ({ route: "GET /video.mp4", headers: { Range: range } })),
+  ...[version, `W/${version}`, '"x"', "*"].flatMap(v => [{ route: "GET /video.mp4", headers: { "If-None-Match": v } }, { route: "GET /video.mp4", headers: { "If-Range": v, Range: "bytes=2-3" } }]),
+  { route: "GET /nada.txt", headers: { Range: "bytes=0-" } }, { route: "GET /grande.bin", headers: { Range: "bytes=29999990-" } }, { route: "GET /como/404", headers: { Range: "bytes=0-0", "If-None-Match": "*" } }
 ]);
 
 await compareExit();

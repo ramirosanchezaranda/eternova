@@ -79,6 +79,10 @@ export const BUILTINS: Record<string, Builtin> = {
   _azar_entero: { name: "_azar_entero", params: [], returns: "entero", internal: true },
   _curl: { name: "_curl", params: ["texto"], returns: "texto", internal: true, fails: true },
 
+  // Tamaño y última modificación de un archivo que se puede leer: "1500-1766450000000".
+  _marca: { name: "_marca", params: ["texto"], returns: "texto", internal: true, fails: true },
+  // La ubicación completa, sin enlaces, con "/" entre carpetas. Nada si no existe.
+  _ubicacion: { name: "_ubicación", params: ["texto"], returns: { optional: "texto" }, internal: true },
   _decodificar: { name: "_decodificar", params: ["texto"], returns: "texto", internal: true },
   _codificar: { name: "_codificar", params: ["texto"], returns: "texto", internal: true },
   _direccion: { name: "_dirección", params: ["texto"], returns: "texto", internal: true },

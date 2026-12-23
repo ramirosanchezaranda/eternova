@@ -36,22 +36,20 @@ escuchar 3000
 <h1>Hola, Ana</h1>
 ```
 
-## Usarlo
+## Empezar
 
-Necesita Node.js 22.12 o superior.
+Hace falta [Node.js](https://nodejs.org) 22.12 o superior.
 
 ```bash
-npm install
-npm test
-npm run nova -- examples/edad.nova           # ejecuta
-npm run nova -- revisar examples/edad.nova   # busca errores sin ejecutar
-npm run nova -- explicar N303                # explica un error con ejemplos
-npm run nova -- traducir examples/edad.nova  # muestra el JavaScript generado
-npm run nova -- compilar examples/edad.nova  # crea un ejecutable (necesita Rust)
-npm run test:nativo                          # compara los dos motores (necesita Rust)
-npm run login                                # login completo, en http://localhost:3000
-npm run progreso                             # cuánto falta para la 1.0
+npm install -g eternova       # o, desde esta carpeta: npm install, y después npm link
+eternova nuevo tienda         # crea la carpeta tienda; con --web, una web
+cd tienda
+eternova principal.nova       # ejecuta
+eternova probar               # sus pruebas
+eternova compilar principal.nova   # crea un ejecutable (necesita Rust)
 ```
+
+`eternova --ayuda` muestra todos los comandos.
 
 ## Documentación
 
@@ -75,6 +73,6 @@ npm run progreso                             # cuánto falta para la 1.0
 Versión 0.10. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
 
 - **Listo:** los tipos, la biblioteca, los datos guardados, las páginas HTML y la web completa. Todo está en el [manual](docs/manual.md).
-- **Falta:** pruebas, formato automático, editor e instalación con un comando. Ver el [plan](docs/plans/README.md).
+- **Falta:** la extensión para el editor, la página para probarlo sin instalar y seis programas de ejemplo. Ver el [plan](docs/plans/README.md).
 
 Es un proyecto experimental, probado en Linux. En Windows todavía no se probó.

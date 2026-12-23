@@ -20,8 +20,9 @@ npm run progreso -- 4.2           # una sección de la especificación, con deta
 npm run azar                      # inventa programas y compara los motores: si tocaste compiler, native o uses
 npm run romper                    # rompe programas a propósito: si tocaste lexer, parser o checker
 npm run medir                     # velocidad: si tocaste runtime, prelude o native
+npm run paquete                   # arma el paquete, lo instala y lo usa: si tocaste package.json o cli
 npm run docs                      # rehace la tabla de errores del manual: si tocaste explain
-npm run nova -- archivo.nova      # ejecuta; también revisar, compilar, traducir, explicar
+npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo que hay en src
 ```
 
 ## Mapa

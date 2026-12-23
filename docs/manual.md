@@ -2,15 +2,17 @@
 
 Versión 0.9. Para aprender el lenguaje desde cero y para consultarlo después.
 
-**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Pruebas](#19-pruebas) · [20. Guardar datos](#20-guardar-datos) · [21. Fechas, azar y sistema](#21-fechas-azar-y-sistema) · [22. Internet](#22-internet) · [23. Páginas HTML](#23-páginas-html) · [24. Servidor web](#24-servidor-web) · [25. Biblioteca](#25-biblioteca) · [26. Errores](#26-errores) · [27. Crear un ejecutable](#27-crear-un-ejecutable) · [28. Usarlo desde JavaScript](#28-usarlo-desde-javascript) · [29. Consulta rápida](#29-consulta-rápida) · [30. Lo que todavía no tiene](#30-lo-que-todavía-no-tiene)
+**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Pruebas](#19-pruebas) · [20. Guardar datos](#20-guardar-datos) · [21. Fechas, azar y sistema](#21-fechas-azar-y-sistema) · [22. Internet](#22-internet) · [23. Páginas HTML](#23-páginas-html) · [24. Servidor web](#24-servidor-web) · [25. Biblioteca](#25-biblioteca) · [26. Errores](#26-errores) · [27. Herramientas](#27-herramientas) · [28. Crear un ejecutable](#28-crear-un-ejecutable) · [29. Usarlo desde JavaScript](#29-usarlo-desde-javascript) · [30. Consulta rápida](#30-consulta-rápida) · [31. Lo que todavía no tiene](#31-lo-que-todavía-no-tiene)
 
 ## 1. Primer programa
 
-Hace falta Node.js 22.12 o superior. En la carpeta del proyecto:
+Hace falta [Node.js](https://nodejs.org) 22.12 o superior. Con eso, eterNova se instala una sola vez:
 
 ```bash
-npm install
+npm install -g eternova
 ```
+
+También se puede instalar desde la carpeta del proyecto, con `npm install` y después `npm link`.
 
 Creá un archivo `hola.nova`:
 
@@ -19,7 +21,7 @@ Creá un archivo `hola.nova`:
 mostrar "Hola, mundo"
 ```
 
-Y ejecutalo con `npm run nova -- hola.nova`:
+Y ejecutalo con `eternova hola.nova`:
 
 ```salida
 Hola, mundo
@@ -32,6 +34,8 @@ Tres reglas para todo lo que sigue:
 - Las tildes son opcionales en las palabras del lenguaje (`accion` vale), pero no en los nombres que elegís vos.
 
 La primera línea puede ser `programa "Nombre"`. Es opcional y no cambia nada.
+
+Para no arrancar de cero, `eternova nuevo tienda` crea una carpeta con un programa que ya anda ([Herramientas](#27-herramientas)).
 
 ## 2. Datos
 
@@ -1427,7 +1431,7 @@ Más detalle: eternova explicar N503
 - Al ejecutar o compilar el programa, las pruebas no se ejecutan: pueden quedar en el mismo archivo.
 - `eternova probar`, sin nada, ejecuta las de todos los archivos de la carpeta.
 
-**Cada prueba empieza de cero y no toca nada de verdad.** El programa se vuelve a ejecutar para cada una. Los archivos son de mentira y empiezan vacíos, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas.
+**Cada prueba empieza de cero y no toca nada de verdad.** El programa se vuelve a ejecutar para cada una. Los archivos son de mentira y empiezan vacíos, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas: si el programa hace una, llega hasta ahí y sigue la prueba.
 
 ### Probar una web
 
@@ -1689,7 +1693,7 @@ Sin nada después del nombre, muestra:
 Decime a quién saludo
 ```
 
-Con `npm run nova -- saludar.nova Ana Leo` saluda a los dos.
+Con `eternova saludar.nova Ana Leo` saluda a los dos.
 
 | Acción de `"sistema"` | Qué hace |
 |---|---|
@@ -2151,7 +2155,7 @@ En el celular se abre con la dirección de tu computadora en la red de tu casa, 
 
 **Para dejarla en internet,** con dominio y HTTPS, está la guía [Publicar una web](publicar.md).
 
-**Ejemplo completo:** `examples/login` tiene cuentas, contraseñas, sesiones y bloqueo por intentos, todo escrito en eterNova. Se inicia con `npm run login`. El corazón son estos contratos:
+**Ejemplo completo:** `examples/login` tiene cuentas, contraseñas, sesiones y bloqueo por intentos, todo escrito en eterNova. Se inicia con `eternova examples/login/login.nova`. El corazón son estos contratos:
 
 ```text
 asegura no resultado.permitido o clave_correcta
@@ -2231,9 +2235,9 @@ Problema: "edda" no existe
 Solución: ¿Quisiste decir "edad"?
 ```
 
-Para una explicación larga con ejemplos: `npm run nova -- explicar N301`.
+Para una explicación larga con ejemplos: `eternova explicar N301`.
 
-Para revisar sin ejecutar: `npm run nova -- revisar edad.nova`. Además de los errores, avisa de lo que anda pero parece un descuido:
+Para revisar sin ejecutar: `eternova revisar edad.nova`. Además de los errores, avisa de lo que anda pero parece un descuido:
 
 ```nova avisos
 usar ordenar de "listas"
@@ -2293,12 +2297,42 @@ N601 línea 4: el resultado de "ordenar" no se usa
 | N603 | Aviso: un dato que podría ser fijo |
 <!-- errores:fin -->
 
-## 27. Crear un ejecutable
+## 27. Herramientas
 
-`npm run nova -- programa.nova` compila a JavaScript y ejecuta en el momento. Para la mayor velocidad, se puede crear un programa nativo:
+`eternova --ayuda` muestra todos los comandos. Estos son para trabajar en un proyecto.
+
+**Empezar.** `eternova nuevo tienda` crea la carpeta `tienda`, con un programa corto, sus pruebas y un `LEEME.md`. Con `--web`, el programa es una web con un formulario y sus estilos.
+
+**Dejar parejo el código.** `eternova formatear` acomoda la indentación, los espacios y las líneas en blanco. No cambia lo que hace el programa, ni lo que está adentro de un texto o de un comentario.
+
+```nova formatear
+dato  precio=1500
+si precio>1000 :
+     mostrar   "Caro"
+```
+
+```salida
+dato precio = 1500
+si precio > 1000:
+  mostrar "Caro"
+```
+
+**Controlar todo antes de compartirlo:**
 
 ```bash
-npm run nova -- compilar programa.nova
+eternova probar
+eternova revisar
+eternova formatear --revisar
+```
+
+El primero ejecuta las [pruebas](#19-pruebas), el segundo busca [errores y avisos](#26-errores) y el tercero dice qué archivos están desparejos, sin cambiarlos. Los tres recorren la carpeta donde estás. También se les puede decir un archivo u otra carpeta, y terminan con código 1 si algo está mal.
+
+## 28. Crear un ejecutable
+
+`eternova programa.nova` compila a JavaScript y ejecuta en el momento. Para la mayor velocidad, se puede crear un programa nativo:
+
+```bash
+eternova compilar programa.nova
 ./programa
 ```
 
@@ -2306,12 +2340,12 @@ Necesita [Rust](https://rustup.rs) instalado en la máquina que compila. El ejec
 
 Los dos modos hacen exactamente lo mismo, servidor web incluido. Hay dos diferencias: el nativo soporta acciones que se llaman a sí mismas muchas más veces, y `seno`, `logaritmo` y las demás de ese grupo pueden variar en la última cifra, que solo se ve con `a_json`.
 
-## 28. Usarlo desde JavaScript
+## 29. Usarlo desde JavaScript
 
-Un proyecto en JavaScript o TypeScript puede usar acciones escritas en eterNova:
+Un proyecto en JavaScript o TypeScript puede usar acciones escritas en eterNova. Se agrega con `npm install eternova`:
 
 ```ts
-import { load } from "./src/index.js";
+import { load } from "eternova";
 
 const { actions, diagnostics } = load(`
 acción total(precio: entero, cantidad: entero) devuelve entero:
@@ -2329,8 +2363,9 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 - Las opciones van como en JSON: `"efectivo"`, o `{ tarjeta: { cuotas: 3 } }` si llevan datos.
 - `nada` es `null`, y los diccionarios salen como `Map`. Las acciones entran y salen como funciones.
 - Una falla lanza `NovaFailure`, y un error del programa, `NovaError`.
+- Así, el programa no puede usar archivos, preguntas ni internet. Para permitírselo, el segundo dato de `load` es `nodeHost(console.error)`, que se trae de `"eternova/node"`.
 
-## 29. Consulta rápida
+## 30. Consulta rápida
 
 | JavaScript | eterNova |
 |---|---|
@@ -2397,7 +2432,7 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 
 **Palabras reservadas:** `programa`, `dato`, `fijo`, `cambiar`, `agregar`, `mostrar`, `acción`, `estructura`, `devolver`, `requiere`, `asegura`, `resultado`, `si`, `sino`, `no`, `mientras`, `repetir`, `por`, `y`, `o`, `es`, `verdadero`, `falso`, `largo`, `nada`, `hay`, `falta`, `falla`, `fallar`, `intentar`, `quitar`, `usar`, `atender`, `escuchar`, `según`.
 
-## 30. Lo que todavía no tiene
+## 31. Lo que todavía no tiene
 
 - [En la web](especificacion.md#4-web): responder JSON, imágenes y estilos en archivos, recibir archivos.
 - [Herramientas](especificacion.md#5-herramientas): pruebas, formato automático, avisos, editor e instalación con un comando.

@@ -1,7 +1,7 @@
 programa "Login"
 
-# Un login completo. Se inicia con: npm run login
-# Las pruebas están al final: npm run nova -- probar examples/login
+# Un login completo. Se inicia con: eternova login.nova
+# Las pruebas están al final: eternova probar
 #   reglas.nova   cuándo se deja entrar y cuándo no
 #   cuentas.nova  las cuentas y las sesiones abiertas
 #   paginas.nova  lo que se ve

@@ -53,7 +53,7 @@ v0_edad = $v;
 - `$.exact`: comprueba que el resultado siga siendo exacto.
 - `0`: posición en una tabla de líneas y columnas, para señalar el lugar si falla.
 
-`npm run nova -- traducir archivo.nova` muestra la traducción completa. Con `rust` al final, muestra el Rust.
+`eternova traducir archivo.nova` muestra la traducción completa. Con `rust` al final, muestra el Rust.
 
 En Rust, la misma línea es:
 
@@ -150,6 +150,7 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 | `npm run progreso` | Cuánto falta para la 1.0. Con `-- 4.2`, el detalle de una sección; con `--nativo`, en el otro motor |
 | `npm run azar` | Inventa programas y compara los dos motores. Encuentra lo que a nadie se le ocurrió probar |
 | `npm run romper` | Rompe programas a propósito: ninguno puede dar un error interno |
+| `npm run paquete` | Arma el paquete, lo instala en una carpeta vacía y lo usa como lo usaría cualquiera |
 | `npm run medir` | Cuánto tardan los programas de `tests/velocidad`, contra la medición guardada y contra Rust escrito a mano |
 
 **Los dos motores se comparan.** `npm run test:nativo` compila los ejemplos, el manual, las explicaciones de errores y `tests/programas`, y comprueba que el ejecutable muestre **exactamente** lo mismo que JavaScript, errores incluidos. A los programas que atienden una web les hace los mismos pedidos y compara las respuestas. Necesita Rust y no forma parte de `npm test`.

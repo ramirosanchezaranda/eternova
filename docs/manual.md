@@ -1783,6 +1783,7 @@ Con `2` y `tres` responde:
 | `consulta` | Lo que va después del `?` en la dirección |
 | `cookies` | Las cookies que mandó el navegador |
 | `cabeceras` | Las cabeceras, con el nombre en minúsculas |
+| `archivos` | Los archivos que mandó, si trajo: están [más abajo](#23-servidor-web) |
 | `método`, `ruta`, `cuerpo`, `ip` | El resto, como texto |
 
 Los cuatro primeros son diccionarios de texto: lo que no vino es `nada`.
@@ -1793,7 +1794,8 @@ Una ruta devuelve un html o una `Respuesta`, que se arma con estas acciones de `
 |---|---|
 | `responder(404, html "...")` | Una página con otro estado |
 | `redirigir("/inicio")` | Mandar a otra página de la misma web |
-| `archivo("text/css", estilos)` | Enviar otra cosa, como CSS o texto |
+| `archivo("text/plain", contenido)` | Enviar un texto que no es una página |
+| `json(...)`, `enviar_archivo(...)` | Contestar datos, o mandar un archivo: más abajo |
 
 Para que la web recuerde algo entre un pedido y el siguiente alcanza con un dato [guardado](#19-guardar-datos):
 
@@ -2063,15 +2065,7 @@ En el celular se abre con la dirección de tu computadora en la red de tu casa, 
 
 **Límites:** atiende los pedidos de a uno. Acepta hasta 1 MB por envío o, si trae archivos, hasta 20 MB y 20 archivos.
 
-**Para publicarlo:** el servidor solo escucha en tu computadora. En internet va detrás de un programa que agregue HTTPS, como [Caddy](https://caddyserver.com), que se configura así:
-
-```text
-mi-web.com {
-  reverse_proxy 127.0.0.1:3000
-}
-```
-
-Si usás otro, tiene que pasar las cabeceras `Host` y `X-Forwarded-For`.
+**Para dejarla en internet,** con dominio y HTTPS, está la guía [Publicar una web](publicar.md).
 
 **Ejemplo completo:** `examples/login` tiene cuentas, contraseñas, sesiones y bloqueo por intentos, todo escrito en eterNova. Se inicia con `npm run login`. El corazón son estos contratos:
 

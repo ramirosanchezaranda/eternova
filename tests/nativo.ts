@@ -6,7 +6,7 @@
  *   npm run test:nativo -- lista.json   además, [{ source, answers }] de un archivo
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, connect, type AddressInfo } from "node:net";
 import { availableParallelism, networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ import { boundaryOf, parseForm } from "../src/runtime/forms.js";
 import { examples, from, inFolder, payload, writeAll } from "./ayuda.js";
 import { hiddenPaths, libraryErrors, publicFiles, publicPaths, ranges } from "./casos.js";
 
-interface Case { name: string; source: string; answers: string[]; file?: string; read?: ReadFile; /** Archivos que ya están en la carpeta donde se inicia. */ disk?: Record<string, string | Uint8Array> }
+interface Case { name: string; source: string; answers: string[]; file?: string; read?: ReadFile; /** Archivos que ya están en la carpeta donde se inicia, y enlaces a ellos. */ disk?: Record<string, string | Uint8Array>; links?: Record<string, string> }
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const read: ReadFile = path => readFileSync(path, "utf8");
 const fromDisk = (path: string): Case => ({ name: path, file: here(path), source: read(here(path))!, answers: ["2", "Ana", "30", "Leo", "12"], read });
@@ -138,6 +138,7 @@ async function compareServer(c: Case, steps: Step[], more?: (port: number, tempo
     const cwd = mkdtempSync(join(folder, "d"));
     writeAll(cwd, c.disk ?? {});
     for (const name of Object.keys(c.disk ?? {})) utimesSync(join(cwd, name), 1_766_450_000.789, 1_766_450_000.789); // la versión de un archivo sale de su fecha
+    for (const [name, to] of Object.entries(c.links ?? {})) symlinkSync(join(cwd, to), join(cwd, name));
     return cwd;
   });
   const temporaries = [0, 1].map(() => mkdtempSync(join(folder, "t")));
@@ -243,7 +244,10 @@ await compareServer(fromDisk("./programas/web/sitio.nova"), [
 ]);
 
 const version = '"10-1766450000789"';
-await compareServer({ ...fromDisk("./programas/web/publico.nova"), disk: { ...publicFiles, "publico/grande.bin": Buffer.alloc(30_000_000, "eterNova\n") } }, [
+// En Windows, crear enlaces pide permisos especiales.
+const links: Record<string, string> = process.platform === "win32" ? {} : { "publico/afuera.txt": "fuera.txt", "publico/adentro.css": "publico/estilos.css", "publico/secreto.txt": "publico/.secreto", "publico/arriba": "." };
+await compareServer({ ...fromDisk("./programas/web/publico.nova"), links, disk: { ...publicFiles, "publico/404.html": "acá no hay nada", "publico/grande.bin": Buffer.alloc(30_000_000, "eterNova\n") } }, [
+  ...["/afuera.txt", "/adentro.css", "/secreto.txt", "/arriba/fuera.txt", "/arriba/publico/estilos.css"].map(path => ({ route: `GET ${path}` })),
   ...[...publicPaths.map(([path]) => path), ...hiddenPaths, "/sub", "/sub?a=1&b=%C3%B1", "/100%25%20ya%23", "/contacto", "/grande.bin",
     "/archivo", "/archivo?n=d%C3%ADa+%221%22+(it's)*.txt", "/archivo?a=no.txt", "/archivo?a=publico", "/archivo?a=publico/../fuera.txt", "/archivo?a=fuera.txt/x", "/archivo?a=a%00b", "/como/404", "/como/204", "/como/200?a=no"].map(path => ({ route: `GET ${path}` })),
   { route: "HEAD /estilos.css" }, { route: "HEAD /grande.bin" }, { route: "POST /estilos.css" }, { route: "POST /contacto/" }, { route: "DELETE /contacto/" },

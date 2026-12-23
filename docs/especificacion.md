@@ -7,7 +7,7 @@ Dice exactamente qué tiene que hacer eterNova, además de lo que ya hacía la 0
 | Parte | Versión | Estado |
 |---|---|---|
 | [1. Escribir cómodo](#1-escribir-cómodo), [2. Tipos](#2-tipos-completos), [3. Datos](#3-datos-y-mundo-exterior), [6. Velocidad](#6-velocidad) | 0.9 | Anda, y está en el [manual](manual.md) |
-| [4. Web](#4-web) | 0.10 | Por hacer |
+| [4. Web](#4-web) | 0.10 | Anda, y está en el [manual](manual.md) |
 | [5. Herramientas](#5-herramientas) | 0.11 | Por hacer |
 | [7. Programas](#7-programas-de-la-10) | 1.0 | Por hacer |
 

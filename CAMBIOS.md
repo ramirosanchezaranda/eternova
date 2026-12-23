@@ -2,6 +2,29 @@
 
 Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
+## 0.10.0 · 23 de diciembre de 2026
+
+La web completa. Probada en Linux; en Windows, todavía no.
+
+- `json(a_json(productos))` arma una API. Los errores también le llegan en JSON a quien espera datos.
+- `publicar "publico"` entrega estilos, imágenes o un front ya armado, con su `404.html`. `enviar_archivo` manda uno solo, y lo puede hacer descargar.
+- Los formularios reciben archivos: `archivo_de(pedido, "foto")` y `guardar_subido`.
+- `permitir "https://mi-front.com"` deja que un front en otra dirección use la API.
+- `escuchar 3000 en "0.0.0.0"` atiende a toda la red: desde el celular o desde un contenedor.
+- `huella`, para guardar códigos de sesión sin que sirvan para entrar. El login de ejemplo ahora recuerda cuentas y sesiones.
+- `copiar_archivo`, para cualquier archivo.
+- Una guía nueva: [Publicar una web](docs/publicar.md).
+
+**Lo que cambia en una web que ya tenías:**
+
+- La cabecera `X-Forwarded-For` se cree solo si quien conecta está en una red privada, que es donde está un proxy. Antes, un visitante podía inventar su dirección.
+- En la red de tu casa, las cookies ahora andan sin HTTPS.
+- Un formulario con archivos ya no se rechaza.
+
+**Arreglado:**
+
+- Al compilar, `entero(separar(texto, "-")[0])` daba un error interno.
+
 ## 0.9.0 · 22 de diciembre de 2026
 
 Probada en Linux. En Windows todavía no se probó: es la [tarea 1 del plan](docs/plans/2026-12-22-0.9-cerrar-lo-adelantado.md).

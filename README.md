@@ -56,6 +56,7 @@ npm run progreso                             # cuánto falta para la 1.0
 ## Documentación
 
 - **[Manual](docs/manual.md):** el lenguaje completo, con ejemplos.
+- **[Publicar una web](docs/publicar.md):** dejarla en internet, con dominio y HTTPS.
 - **[Cómo funciona por dentro](docs/como-funciona.md):** arquitectura, decisiones, velocidad y cómo sumar funciones.
 - **[Especificación](docs/especificacion.md):** qué tiene que tener la 1.0, con ejemplos que se ejecutan.
 - **[Plan](docs/plans/README.md):** cómo se llega, tarea por tarea.
@@ -71,9 +72,9 @@ npm run progreso                             # cuánto falta para la 1.0
 
 ## Estado
 
-Versión 0.9. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
+Versión 0.10. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
 
-- **Listo:** los tipos, la biblioteca, los datos guardados, las páginas HTML y el servidor web. Todo está en el [manual](docs/manual.md).
-- **Falta:** API en JSON, subir archivos, pruebas, formato automático, editor e instalación con un comando. Ver el [plan](docs/plans/README.md).
+- **Listo:** los tipos, la biblioteca, los datos guardados, las páginas HTML y la web completa. Todo está en el [manual](docs/manual.md).
+- **Falta:** pruebas, formato automático, editor e instalación con un comando. Ver el [plan](docs/plans/README.md).
 
 Es un proyecto experimental, probado en Linux. En Windows todavía no se probó.

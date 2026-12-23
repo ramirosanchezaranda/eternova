@@ -36,7 +36,7 @@ interface Options { answers?: string[]; files?: Record<string, string>; file?: s
 /** Ejecuta un programa en una carpeta vacía y sin red: si escucha, le hace un pedido a "/" y guarda los errores que dé. */
 export const run = (source: string, options: Options = {}) => inFolder(() => runHere(source, options));
 
-function runHere(source: string, { answers = [], files = {}, file = "principal.nova" }: Options) {
+export function runHere(source: string, { answers = [], files = {}, file = "principal.nova" }: Options = {}) {
   const lines: string[] = [];
   const { program, diagnostics, sources } = build(source, file, from(files));
   if (program) {

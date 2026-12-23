@@ -1461,6 +1461,7 @@ Ayer no compré nada
 | `leer_archivo(ruta)` | Devuelve el texto |
 | `escribir_archivo(ruta, contenido)` | Lo crea, o reemplaza todo lo que tenía |
 | `agregar_a_archivo(ruta, contenido)` | Agrega al final. Si no existe, lo crea |
+| `copiar_archivo(desde, hasta)` | Copia cualquier archivo, también una foto. Si `hasta` ya existe, lo reemplaza |
 | `borrar_archivo(ruta)` | Lo borra |
 | `existe(ruta)` | Dice si hay un archivo o una carpeta con ese nombre. Es la única que no puede fallar |
 | `listar_carpeta(ruta)` | Una lista con los nombres de lo que hay adentro |
@@ -1883,7 +1884,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 | `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `renglones`, `código_de`, `letra_de` | [Cuentas y textos](#4-cuentas-y-textos) |
 | `"números"` | `pi`, `piso`, `techo`, `con_formato`, `absoluto`, `máximo`, `mínimo`, `raíz`, `potencia`, `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` | [Cuentas y textos](#4-cuentas-y-textos) |
 | `"json"` | `a_json`, `a_json_legible`, `de_json` | [Guardar datos](#19-guardar-datos) |
-| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `borrar_archivo`, `existe`, `listar_carpeta`, `crear_carpeta` | [Guardar datos](#19-guardar-datos) |
+| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `copiar_archivo`, `borrar_archivo`, `existe`, `listar_carpeta`, `crear_carpeta` | [Guardar datos](#19-guardar-datos) |
 | `"sistema"` | `argumentos`, `variable`, `esperar`, `salir` | [Fechas, azar y sistema](#20-fechas-azar-y-sistema) |
 | `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` | [Fechas, azar y sistema](#20-fechas-azar-y-sistema) |
 | `"azar"` | `entero_al_azar`, `decimal_al_azar`, `elegir`, `mezclar` | [Fechas, azar y sistema](#20-fechas-azar-y-sistema) |

@@ -36,7 +36,7 @@ export class NovaExit extends Error {
 
 export type FileTrouble = "no existe" | "sin permiso" | "carpeta" | "no es texto" | "otro";
 export class FileProblem extends Error {
-  constructor(readonly trouble: FileTrouble) { super(trouble); }
+  constructor(readonly trouble: FileTrouble, readonly path: string) { super(trouble); }
 }
 /** Archivos. Cada función avisa con FileProblem si no puede. */
 export interface Files {
@@ -44,6 +44,8 @@ export interface Files {
   /** Lo reemplaza entero, o no toca nada. */
   write(path: string, text: string): void;
   append(path: string, text: string): void;
+  /** Copia los bytes, sean o no un texto. */
+  copy(from: string, to: string): void;
   remove(path: string): void;
   exists(path: string): boolean;
   list(path: string): string[];
@@ -223,12 +225,12 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     "no es texto": p => `${p} no es un archivo de texto`, otro: p => `no se pudo usar ${p}`
   };
   /** Hace algo con un archivo. Si no se puede, es una falla que el programa atiende. */
-  const file = <T>(path: string, l: number, work: (files: Files) => T): T => {
+  const file = <T>(l: number, work: (files: Files) => T): T => {
     if (!host.files) return missing("archivos", l);
     try {
       return work(host.files);
     } catch (error) {
-      if (error instanceof FileProblem) throw new NovaFailure(TROUBLES[error.trouble](JSON.stringify(path)));
+      if (error instanceof FileProblem) throw new NovaFailure(TROUBLES[error.trouble](JSON.stringify(error.path)));
       throw error;
     }
   };
@@ -249,7 +251,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       if (!k.changed) continue;
       const now = k.get();
       try {
-        file(k.path, k.l, files => files.write(k.path, `${toJson(now, 0)}\n`));
+        file(k.l, files => files.write(k.path, `${toJson(now, 0)}\n`));
       } catch (error) {
         if (error instanceof NovaFailure) fail("N409", `no se pudo guardar: ${error.message}`, locations[k.l], "la carpeta tiene que existir y permitir escribir");
         throw error;
@@ -269,7 +271,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       if (!host.files.exists(path)) value = initial();
       else {
         try {
-          value = read(() => fromJson(file(path, l, files => files.read(path)), shape, dict));
+          value = read(() => fromJson(file(l, files => files.read(path)), shape, dict));
         } catch (error) {
           if (!(error instanceof NovaFailure)) throw error;
           fail("N409", `no se pudo leer ${JSON.stringify(path)}: ${error.message}`, locations[l], "corregí el archivo, o borralo para empezar de cero; si agregaste un campo, dale un valor por defecto");
@@ -280,13 +282,14 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     },
     toJson: (value: Value, level?: number) => toJson(value, level),
     fromJson: (text: string, shape: Shape) => read(() => fromJson(text, shape, dict)),
-    readFile: (path: string, l: number) => file(path, l, files => files.read(path).replace(/^\uFEFF/, "")),
-    writeFile: (path: string, text: string, l: number) => file(path, l, files => files.write(path, text)),
-    appendFile: (path: string, text: string, l: number) => file(path, l, files => files.append(path, text)),
-    removeFile: (path: string, l: number) => file(path, l, files => files.remove(path)),
-    exists: (path: string, l: number) => file(path, l, files => files.exists(path)),
-    listFolder: (path: string, l: number): Value[] => file(path, l, files => files.list(path)).sort(order),
-    makeFolder: (path: string, l: number) => file(path, l, files => files.makeFolder(path)),
+    readFile: (path: string, l: number) => file(l, files => files.read(path).replace(/^\uFEFF/, "")),
+    writeFile: (path: string, text: string, l: number) => file(l, files => files.write(path, text)),
+    appendFile: (path: string, text: string, l: number) => file(l, files => files.append(path, text)),
+    copyFile: (from: string, to: string, l: number) => file(l, files => files.copy(from, to)),
+    removeFile: (path: string, l: number) => file(l, files => files.remove(path)),
+    exists: (path: string, l: number) => file(l, files => files.exists(path)),
+    listFolder: (path: string, l: number): Value[] => file(l, files => files.list(path)).sort(order),
+    makeFolder: (path: string, l: number) => file(l, files => files.makeFolder(path)),
     args: (): Value[] => [...host.args ?? []],
     env: (name: string) => host.env?.(name) ?? null,
     wait(seconds: number, l: number) {

@@ -475,6 +475,7 @@ class Compiler {
       case "leer_archivo": return `$.readFile(${all}, ${l})`;
       case "escribir_archivo": return `$.writeFile(${all}, ${l})`;
       case "agregar_a_archivo": return `$.appendFile(${all}, ${l})`;
+      case "copiar_archivo": return `$.copyFile(${all}, ${l})`;
       case "borrar_archivo": return `$.removeFile(${all}, ${l})`;
       case "existe": return `$.exists(${all}, ${l})`;
       case "listar_carpeta": return `$.listFolder(${all}, ${l})`;

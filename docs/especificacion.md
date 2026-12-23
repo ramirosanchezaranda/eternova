@@ -1559,6 +1559,7 @@ mostrar de_json("1") como entero
 | `leer_archivo(ruta)` | Devuelve el texto. Saca la marca inicial (BOM) si la tiene |
 | `escribir_archivo(ruta, contenido)` | Lo crea o lo reemplaza entero. Si algo falla, el anterior queda intacto |
 | `agregar_a_archivo(ruta, contenido)` | Agrega al final; si no existe, lo crea |
+| `copiar_archivo(desde, hasta)` | Copia cualquier archivo, no solo los de texto. Si `hasta` ya existe, lo reemplaza |
 | `borrar_archivo(ruta)` | Lo borra |
 | `existe(ruta)` | Un booleano. También con carpetas. No falla |
 | `listar_carpeta(ruta)` | Los nombres de lo que hay adentro, ordenados como en `ordenar` |
@@ -2033,8 +2034,6 @@ Un formulario con `enctype="multipart/form-data"` puede traer archivos. Llegan e
 - Un campo de archivo sin elegir no llega.
 - Hasta 20 MB y 20 archivos por pedido, y 200 MB entre todos los pedidos a la vez. Si se pasa: 413 o 503.
 - El destino lo elige el programa. Usar `archivo.nombre` como destino deja que un visitante pise archivos.
-
-`usar copiar_archivo de "archivos"`: `copiar_archivo(desde, hasta)` copia cualquier archivo, no solo los de texto. Puede fallar.
 
 ```nova pedido: POST /subir nota=hola&foto=<gato.txt>miau
 usar archivo_de, guardar_subido de "web"

@@ -386,22 +386,31 @@ fn attempt<X>(path: &T, folder: bool, work: impl FnOnce(&str) -> io::Result<X>) 
     }))
 }
 fn read_file(path: &T) -> Result<T, T> { attempt(path, false, |p| std::fs::read_to_string(p).map(T::new)) }
-fn write_file(path: &T, text: &T) -> Result<(), T> {
-    attempt(path, false, |p| {
-        let draft = format!("{}.nuevo", p);
+/// Escribe al lado y después reemplaza: si algo sale mal, el archivo queda como estaba.
+fn rewrite(path: &str, fill: impl FnOnce(&mut std::fs::File) -> io::Result<()>) -> io::Result<()> {
+    let draft = format!("{}.nuevo", path);
+    let work = || {
         let mut file = std::fs::File::create(&draft)?;
-        file.write_all(text.s().as_bytes())?;
+        fill(&mut file)?;
         file.sync_all()?;
         drop(file);
         // En Windows, un antivirus puede tener tomado el archivo viejo un instante: 5 es "acceso denegado" y 32, "en uso".
         for _ in 1..if cfg!(windows) { 10 } else { 1 } {
-            match std::fs::rename(&draft, p) {
+            match std::fs::rename(&draft, path) {
                 Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) => std::thread::sleep(std::time::Duration::from_millis(20)),
                 result => return result,
             }
         }
-        std::fs::rename(&draft, p)
-    })
+        std::fs::rename(&draft, path)
+    };
+    let result = work();
+    if result.is_err() { let _ = std::fs::remove_file(&draft); }
+    result
+}
+fn write_file(path: &T, text: &T) -> Result<(), T> { attempt(path, false, |p| rewrite(p, |file| file.write_all(text.s().as_bytes()))) }
+fn copy_file(from: &T, to: &T) -> Result<(), T> {
+    let mut source = attempt(from, false, |p| std::fs::File::open(p))?;
+    attempt(to, false, |p| rewrite(p, |file| io::copy(&mut source, file).map(|_| ())))
 }
 fn append_file(path: &T, text: &T) -> Result<(), T> {
     attempt(path, false, |p| std::fs::OpenOptions::new().append(true).create(true).open(p)?.write_all(text.s().as_bytes()))

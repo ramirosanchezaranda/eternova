@@ -1,6 +1,6 @@
 import { scryptSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Diagnostic } from "./diagnostics.js";
 import { FileProblem, type Files, type Host, type Reply, type Server } from "./runtime/runtime.js";
@@ -50,12 +50,30 @@ export function replaceFile(from: string, to: string, rename: (from: string, to:
 /** Hace algo con un archivo y traduce los problemas del sistema. */
 function attempt<T>(path: string, work: () => T, folder = false): T {
   try {
-    if (!folder && statSync(path, { throwIfNoEntry: false })?.isDirectory()) throw new FileProblem("carpeta");
+    if (!folder && statSync(path, { throwIfNoEntry: false })?.isDirectory()) throw new FileProblem("carpeta", path);
     return work();
   } catch (error) {
     if (error instanceof FileProblem) throw error;
     const { code } = error as NodeJS.ErrnoException;
-    throw new FileProblem(code === "ENOENT" ? "no existe" : code === "EACCES" || code === "EPERM" ? "sin permiso" : "otro");
+    throw new FileProblem(code === "ENOENT" ? "no existe" : code === "EACCES" || code === "EPERM" ? "sin permiso" : "otro", path);
+  }
+}
+
+/** Escribe al lado y después reemplaza: si algo sale mal, el archivo queda como estaba. */
+function rewrite(path: string, fill: (file: number) => void): void {
+  const draft = `${path}.nuevo`;
+  try {
+    const file = openSync(draft, "w");
+    try {
+      fill(file);
+      fsyncSync(file);
+    } finally {
+      closeSync(file);
+    }
+    replaceFile(draft, path);
+  } catch (error) {
+    rmSync(draft, { force: true });
+    throw error;
   }
 }
 
@@ -64,22 +82,23 @@ const files: Files = {
     try {
       return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(path));
     } catch (error) {
-      if (error instanceof TypeError) throw new FileProblem("no es texto");
+      if (error instanceof TypeError) throw new FileProblem("no es texto", path);
       throw error;
     }
   }),
-  write: (path, text) => attempt(path, () => {
-    const draft = `${path}.nuevo`;
-    const file = openSync(draft, "w");
-    try {
-      writeSync(file, text);
-      fsyncSync(file);
-    } finally {
-      closeSync(file);
-    }
-    replaceFile(draft, path);
-  }),
+  write: (path, text) => attempt(path, () => rewrite(path, file => writeFileSync(file, text))),
   append: (path, text) => attempt(path, () => appendFileSync(path, text)),
+  copy(from, to) {
+    const source = attempt(from, () => openSync(from, "r"));
+    try {
+      const chunk = Buffer.alloc(1 << 16);
+      attempt(to, () => rewrite(to, file => {
+        for (let count; (count = readSync(source, chunk)) > 0;) writeFileSync(file, chunk.subarray(0, count));
+      }));
+    } finally {
+      closeSync(source);
+    }
+  },
   remove: path => attempt(path, () => rmSync(path)),
   exists: path => existsSync(path),
   list: path => attempt(path, () => readdirSync(path), true),

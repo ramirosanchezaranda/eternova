@@ -655,6 +655,7 @@ class NativeCompiler {
       case "leer_archivo": return this.attended(`read_file(${text()}).map(|t| if let Some(s) = t.s().strip_prefix('\u{feff}') { T::new(s.to_string()) } else { t })`);
       case "escribir_archivo": return this.attended(`write_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
       case "agregar_a_archivo": return this.attended(`append_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
+      case "copiar_archivo": return this.attended(`copy_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
       case "borrar_archivo": return this.attended(`remove_file(${text()})`);
       case "existe": return `exists(${text()})`;
       case "listar_carpeta": return this.attended(`list_folder(${text()})`);

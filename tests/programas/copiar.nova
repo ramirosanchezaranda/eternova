@@ -1,0 +1,25 @@
+# copiar_archivo sirve con cualquier archivo, y no deja nada a medias.
+usar copiar_archivo, crear_carpeta, escribir_archivo, leer_archivo, listar_carpeta de "archivos"
+
+acción probar(desde: texto, hasta: texto):
+  intentar:
+    copiar_archivo(desde, hasta)
+    mostrar leer_archivo(hasta)
+  si falla motivo:
+    mostrar motivo
+
+intentar:
+  escribir_archivo("a.txt", "ñ🙂")
+  escribir_archivo("b.txt", "esto se reemplaza entero")
+  crear_carpeta("carpeta")
+si falla motivo:
+  mostrar motivo
+
+probar("a.txt", "b.txt")
+probar("a.txt", "a.txt")
+probar("a.txt", "carpeta/a.txt")
+probar("nada.txt", "c.txt")
+probar("a.txt", "nada/c.txt")
+probar("carpeta", "c.txt")
+probar("a.txt", "carpeta")
+mostrar listar_carpeta(".") si falla []

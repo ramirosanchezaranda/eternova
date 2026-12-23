@@ -66,6 +66,7 @@ export const BUILTINS: Record<string, Builtin> = {
   leer_archivo: { name: "leer_archivo", from: "archivos", params: ["texto"], returns: "texto", fails: true },
   escribir_archivo: { name: "escribir_archivo", from: "archivos", params: ["texto", "texto"], returns: "nada", fails: true },
   agregar_a_archivo: { name: "agregar_a_archivo", from: "archivos", params: ["texto", "texto"], returns: "nada", fails: true },
+  copiar_archivo: { name: "copiar_archivo", from: "archivos", params: ["texto", "texto"], returns: "nada", fails: true },
   borrar_archivo: { name: "borrar_archivo", from: "archivos", params: ["texto"], returns: "nada", fails: true },
   existe: { name: "existe", from: "archivos", params: ["texto"], returns: "booleano" },
   listar_carpeta: { name: "listar_carpeta", from: "archivos", params: ["texto"], returns: { list: "texto" }, fails: true },

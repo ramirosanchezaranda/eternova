@@ -389,7 +389,7 @@ class NativeCompiler {
         return;
       }
       case "Expression": this.out.push(`${this.value(s.value, scope)};`); return;
-      case "Listen": this.out.push(`let x = ${this.value(s.port, scope)};`, `serve(g, x, ${this.at(s.location)});`); return;
+      case "Listen": this.out.push(`let x = ${this.value(s.port, scope)};`, `let y = ${s.address ? this.value(s.address, scope) : 'T::S("127.0.0.1")'};`, `serve(g, x, &y, ${this.at(s.location)});`); return;
       case "Publish": this.out.push(`g.published = publish(${this.value(s.folder, scope)}, ${this.at(s.location)});`); return;
       case "Allow": this.out.push(`let x = ${this.value(s.origin, scope)};`, `allow(&mut g.allowed, x, ${this.at(s.location)});`); return;
       case "Action": case "Struct": case "Union": return;

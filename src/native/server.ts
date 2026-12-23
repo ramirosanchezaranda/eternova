@@ -88,15 +88,23 @@ fn new_folder() -> io::Result<std::path::PathBuf> {
     unreachable!()
 }
 
-/// Solo escucha en esta máquina: para publicar una web hace falta adelante un servidor con HTTPS.
-fn serve(g: &mut G, port: i64, l: usize) {
+/// Para publicar una web en internet hace falta adelante un servidor con HTTPS.
+fn serve(g: &mut G, port: i64, address: &T, l: usize) {
     if port < 1 || port > 65535 { fail("N407", &format!("el puerto {} no existe", port), l, "van de 1 a 65535; para probar se suele usar 3000") }
-    let listener = TcpListener::bind(("127.0.0.1", port as u16)).unwrap_or_else(|e| fail("N407", &match e.kind() {
-        io::ErrorKind::AddrInUse => format!("el puerto {} ya está en uso", port),
-        io::ErrorKind::PermissionDenied => format!("no hay permiso para usar el puerto {}", port),
-        _ => format!("no se pudo abrir el puerto {}: {}", port, e),
-    }, l, "elegí otro puerto, o cerrá el programa que lo está usando"));
-    write_out(&format!("Escuchando en http://localhost:{}\n", port));
+    let Ok(ip) = address.s().parse::<std::net::IpAddr>() else {
+        fail("N407", &format!("{} no es una dirección", shown(address, true)), l, "se escribe \"127.0.0.1\", que atiende solo a esta computadora, o \"0.0.0.0\", que atiende a toda la red")
+    };
+    let listener = TcpListener::bind((ip, port as u16)).unwrap_or_else(|e| {
+        // 97, 47 y 10047 son "acá no hay IPv6", en Linux, Mac y Windows.
+        if e.kind() == io::ErrorKind::AddrNotAvailable || matches!(e.raw_os_error(), Some(97 | 47 | 10047)) { fail("N407", &format!("la dirección \"{}\" no es de esta computadora", address.s()), l, "con \"0.0.0.0\" atiende en todas las que tenga") }
+        fail("N407", &match e.kind() {
+            io::ErrorKind::AddrInUse => format!("el puerto {} ya está en uso", port),
+            io::ErrorKind::PermissionDenied => format!("no hay permiso para usar el puerto {}", port),
+            _ => format!("no se pudo abrir el puerto {}", port),
+        }, l, "elegí otro puerto, o cerrá el programa que lo está usando")
+    });
+    let name = if address.s() == "127.0.0.1" { "localhost".to_string() } else if ip.is_ipv6() { format!("[{}]", address.s()) } else { address.s().to_string() };
+    write_out(&format!("Escuchando en http://{}:{}\n", name, port));
     flush();
     SERVING.store(true, Ordering::Relaxed);
     accept(listener, Arc::new(Program(Mutex::new(g), l)));

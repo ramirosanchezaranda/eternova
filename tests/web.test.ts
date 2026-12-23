@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { build, load, type Server } from "../src/index.js";
+import { build, load, NovaError, type Server } from "../src/index.js";
 import { program, run, start, visit as visitServer, type Visit } from "./ayuda.js";
 
 const html = (...lines: string[]) => {
@@ -338,4 +338,43 @@ describe("permitir otra web", () => {
     ["en un bloque", ["si verdadero:", '  permitir "*"', ...routes.slice(4)], "N202@2"], ["algo que no es un texto", ["permitir 5", ...routes.slice(4)], "N303@1"],
     ["sin escuchar", ['permitir "*"'], "N207@1"], ["sin rutas", ['permitir "*"', "escuchar 3000"], "N207@2"], ["con paréntesis", ['permitir("*")', ...routes.slice(4)], "N301@1"]
   ])("%s", (_, lines, expected) => expect(errors(...lines)).toEqual([expected]));
+});
+
+describe("escuchar en la red", () => {
+  const show = start(program('usar archivo, Cookie, página, redirigir de "web"', 'atender "GET /ip" con p:', '  devolver archivo("text/plain", p.ip)', 'atender "GET /cookie":', '  dato r = redirigir("/")', '  cambiar r.cookies["a"] a Cookie(valor: "1", segundos: 9)', "  devolver r", 'escuchar 3000 en "0.0.0.0"'));
+  it.each([
+    ["127.0.0.1", "9.9.9.9"], ["127.5.5.5", "9.9.9.9"], ["10.0.0.1", "9.9.9.9"], ["172.16.0.1", "9.9.9.9"], ["172.31.0.2", "9.9.9.9"], ["192.168.1.5", "9.9.9.9"], ["::ffff:192.168.1.5", "9.9.9.9"], ["fd00::1", "9.9.9.9"], ["fc00::1", "9.9.9.9"], ["fe80::1", "9.9.9.9"], ["::1", "9.9.9.9"],
+    ["8.8.8.8", "8.8.8.8"], ["172.15.0.1", "172.15.0.1"], ["172.32.0.1", "172.32.0.1"], ["192.169.0.1", "192.169.0.1"], ["2001:db8::1", "2001:db8::1"], ["::ffff:8.8.8.8", "8.8.8.8"], ["", ""]
+  ])("si conecta %s, el visitante es %s", (ip, seen) => {
+    expect(show.visit("GET /ip", { ip, headers: { "x-forwarded-for": "1.1.1.1, 9.9.9.9" } }).body).toBe(seen);
+  });
+  it("sin proxy, el visitante es quien conecta", () => {
+    expect(show.visit("GET /ip", { ip: "192.168.1.5" }).body).toBe("192.168.1.5");
+    expect(show.visit("GET /ip", { ip: "::ffff:192.168.1.5" }).body).toBe("192.168.1.5");
+  });
+  it.each<[Record<string, string>, boolean, string?]>([
+    [{ host: "localhost:3000" }, false], [{ host: "LOCALHOST" }, false], [{ host: "app.localhost:3000" }, false], [{ host: "127.0.0.1:3000" }, false], [{ host: "192.168.0.5:3000" }, false], [{ host: "10.1.2.3" }, false], [{ host: "[::1]:3000" }, false], [{ host: "[fd00::5]" }, false],
+    [{ host: "casa.local" }, false], [{ host: "Casa.local:3000" }, false], [{ host: "mi-web.com" }, true], [{ host: "10.com" }, true], [{ host: "192.168.0.5.malo.com" }, true], [{ host: "fdj.fr" }, true], [{ host: "8.8.8.8:3000" }, true], [{ host: "[2001:db8::1]" }, true], [{ host: "local" }, true], [{ host: "" }, true],
+    [{ host: "mi-web.com", "x-forwarded-proto": "http" }, false], [{ host: "192.168.0.5", "x-forwarded-proto": "https" }, true], [{ host: "localhost", "x-forwarded-proto": "HTTPS" }, true],
+    [{ host: "mi-web.com", "x-forwarded-proto": "http" }, true, "8.8.8.8"], [{ host: "192.168.0.5", "x-forwarded-proto": "https" }, false, "8.8.8.8"]
+  ])("la cookie, con %j: Secure %s", (headers, secure, ip) => {
+    expect(show.visit("GET /cookie", { headers, ip }).header("set-cookie")!.includes("; Secure")).toBe(secure);
+  });
+
+  const web = ['atender "GET /":', '  devolver html ""'];
+  const address = (listen: string, ...before: string[]) => {
+    let server: Server | undefined;
+    const { program: made, diagnostics } = build(program(...before, ...web, listen), "p.nova");
+    if (!made) return diagnostics.map(d => d.code).join();
+    try { made.run({ print() {}, serve: s => { server = s; } }); } catch (error) { return (error as NovaError).diagnostic.message; }
+    return `${server!.address} ${server!.port}`;
+  };
+  it("dónde escucha", () => {
+    expect(address("escuchar 3000")).toBe("127.0.0.1 3000");
+    expect(address('escuchar 3000 en "0.0.0.0"')).toBe("0.0.0.0 3000");
+    expect(address("escuchar puerto + 1 en dirección", "fijo puerto = 8000", 'fijo dirección = "::1"')).toBe("::1 8001");
+    for (const wrong of ["hola", "localhost", "", "1.2.3", "1.2.3.4.5", "256.1.1.1", "01.2.3.4", "1.2.3.4:80", "::g", "1::2::3", "[::1]", " 127.0.0.1"]) expect(address(`escuchar 3000 en ${JSON.stringify(wrong)}`)).toBe(`${JSON.stringify(wrong)} no es una dirección`);
+    expect(address("escuchar 3000 en 80")).toBe("N303");
+    expect(address("escuchar 3000 en")).toBe("N201");
+  });
 });

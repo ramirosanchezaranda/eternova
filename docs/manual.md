@@ -2039,10 +2039,25 @@ const datos = await respuesta.json();
 - **Las cookies no viajan entre webs.** Por eso el front guarda el código que le dieron al ingresar, y lo manda en `Authorization`.
 - Si el front lo entrega el mismo programa, con `publicar "dist"`, no hace falta permitir nada.
 
+### Verla desde otro aparato
+
+`escuchar 3000` atiende solo a tu computadora. Para entrar desde el celular, o desde afuera de un contenedor, hay que decir que atienda a toda la red:
+
+```nova
+atender "GET /":
+  devolver html "<h1>Hola</h1>"
+
+escuchar 3000 en "0.0.0.0"
+```
+
+En el celular se abre con la dirección de tu computadora en la red de tu casa, por ejemplo `http://192.168.0.5:3000`. En Windows la muestra el comando `ipconfig`, y en Linux, `hostname -I`.
+
+### Seguridad y límites
+
 **Lo que ya viene resuelto:**
 
 - Un formulario enviado desde otra web se rechaza, salvo que esté permitida.
-- Las cookies no se pueden leer con JavaScript y, fuera de tu computadora, solo viajan por HTTPS.
+- Las cookies no se pueden leer con JavaScript y, salvo en tu computadora o en la red de tu casa, solo viajan por HTTPS.
 - `redirigir` no puede sacar a nadie a otra web.
 - Si una ruta falla, el visitante ve una página de error y el servidor sigue. El detalle aparece solo en la terminal.
 

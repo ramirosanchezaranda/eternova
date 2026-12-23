@@ -408,6 +408,7 @@ class Checker {
       case "Expression": this.expression(s.value, scope); break;
       case "Listen": {
         this.assign("entero", s.port, scope, "el puerto es un número, por ejemplo 3000");
+        if (s.address) this.assign("texto", s.address, scope, 'la dirección es un texto, por ejemplo "0.0.0.0"');
         const { body } = this.module.ast;
         const last = body.findLast(other => other.kind !== "Action" && other.kind !== "Struct" && other.kind !== "Union");
         if (this.module !== this.main) this.report("N207", "solo el programa principal puede escuchar", s.location, "sacalo de este archivo y ponelo al final del principal");

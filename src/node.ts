@@ -160,8 +160,8 @@ function readLine(): string | undefined {
   }
 }
 
-/** Solo escucha en esta máquina: para publicar una web hace falta adelante un servidor con HTTPS. */
-function serve({ port, handle, reject, failure }: Server, report: (problem: Diagnostic) => void, print: (line: string) => void): void {
+/** Para publicar una web en internet hace falta adelante un servidor con HTTPS. */
+function serve({ port, address, handle, reject, failure }: Server, report: (problem: Diagnostic) => void, print: (line: string) => void): void {
   const options = { maxHeaderSize: 16_384, headersTimeout: 10_000, requestTimeout: 240_000, keepAliveTimeout: 5_000, connectionsCheckingInterval: 1_000 };
   const server = createServer(options, async (req, res) => {
     const headers: [string, string][] = [];
@@ -188,12 +188,13 @@ function serve({ port, handle, reject, failure }: Server, report: (problem: Diag
   server.maxConnections = 256;
   server.timeout = 30_000; // un visitante que dejó de leer no ocupa su lugar para siempre
   server.on("error", (error: NodeJS.ErrnoException) => {
-    const reason = error.code === "EADDRINUSE" ? `el puerto ${port} ya está en uso`
-      : error.code === "EACCES" ? `no hay permiso para usar el puerto ${port}` : `no se pudo abrir el puerto ${port}: ${error.message}`;
-    report(failure(reason).diagnostic);
+    const problem = ["EADDRNOTAVAIL", "EAFNOSUPPORT"].includes(error.code!) ? failure(`la dirección "${address}" no es de esta computadora`, 'con "0.0.0.0" atiende en todas las que tenga')
+      : failure(error.code === "EADDRINUSE" ? `el puerto ${port} ya está en uso` : error.code === "EACCES" ? `no hay permiso para usar el puerto ${port}` : `no se pudo abrir el puerto ${port}`);
+    report(problem.diagnostic);
     process.exitCode = 1;
   });
-  server.listen(port, "127.0.0.1", () => print(`Escuchando en http://localhost:${port}`));
+  const name = address === "127.0.0.1" ? "localhost" : address.includes(":") ? `[${address}]` : address;
+  server.listen(port, address, () => print(`Escuchando en http://${name}:${port}`));
 }
 
 let arriving = 0;

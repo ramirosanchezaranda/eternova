@@ -145,11 +145,19 @@ acción _leer(crudo: _Crudo) devuelve _Lectura:
     si no contiene(formulario, c.nombre):
       cambiar formulario[c.nombre] a c.valor
 
-  # Detrás de un proxy, la dirección del visitante es la última que el proxy agregó.
+  # Detrás de un proxy, él dice de dónde viene el visitante y si usa HTTPS. Se le cree solo a quien conecta
+  # desde una red privada, que es donde está un proxy: así un visitante no puede inventar su dirección.
   dato ip = crudo.ip
-  si hay saltos = cabeceras["x-forwarded-for"]:
-    fijo lista = separar(saltos, ",")
-    cambiar ip a recortar(lista[largo(lista) - 1])
+  si empieza_con(ip, "::ffff:"):
+    cambiar ip a tramo(ip, 7, largo(ip))
+  dato seguro = no _es_local(cabeceras["host"] si falta "")
+  si _es_privada(ip):
+    fijo protocolo = _último(cabeceras["x-forwarded-proto"] si falta "")
+    fijo visitante = _último(cabeceras["x-forwarded-for"] si falta "")
+    si protocolo != "":
+      cambiar seguro a minúsculas(protocolo) != "http"
+    si visitante != "":
+      cambiar ip a visitante
 
   # El navegador dice de qué web viene el pedido. Lo que depende de eso lleva "Vary", para que nadie guarde una copia y se la dé a otra.
   fijo origen = cabeceras["origin"] si falta ""
@@ -171,7 +179,7 @@ acción _leer(crudo: _Crudo) devuelve _Lectura:
   si método == "HEAD":
     cambiar método a "GET"
   fijo pedido = Pedido(método: método, ruta: "/" + unir(partes, "/"), consulta: _leer_campos(unir(trozos, "?")), formulario: formulario, cookies: _leer_cookies(cabeceras["cookie"] si falta ""), cabeceras: cabeceras, cuerpo: crudo.cuerpo, ip: ip, archivos: crudo.subidos)
-  devolver _Lectura(pedido: pedido, partes: partes, seguro: no _es_local(cabeceras["host"] si falta ""), rechazo: rechazo, permiso: permiso)
+  devolver _Lectura(pedido: pedido, partes: partes, seguro: seguro, rechazo: rechazo, permiso: permiso)
 
 # nombre=Ana+Paz&edad=30
 acción _leer_campos(texto: texto) devuelve diccionario de texto a texto:
@@ -206,9 +214,30 @@ acción _viene_de_otra_web(método: texto, cabeceras: diccionario de texto a tex
     devolver largo(lados) != 2 o lados[1] != (cabeceras["host"] si falta "")
   devolver falso
 
+# "1.1.1.1, 2.2.2.2": cada proxy agrega lo suyo al final.
+acción _último(lista: texto) devuelve texto:
+  fijo partes = separar(lista, ",")
+  devolver recortar(partes[largo(partes) - 1])
+
+# ¿Esta web se usa sin salir a internet? Ahí no suele haber HTTPS.
 acción _es_local(host: texto) devuelve booleano:
-  fijo nombre = separar(host, ":")[0]
-  devolver nombre == "localhost" o nombre == "127.0.0.1"
+  dato nombre = minúsculas(host)
+  si empieza_con(nombre, "["):
+    cambiar nombre a separar(tramo(nombre, 1, largo(nombre)), "]")[0]
+  si no:
+    cambiar nombre a separar(nombre, ":")[0]
+  devolver nombre == "localhost" o termina_con(nombre, ".localhost") o termina_con(nombre, ".local") o _es_privada(nombre)
+
+# Las direcciones de una casa, una oficina o un contenedor: desde internet no se llega a ellas.
+acción _es_privada(ip: texto) devuelve booleano:
+  si contiene(ip, ":"):
+    devolver ip == "::1" o empieza_con(ip, "fc") o empieza_con(ip, "fd") o empieza_con(ip, "fe80:")
+  dato n: lista de entero = []
+  por cada parte en separar(ip, "."):
+    agregar (entero(parte) si falla -1) a n
+  si largo(n) != 4 o contiene(n, -1):
+    devolver falso
+  devolver n[0] == 127 o n[0] == 10 o (n[0] == 192 y n[1] == 168) o (n[0] == 172 y n[1] >= 16 y n[1] <= 31)
 
 # Compara la ruta pedida con una de "atender". Devuelve las partes que cambian, o nada si no es esa.
 acción _coincide(partes: lista de texto, modelo: lista de opcional texto) devuelve opcional lista de texto:

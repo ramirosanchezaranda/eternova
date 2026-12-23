@@ -1,0 +1,13 @@
+# Atiende a toda la red. Los pedidos están en tests/nativo.ts.
+usar archivo, redirigir, Cookie de "web"
+
+atender "GET /ip" con pedido:
+  devolver archivo("text/plain", pedido.ip)
+
+atender "GET /cookie":
+  dato r = redirigir("/")
+  cambiar r.cookies["a"] a Cookie(valor: "1", segundos: 9)
+  devolver r
+
+fijo dirección = "0.0.0.0"
+escuchar 3000 en dirección

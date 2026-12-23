@@ -126,7 +126,7 @@ export type Statement =
   | (Base & { kind: "Break" | "Continue" })
   | (Base & { kind: "Match"; value: Expression; cases: CaseNode[]; otherwise?: Statement[] })
   | (Base & { kind: "Expression"; value: Expression })
-  | (Base & { kind: "Listen"; port: Expression })
+  | (Base & { kind: "Listen"; port: Expression; /** escuchar 3000 en "0.0.0.0" */ address?: Expression })
   | (Base & { kind: "Publish"; folder: Expression })
   | (Base & { kind: "Allow"; origin: Expression })
   | ActionNode

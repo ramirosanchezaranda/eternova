@@ -79,9 +79,9 @@ export async function tryNative(example: Example): Promise<Outcome> {
     const compiled = await launch("rustc", ["--edition", "2021", "-C", "debuginfo=0", "-o", "p.exe", "p.rs"], folder);
     if (compiled.status !== 0) return { ok: false, wanted: "que rustc lo acepte", got: compiled.err.slice(0, 700) };
     const listens = /^escuchar /m.test(source);
-    const { out, err } = await launch(join(folder, "p.exe"), [], folder, answers.map(a => `${a}\n`).join(""), listens ? async () => {
+    const { out, err } = await launch(join(folder, "p.exe"), [], folder, answers.map(a => `${a}\n`).join(""), listens ? async at => {
       const [method, target] = (request?.route ?? "GET /").split(" ");
-      const reply = await fetch(`http://localhost:${port}${target}`, { method, ...payload(request ?? {}), redirect: "manual" });
+      const reply = await fetch(`http://127.0.0.1:${at}${target}`, { method, ...payload(request ?? {}), redirect: "manual" });
       return reply.text();
     } : undefined);
     // Las preguntas quedan pegadas a lo que sigue: en los ejemplos no se muestran.
@@ -93,16 +93,17 @@ export async function tryNative(example: Example): Promise<Outcome> {
   }
 }
 
-/** Ejecuta un programa. Si se pasa "visit", espera a que escuche, lo visita y lo cierra. */
-function launch(command: string, args: string[], cwd: string, input = "", visit?: () => Promise<string>) {
+/** Ejecuta un programa. Si se pasa "visit", espera a que escuche, lo visita en su puerto y lo cierra. */
+function launch(command: string, args: string[], cwd: string, input = "", visit?: (port: string) => Promise<string>) {
   return new Promise<{ status: number | null; out: string; err: string }>((done, fail) => {
     const child = spawn(command, args, { cwd });
     let [out, err, reply, visited] = ["", "", "", false];
     child.stdout.setEncoding("utf8").on("data", d => {
       out += d;
-      if (!visit || visited || !out.includes("Escuchando")) return;
+      const at = out.match(/^Escuchando en \S+:(\d+)$/m)?.[1];
+      if (!visit || visited || !at) return;
       visited = true;
-      visit().then(text => { reply = text; }, fail).finally(() => child.kill());
+      visit(at).then(text => { reply = text; }, fail).finally(() => child.kill());
     });
     child.stderr.setEncoding("utf8").on("data", d => { err += d; });
     child.stdin.on("error", () => {});

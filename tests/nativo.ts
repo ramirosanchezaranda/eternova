@@ -8,7 +8,7 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { createServer, connect, type AddressInfo } from "node:net";
-import { availableParallelism, tmpdir } from "node:os";
+import { availableParallelism, networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EXPLANATIONS } from "../src/explain.js";
@@ -116,9 +116,9 @@ const freePort = () => new Promise<number>(done => {
 });
 
 /** Manda bytes y devuelve la respuesta entera, sin lo que cambia de una vez a otra. Cada letra es un byte: así se nota cualquier diferencia. */
-const send = (port: number, request: string, body: string | Uint8Array = "") => new Promise<string>((done, fail) => {
+const send = (port: number, request: string, body: string | Uint8Array = "", host = "127.0.0.1") => new Promise<string>((done, fail) => {
   let reply = "";
-  const socket = connect(port, "127.0.0.1", () => { socket.write(request); socket.write(body); });
+  const socket = connect(port, host, () => { socket.write(request); socket.write(body); });
   socket.setEncoding("latin1").on("data", d => { reply += d; }).on("error", fail).on("close", () => {
     const [head, ...body] = reply.split("\r\n\r\n");
     const [status, ...headers] = head.split("\r\n");
@@ -127,7 +127,7 @@ const send = (port: number, request: string, body: string | Uint8Array = "") => 
 });
 
 /** "broken": pedidos mal hechos, que Node rechaza con una página propia. Alcanza con que el estado sea el mismo. */
-interface Step { route: string; headers?: Record<string, string>; form?: string; body?: string | Uint8Array; version?: string; broken?: boolean }
+interface Step { route: string; headers?: Record<string, string>; form?: string; body?: string | Uint8Array; version?: string; broken?: boolean; /** Por qué dirección se conecta. */ by?: string }
 /** "more" hace algo más con cada servidor, y tiene que dar "wanted" en los dos. Recibe además la carpeta de temporales. */
 async function compareServer(c: Case, steps: Step[], more?: (port: number, temporary: string) => Promise<string>, wanted?: string): Promise<void> {
   const [mine, theirs] = [await freePort(), await freePort()];
@@ -159,11 +159,11 @@ async function compareServer(c: Case, steps: Step[], more?: (port: number, tempo
   try {
     for (let i = 0; i < 200 && !(cliShown.text.includes("Escuchando") && nativeShown.text.includes("Escuchando")); i++) await new Promise(r => setTimeout(r, 50));
     const cookies = ["", ""];
-    for (const { route, headers = {}, form, body, version = "HTTP/1.1", broken } of steps) {
+    for (const { route, headers = {}, form, body, version = "HTTP/1.1", broken, by } of steps) {
       const replies = await Promise.all([mine, theirs].map((port, side) => {
         const all: Record<string, string> = { Host: "localhost:3000", Connection: "close", ...(cookies[side] && { Cookie: cookies[side] }), ...(form !== undefined && { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": String(Buffer.byteLength(form)) }), ...(body !== undefined && { "Content-Length": String(Buffer.byteLength(body)) }), ...headers };
         const lines = Object.entries(all).filter(([, v]) => v !== "-").map(([k, v]) => `${k}: ${v}\r\n`).join("");
-        return send(port, `${route} ${version}\r\n${lines}\r\n`, form ?? body).then(reply => broken ? reply.split("\n")[0] : reply);
+        return send(port, `${route} ${version}\r\n${lines}\r\n`, form ?? body, by).then(reply => broken ? reply.split("\n")[0] : reply);
       }));
       checked++;
       if (replies[0] !== replies[1]) differ(`${c.name}: ${route}`, JSON.stringify({ headers, form }), ...replies.map(r => Buffer.from(r, "latin1").toString().slice(0, 3000)) as [string, string]);
@@ -177,7 +177,7 @@ async function compareServer(c: Case, steps: Step[], more?: (port: number, tempo
       checked++;
       if (a !== wanted || b !== wanted) differ(`${c.name}: además`, `se esperaba: ${wanted}`, a, b);
     }
-    const clean = (text: string) => text.replace(/localhost:\d+/, "localhost").replace(/escuchar \d+/g, "escuchar");
+    const clean = (text: string) => text.replace(/(Escuchando en \S+):\d+/, "$1").replace(/escuchar \d+/g, "escuchar");
     if (clean(cliShown.text) !== clean(nativeShown.text)) differ(`${c.name}: avisos`, "", cliShown.text, nativeShown.text);
   } finally {
     cli.kill();
@@ -290,6 +290,25 @@ await compareServer(fromDisk("./programas/web/permitir.nova"), ["http://localhos
     { route: "PUT /p/1", form: "", headers: { ...headers, "Content-Length": "1000001" } }, { route: "PUT /p/1", form: "x", headers: { ...headers, "Content-Type": "multipart/form-data" } }
   ];
 }));
+
+const lan = Object.values(networkInterfaces()).flat().find(i => i && !i.internal && i.family === "IPv4")?.address;
+await compareServer(fromDisk("./programas/web/red.nova"), ["127.0.0.1", ...(lan ? [lan] : [])].flatMap(by => ["/ip", "/cookie"].flatMap(path => [
+  {}, { Host: `${by}:3000` }, { Host: "mi-web.com", "X-Forwarded-For": "1.1.1.1, 9.9.9.9" }, { Host: "mi-web.com", "X-Forwarded-Proto": "http" }, { Host: "[::1]", "X-Forwarded-Proto": "https", "X-Forwarded-For": "" }
+].map(headers => ({ route: `GET ${path}`, headers: headers as Record<string, string>, by })))));
+
+/** Programas que no llegan a escuchar: tienen que terminar con el mismo error. */
+async function compareStart(listen: string): Promise<void> {
+  const source = `atender "GET /":\n  devolver html ""\nescuchar ${listen}`;
+  const program = await compile({ name: listen, source, answers: [] }, "inicio", 0);
+  if (!program) return;
+  writeFileSync(join(folder, "p.nova"), source);
+  const [a, b] = await Promise.all([run(process.execPath, ["--import", import.meta.resolve("tsx"), here("../src/cli.ts"), "p.nova"]), run(program, [])]);
+  if (a.status !== 1 || a.err + a.out !== b.err + b.out || a.status !== b.status) differ(`escuchar ${listen}`, "", `${a.status} ${a.out}${a.err}`, `${b.status} ${b.out}${b.err}`);
+}
+const taken = createServer().listen(0, "127.0.0.1");
+await new Promise(done => taken.once("listening", done));
+for (const listen of [String((taken.address() as AddressInfo).port), "0", "70000", ...["hola", "", "1.2.3", "256.1.1.1", "01.2.3.4", "::g", "[::1]", "9.9.9.9", "2001:db8::1"].map(a => `3000 en ${JSON.stringify(a)}`)]) await compareStart(listen);
+taken.close();
 
 /** El separador de formularios está escrito dos veces: tienen que dar lo mismo con cualquier cosa. */
 async function compareForms(): Promise<void> {

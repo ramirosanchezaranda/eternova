@@ -268,7 +268,7 @@ class Compiler {
         return;
       }
       case "Expression": this.out.push(`${this.expression(s.value, scope)};`); return;
-      case "Listen": this.out.push(`$.listen(${this.expression(s.port, scope)}, ${this.at(s.location)});`); return;
+      case "Listen": this.out.push(`$.listen(${this.expression(s.port, scope)}, ${s.address ? this.expression(s.address, scope) : '"127.0.0.1"'}, ${this.at(s.location)});`); return;
       case "Publish": this.out.push(`$.publish(${this.expression(s.folder, scope)}, ${this.at(s.location)});`); return;
       case "Allow": this.out.push(`$.allow(${this.expression(s.origin, scope)}, ${this.at(s.location)});`); return;
       case "Action": case "Struct": case "Union": return;
@@ -575,8 +575,8 @@ export function compile(modules: Module[], main: Module): Program {
 
       const listening = runtime.listening();
       if (listening) {
-        const { port, l } = listening;
-        const failure = (reason: string) => new NovaError({ code: "N407", message: reason, location: locations[l], help: "elegí otro puerto, o cerrá el programa que lo está usando" });
+        const { port, address, l } = listening;
+        const failure = (reason: string, help = "elegí otro puerto, o cerrá el programa que lo está usando") => new NovaError({ code: "N407", message: reason, location: locations[l], help });
         if (!host.serve) throw new NovaError({ code: "N407", message: "acá no se puede escuchar pedidos", location: locations[l], help: "ejecutalo desde la terminal" });
         const dispatch = dispatcherOf(modules)!;
         const temporary = (files: Part[]) => {
@@ -603,7 +603,7 @@ export function compile(modules: Module[], main: Module): Program {
         const reject = (status: number, headers: Request["headers"] = []) =>
           answer({ method: "GET", target: "/", headers: headers.filter(([name]) => ["origin", "accept", "content-type"].includes(name.toLowerCase())), body: new Uint8Array(), ip: "" }, status);
         host.serve({
-          port, reject, failure,
+          port, address, reject, failure,
           handle(request) {
             const parts = partsOf(request);
             if (typeof parts === "number") return reject(parts, request.headers);

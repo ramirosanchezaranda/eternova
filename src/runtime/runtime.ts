@@ -97,12 +97,14 @@ export interface Reply {
 /** Lo que recibe Host.serve. Los pedidos se atienden de a uno, enteros. */
 export interface Server {
   port: number;
+  /** A quién atiende: "127.0.0.1" es solo esta computadora, y "0.0.0.0", toda la red. */
+  address: string;
   /** Nada: el programa terminó con "salir", y la conexión se corta sin contestar. */
   handle(request: Request): Reply | undefined;
   /** Página para un pedido que la red ya rechazó: 400, 413... "headers" son las que hayan llegado. */
   reject(status: number, headers?: Request["headers"]): Reply;
   /** Error a mostrar si no se puede empezar a escuchar. */
-  failure(reason: string): NovaError;
+  failure(reason: string, help?: string): NovaError;
 }
 
 const MAX_TEXT = 2 ** 28;
@@ -212,6 +214,17 @@ const KINDS = {
 };
 type Kind = keyof typeof KINDS;
 
+/** ¿Es una dirección de red, como "192.168.0.5" o "::1"? */
+function isAddress(text: string): boolean {
+  if (/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(text)) return text.split(".").every(n => Number(n) < 256);
+  if (!/^[\da-f.]*:[\da-f:.]*$/i.test(text)) return false;
+  try {
+    return !!new URL(`http://[${text}]`);
+  } catch {
+    return false;
+  }
+}
+
 export function createRuntime(host: Host, locations: SourceLocation[]) {
   const share = <T extends Value>(value: T): T => {
     if (typeof value === "object" && value !== null) (value as List | Dict | Struct).$s = true;
@@ -231,7 +244,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   };
   const random = (length: number) => crypto.getRandomValues(new Uint8Array(length));
   const text = (s: string, l: number) => s.length < MAX_TEXT ? s : fail("N402", "el texto es demasiado largo", locations[l]);
-  let listening: { port: number; l: number } | undefined;
+  let listening: { port: number; address: string; l: number } | undefined;
   let published = "";
   const allowed: string[] = [];
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
@@ -378,9 +391,10 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     },
     step: (n: number, l: number) => n !== 0 ? n : fail("N404", "el paso no puede ser 0", locations[l], "usá un número positivo para contar hacia arriba, o negativo para contar hacia abajo"),
     listening: () => listening,
-    listen(port: number, l: number) {
+    listen(port: number, address: string, l: number) {
       if (port < 1 || port > 65535) fail("N407", `el puerto ${port} no existe`, locations[l], "van de 1 a 65535; para probar se suele usar 3000");
-      listening = { port, l };
+      if (!isAddress(address)) fail("N407", `${JSON.stringify(address)} no es una dirección`, locations[l], 'se escribe "127.0.0.1", que atiende solo a esta computadora, o "0.0.0.0", que atiende a toda la red');
+      listening = { port, address, l };
     },
     published: () => published,
     publish(folder: string, l: number) {

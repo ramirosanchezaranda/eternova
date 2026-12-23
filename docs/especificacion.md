@@ -2134,6 +2134,8 @@ escuchar 3000
 
 ### 4.5 Escuchar en la red
 
+✓ Hecho
+
 `escuchar 3000` atiende solo a esta computadora. `escuchar 3000 en "0.0.0.0"` atiende a toda la red: hace falta en un contenedor o en un servidor casero.
 
 - El puerto y la dirección pueden salir de una cuenta: `escuchar puerto en dirección`.

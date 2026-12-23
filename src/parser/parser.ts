@@ -161,8 +161,9 @@ class Parser {
     if (this.word("escuchar")) {
       if (this.depth > 0) fail("N202", "escuchar va en el nivel principal", location, "ponelo al final del programa, sin indentación");
       const port = this.expression();
+      const address = this.word("en") ? this.expression() : undefined;
       this.endLine();
-      return { kind: "Listen", port, location };
+      return { kind: "Listen", port, address, location };
     }
     if (this.isWord("usar")) fail("N201", '"usar" va al principio del archivo', location, "movelo arriba de todo, antes de las demás instrucciones");
     if (this.isWord("estructura")) return this.struct();

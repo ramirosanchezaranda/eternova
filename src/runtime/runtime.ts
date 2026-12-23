@@ -110,7 +110,7 @@ const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
 export const toText = (bytes: Uint8Array): string => decoder.decode(bytes);
 
 /** Reemplaza cada %C3%B1 por la letra que representa. */
-function decodePercent(text: string): string {
+export function decodePercent(text: string): string {
   if (!text.includes("%")) return text;
   const input = encoder.encode(text);
   const output: number[] = [];

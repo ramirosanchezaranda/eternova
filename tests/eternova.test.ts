@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildNative, execute, explain, load, NovaFailure, render } from "../src/index.js";
+import { buildNative, execute, explain, load, NovaFailure, render, runTests } from "../src/index.js";
 import { EXPLANATIONS } from "../src/explain.js";
 import { program, run } from "./ayuda.js";
 
@@ -217,9 +217,10 @@ describe("copias y llamadas", () => {
 describe("explicaciones", () => {
   it.each(Object.entries(EXPLANATIONS))("%s: el ejemplo malo falla y el bueno anda", (code, { wrong, right }) => {
     // N406 no puede pasar en la terminal: se prueba con un motor que solo sabe mostrar.
-    const codes = code === "N406" ? load(wrong).diagnostics.map(d => d.code) : errors(wrong).map(e => e.split("@")[0]);
+    const tested = (source: string) => runTests(source, "p.nova").results.flatMap(r => r.problem?.code ?? []);
+    const codes = code === "N406" ? load(wrong).diagnostics.map(d => d.code) : [...errors(wrong).map(e => e.split("@")[0]), ...tested(wrong)];
     expect(codes).toEqual([code]);
-    expect(errors(right)).toEqual([]);
+    expect([...errors(right), ...tested(right)]).toEqual([]);
   });
   it("todos los códigos que usa el lenguaje están explicados", () => {
     const files = ["modules", "lexer/lexer", "parser/parser", "checker/checker", "types", "compiler/compiler", "runtime/runtime", "runtime/json", "node"];

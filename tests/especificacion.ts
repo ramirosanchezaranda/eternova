@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build, buildNative } from "../src/index.js";
+import { build, buildNative, runTests, showTests, summary } from "../src/index.js";
 import { examples, from, payload, run, start, writeAll, type Example } from "./ayuda.js";
 
 export interface Section { id: string; title: string; done: boolean; examples: Example[] }
@@ -30,6 +30,10 @@ export function sections(): Section[] {
 
 /** Cómo se prueba cada herramienta: recibe el programa y devuelve lo que muestra. Se agregan acá a medida que existen. */
 export const TOOLS: Record<string, (source: string) => string> = {
+  probar(source) {
+    const report = runTests(source, "principal.nova");
+    return `${showTests(report)}\n\n${summary([report])}`;
+  },
   revisar: source => build(source).diagnostics.map(d => `${d.code} línea ${d.location.line}: ${d.message}`).join("\n")
 };
 

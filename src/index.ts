@@ -7,9 +7,11 @@ import type { Host } from "./runtime/runtime.js";
 
 export { NovaError, render, type Diagnostic, type Sources } from "./diagnostics.js";
 export { explain } from "./explain.js";
+export { memoryFiles } from "./runtime/memory.js";
 export { NovaFailure } from "./runtime/runtime.js";
+export { runTests, showProblem, showTests, summary, testHost, type TestReport } from "./testing.js";
 export type { ReadFile } from "./modules.js";
-export type { Host, Reply, Request, Server } from "./runtime/runtime.js";
+export type { Files, Host, Reply, Request, Server } from "./runtime/runtime.js";
 
 interface Built { diagnostics: Diagnostic[]; sources: Map<string, string> }
 
@@ -30,9 +32,10 @@ function prepare<T>(source: string, file = "<memoria>", read: ReadFile | undefin
 /**
  * Analiza, revisa y compila sin ejecutar. "read" busca los archivos que el programa
  * nombra con "usar"; "sources" trae el código de todos, para mostrar los errores.
+ * Con "tests", el programa también trae sus pruebas.
  */
-export function build(source: string, file?: string, read?: ReadFile): Built & { program?: Program } {
-  const { result, ...built } = prepare(source, file, read, ({ modules, main }) => compile(modules, main));
+export function build(source: string, file?: string, read?: ReadFile, options?: { tests?: boolean }): Built & { program?: Program } {
+  const { result, ...built } = prepare(source, file, read, ({ modules, main }) => compile(modules, main, options));
   return { ...built, program: result };
 }
 

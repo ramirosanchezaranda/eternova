@@ -129,9 +129,15 @@ export type Statement =
   | (Base & { kind: "Listen"; port: Expression; /** escuchar 3000 en "0.0.0.0" */ address?: Expression })
   | (Base & { kind: "Publish"; folder: Expression })
   | (Base & { kind: "Allow"; origin: Expression })
+  /** Solo en una prueba. "fails": lo que tiene que pasar es que falle. */
+  | (Base & { kind: "Expect"; value: Expression; text: string; fails: boolean })
   | ActionNode
   | StructNode
-  | UnionNode;
+  | UnionNode
+  | TestNode;
+
+/** prueba "nombre": */
+export interface TestNode extends Base { kind: "Test"; name: string; body: Statement[] }
 
 /** usar a, b de "archivo.nova" */
 export interface UseNode extends Base {

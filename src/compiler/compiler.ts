@@ -1,9 +1,9 @@
 import { fail, fold, NovaError, type SourceLocation } from "../diagnostics.js";
 import type { Module } from "../modules.js";
 import { lastUses } from "../uses.js";
-import { dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, pathOf, splitProgram } from "../types.js";
+import { asAction, dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, pathOf, splitProgram } from "../types.js";
 import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
-import { createRuntime, NovaExit, toText, type Host, type Reply, type Request } from "../runtime/runtime.js";
+import { createRuntime, NovaExit, NovaFailure, toText, type Host, type Reply, type Request } from "../runtime/runtime.js";
 import { partsOf, type Part } from "../runtime/forms.js";
 import { createBridge, type Compiled } from "./bridge.js";
 
@@ -44,7 +44,7 @@ class Compiler {
   private saves = false;
 
   /** Todos los archivos quedan en un solo programa, cada uno después de los que usa. */
-  program(modules: Module[]): string {
+  program(modules: Module[], main: Module, tests: ActionNode[]): string {
     for (const { ast } of modules) {
       for (const s of ast.body) {
         if (s.kind === "Action") this.actions.set(s.id, s);
@@ -81,6 +81,11 @@ class Compiler {
       }
     }
     for (const [{ ast }, { globals }] of files) for (const s of ast.body) if (s.kind === "Action") this.action(s, globals);
+    // Van antes que el programa: si termina con "salir", las pruebas se pueden ejecutar igual.
+    if (tests.length) {
+      for (const test of tests) this.action(test, files.get(main)!.globals);
+      this.out.push(`$.define([${tests.map(t => `a_${t.id}`).join(", ")}]);`);
+    }
     for (const { globals, main } of files.values()) {
       for (const s of main) {
         if (s.kind === "Declare") {
@@ -271,8 +276,30 @@ class Compiler {
       case "Listen": this.out.push(`$.listen(${this.expression(s.port, scope)}, ${s.address ? this.expression(s.address, scope) : '"127.0.0.1"'}, ${this.at(s.location)});`); return;
       case "Publish": this.out.push(`$.publish(${this.expression(s.folder, scope)}, ${this.at(s.location)});`); return;
       case "Allow": this.out.push(`$.allow(${this.expression(s.origin, scope)}, ${this.at(s.location)});`); return;
-      case "Action": case "Struct": case "Union": return;
+      case "Expect": this.expect(s, scope); return;
+      case "Action": case "Struct": case "Union": case "Test": return;
     }
+  }
+
+  /** Si es una comparación, guarda los dos lados: al no cumplirse, se muestra cuánto dio cada uno. */
+  private expect({ value: e, fails, text }: Statement & { kind: "Expect" }, scope: Scope): void {
+    const [n, words, l] = [this.counter++, JSON.stringify(text), this.at(e.location)];
+    if (fails) {
+      this.out.push(`let $x${n}, $ok${n} = true;`, `try { $x${n} = ${this.expression(e, scope)}; } catch ($e) { if (!$.isFailure($e)) throw $e; $ok${n} = false; }`, `if ($ok${n}) $.expected(${words}, ${l}, "tenía que fallar", [$x${n}]);`);
+      return;
+    }
+    if (e.kind !== "Binary" || !["==", "!=", ">", "<", ">=", "<="].includes(e.op)) {
+      this.out.push(`if (!${this.expression(e, scope)}) $.expected(${words}, ${l}, "no se cumple", []);`);
+      return;
+    }
+    const inner = new Scope(scope);
+    const sides = [e.left, e.right].map((side, i) => {
+      const name = `lado@${i}`; // "@" no se puede escribir en un nombre: no tapa ninguno
+      const { js } = this.declare(inner, name, { loop: true });
+      this.out.push(`const ${js} = ${i ? this.expression(side, scope) : this.held(side, e.right, scope)};`);
+      return { js, name: { kind: "Name", name, type: side.type, location: side.location } as Expression };
+    });
+    this.out.push(`if (!${this.binary({ ...e, left: sides[0].name, right: sides[1].name }, inner)}) $.expected(${words}, ${l}, "no se cumple", [${sides.map(s => s.js).join(", ")}]);`);
   }
 
   private union(e: Expression): UnionNode | undefined {
@@ -532,13 +559,18 @@ export type NovaFunction = (...args: unknown[]) => unknown;
 
 export interface Program {
   code: string;
+  /** Las pruebas del archivo principal. Vacío si no se pidieron al traducir. */
+  tests: { name: string; location: SourceLocation }[];
+  /** Ejecuta el programa desde cero y después esa prueba. Lanza NovaError si sale mal. */
+  test(index: number, host: Host): void;
   /** Ejecuta el programa y devuelve las acciones del archivo principal, para llamarlas desde JavaScript. */
   run(host: Host): Record<string, NovaFunction>;
 }
 
-export function compile(modules: Module[], main: Module): Program {
+export function compile(modules: Module[], main: Module, options: { tests?: boolean } = {}): Program {
   const compiler = new Compiler();
-  const code = compiler.program(modules);
+  const tests = options.tests ? main.ast.body.filter(s => s.kind === "Test").map(asAction) : [];
+  const code = compiler.program(modules, main, tests);
   const start = new Function("$", code) as (runtime: ReturnType<typeof createRuntime>) => Compiled;
   const actions = new Map(modules.flatMap(m => m.ast.body.flatMap(s => s.kind === "Action" ? [[s.id, s]] : [])));
   const own = main.ast.body.filter(s => s.kind === "Action").filter(a => !a.route);
@@ -560,80 +592,95 @@ export function compile(modules: Module[], main: Module): Program {
     }
   };
 
+  /** Ejecuta el programa hasta el final. */
+  const begin = (host: Host): { runtime: ReturnType<typeof createRuntime>; actions: Record<string, NovaFunction> } => {
+    const runtime = createRuntime(host, locations);
+    let compiled!: Compiled;
+    try {
+      compiled = guard(() => start(runtime));
+    } catch (error) {
+      if (!(error instanceof NovaExit)) throw error;
+      host.exit?.(error.code);
+      return { runtime, actions: {} };
+    }
+    const { enter, leave, callable } = createBridge(compiled, modules, guard);
+
+    const listening = runtime.listening();
+    if (listening) {
+      const { port, address, l } = listening;
+      const failure = (reason: string, help = "elegí otro puerto, o cerrá el programa que lo está usando") => new NovaError({ code: "N407", message: reason, location: locations[l], help });
+      if (!host.serve) throw new NovaError({ code: "N407", message: "acá no se puede escuchar pedidos", location: locations[l], help: "ejecutalo desde la terminal" });
+      const dispatch = dispatcherOf(modules)!;
+      const temporary = (files: Part[]) => {
+        try {
+          return host.temporary!(files.map(f => f.content));
+        } catch {
+          throw new NovaError({ code: "N406", message: "no se pudieron guardar los archivos que llegaron", location: locations[l], help: "revisá que haya lugar en el disco, y permiso para usar la carpeta de temporales" });
+        }
+      };
+      /** El pedido entra y sale como estructuras de eterNova: ver la biblioteca "web". */
+      const answer = (raw: Request, problem: number, fields: Part[] = [], files: Part[] = [], paths: string[] = []): Reply => {
+        const request = {
+          "método": raw.method, destino: raw.target, cabeceras: raw.headers.map(([nombre, valor]) => ({ nombre, valor })),
+          cuerpo: toText(raw.body), ip: raw.ip, problema: problem, carpeta: runtime.published(), permitidas: runtime.allowed(), campos: fields.map(p => ({ nombre: p.field, valor: toText(p.content) })),
+          subidos: files.map(({ field, file, content }, i) => ({ campo: field, nombre: file!.name, tipo: file!.type, "tamaño": content.length, temporal: paths[i] }))
+        };
+        const reply = leave(guard(() => compiled.actions[dispatch.id](enter(request, dispatch.params[0].type, "pedido"), l)), dispatch.returns) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string; archivo: string; desde: number; cantidad: number };
+        return {
+          status: reply.estado, headers: reply.cabeceras.map(c => [c.nombre, c.valor]), body: reply.cuerpo,
+          file: reply.archivo ? { path: reply.archivo, from: reply.desde, count: reply.cantidad } : undefined
+        };
+      };
+      // De un pedido rechazado solo importa cómo contestarle: si viene de una web permitida, y si espera datos.
+      const reject = (status: number, headers: Request["headers"] = []) =>
+        answer({ method: "GET", target: "/", headers: headers.filter(([name]) => ["origin", "accept", "content-type"].includes(name.toLowerCase())), body: new Uint8Array(), ip: "" }, status);
+      host.serve({
+        port, address, reject, failure,
+        handle(request) {
+          const parts = partsOf(request);
+          if (typeof parts === "number") return reject(parts, request.headers);
+          const files = parts?.filter(p => p.file) ?? [];
+          let held: ReturnType<typeof temporary> | undefined;
+          try {
+            if (files.length) held = temporary(files);
+            const reply = answer(parts ? { ...request, body: new Uint8Array() } : request, 0, parts?.filter(p => !p.file), files, held?.paths);
+            runtime.save();
+            return reply;
+          } catch (error) {
+            if (error instanceof NovaExit) { // "salir" ya guardó
+              host.exit?.(error.code);
+              return undefined;
+            }
+            runtime.restore();
+            if (!(error instanceof NovaError)) throw error;
+            host.report?.(error.diagnostic);
+            return reject(500, request.headers);
+          } finally {
+            held?.discard();
+          }
+        }
+      });
+    }
+
+    return { runtime, actions: Object.fromEntries(own.map((action, i) => [action.name, action.variables.length
+      ? () => { throw new TypeError(`${action.name}: sirve para varios tipos, y desde JavaScript no se sabe cuál: hacé una acción que la use con uno`); }
+      : callable(action.name, action.params, action.returns, (...values) => compiled.actions[action.id](...values, compiler.locations.length + i))])) };
+  };
+
   return {
     code,
-    run(host) {
-      const runtime = createRuntime(host, locations);
-      let compiled!: Compiled;
+    run: host => begin(host).actions,
+    tests: tests.map(({ name, location }) => ({ name, location })),
+    test(index, host) {
+      const { tests: all } = begin(host).runtime;
+      const { location } = tests[index];
       try {
-        compiled = guard(() => start(runtime));
+        guard(all[index]);
       } catch (error) {
-        if (!(error instanceof NovaExit)) throw error;
-        host.exit?.(error.code);
-        return {};
+        if (error instanceof NovaFailure) fail("N503", `la prueba falló: ${error.message}`, location, "si tenía que fallar, escribí: comprobar falla ...");
+        if (error instanceof NovaExit) fail("N503", `la prueba terminó con salir(${error.code})`, location, "lo que sigue no se llegó a comprobar");
+        throw error;
       }
-      const { enter, leave, callable } = createBridge(compiled, modules, guard);
-
-      const listening = runtime.listening();
-      if (listening) {
-        const { port, address, l } = listening;
-        const failure = (reason: string, help = "elegí otro puerto, o cerrá el programa que lo está usando") => new NovaError({ code: "N407", message: reason, location: locations[l], help });
-        if (!host.serve) throw new NovaError({ code: "N407", message: "acá no se puede escuchar pedidos", location: locations[l], help: "ejecutalo desde la terminal" });
-        const dispatch = dispatcherOf(modules)!;
-        const temporary = (files: Part[]) => {
-          try {
-            return host.temporary!(files.map(f => f.content));
-          } catch {
-            throw new NovaError({ code: "N406", message: "no se pudieron guardar los archivos que llegaron", location: locations[l], help: "revisá que haya lugar en el disco, y permiso para usar la carpeta de temporales" });
-          }
-        };
-        /** El pedido entra y sale como estructuras de eterNova: ver la biblioteca "web". */
-        const answer = (raw: Request, problem: number, fields: Part[] = [], files: Part[] = [], paths: string[] = []): Reply => {
-          const request = {
-            "método": raw.method, destino: raw.target, cabeceras: raw.headers.map(([nombre, valor]) => ({ nombre, valor })),
-            cuerpo: toText(raw.body), ip: raw.ip, problema: problem, carpeta: runtime.published(), permitidas: runtime.allowed(), campos: fields.map(p => ({ nombre: p.field, valor: toText(p.content) })),
-            subidos: files.map(({ field, file, content }, i) => ({ campo: field, nombre: file!.name, tipo: file!.type, "tamaño": content.length, temporal: paths[i] }))
-          };
-          const reply = leave(guard(() => compiled.actions[dispatch.id](enter(request, dispatch.params[0].type, "pedido"), l)), dispatch.returns) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string; archivo: string; desde: number; cantidad: number };
-          return {
-            status: reply.estado, headers: reply.cabeceras.map(c => [c.nombre, c.valor]), body: reply.cuerpo,
-            file: reply.archivo ? { path: reply.archivo, from: reply.desde, count: reply.cantidad } : undefined
-          };
-        };
-        // De un pedido rechazado solo importa cómo contestarle: si viene de una web permitida, y si espera datos.
-        const reject = (status: number, headers: Request["headers"] = []) =>
-          answer({ method: "GET", target: "/", headers: headers.filter(([name]) => ["origin", "accept", "content-type"].includes(name.toLowerCase())), body: new Uint8Array(), ip: "" }, status);
-        host.serve({
-          port, address, reject, failure,
-          handle(request) {
-            const parts = partsOf(request);
-            if (typeof parts === "number") return reject(parts, request.headers);
-            const files = parts?.filter(p => p.file) ?? [];
-            let held: ReturnType<typeof temporary> | undefined;
-            try {
-              if (files.length) held = temporary(files);
-              const reply = answer(parts ? { ...request, body: new Uint8Array() } : request, 0, parts?.filter(p => !p.file), files, held?.paths);
-              runtime.save();
-              return reply;
-            } catch (error) {
-              if (error instanceof NovaExit) { // "salir" ya guardó
-                host.exit?.(error.code);
-                return undefined;
-              }
-              runtime.restore();
-              if (!(error instanceof NovaError)) throw error;
-              host.report?.(error.diagnostic);
-              return reject(500, request.headers);
-            } finally {
-              held?.discard();
-            }
-          }
-        });
-      }
-
-      return Object.fromEntries(own.map((action, i) => [action.name, action.variables.length
-        ? () => { throw new TypeError(`${action.name}: sirve para varios tipos, y desde JavaScript no se sabe cuál: hacé una acción que la use con uno`); }
-        : callable(action.name, action.params, action.returns, (...values) => compiled.actions[action.id](...values, compiler.locations.length + i))]));
     }
   };
 }

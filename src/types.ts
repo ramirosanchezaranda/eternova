@@ -1,4 +1,4 @@
-import type { ActionNode, Expression, NovaType, Parameter, ProgramNode, Statement, StructNode, UnionNode } from "./ast/nodes.js";
+import type { ActionNode, Expression, NovaType, Parameter, ProgramNode, Statement, StructNode, TestNode, UnionNode } from "./ast/nodes.js";
 import { fold } from "./diagnostics.js";
 
 export const isList = (t?: NovaType): t is { list: NovaType } => typeof t === "object" && "list" in t;
@@ -196,17 +196,25 @@ export function pathOf(target: Expression): { root: string; rootNode: Expression
   return { root: node.name, rootNode: node, steps };
 }
 
+/** Una prueba se revisa y se traduce como una acción que puede fallar. Ningún nombre empieza con un número: el suyo no choca con otro. */
+export function asAction({ name, body, location }: TestNode, i = 0): ActionNode {
+  return { kind: "Action", name, id: `${i}prueba`, variables: [], params: [], returns: "nada", fails: true, requires: [], ensures: [], body, location };
+}
+
 /** La acción generada que recibe cada pedido y elige la ruta, si el programa atiende rutas. */
 export function dispatcherOf(modules: { ast: ProgramNode; routes?: unknown }[]): ActionNode | undefined {
   return modules.find(m => m.routes)?.ast.body.find(s => s.kind === "Action");
 }
+
+/** Lo que no se ejecuta al pasar por ahí. */
+export const DEFINITIONS: Statement["kind"][] = ["Action", "Struct", "Union", "Test"];
 
 /**
  * Separa las instrucciones del nivel principal. "unready" son los datos declarados
  * después de la primera llamada: una acción podría leerlos antes de que tengan valor.
  */
 export function splitProgram(program: ProgramNode): { main: Statement[]; unready: Set<string> } {
-  const main = program.body.filter(s => s.kind !== "Action" && s.kind !== "Struct" && s.kind !== "Union");
+  const main = program.body.filter(s => !DEFINITIONS.includes(s.kind));
   const first = main.findIndex(hasCall);
   const late = first < 0 ? [] : main.slice(first);
   return { main, unready: new Set(late.flatMap(s => s.kind === "Declare" ? [s.name] : [])) };

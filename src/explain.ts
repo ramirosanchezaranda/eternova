@@ -76,7 +76,9 @@ export const EXPLANATIONS: Record<string, Explanation> = {
     wrong: "acción mitad(n: entero):\n  requiere n > 0\n  mostrar n / 2\nmitad(-4)", right: "acción mitad(n: entero):\n  requiere n > 0\n  mostrar n / 2\nmitad(4)" },
   N502: { title: "No se cumplió un asegura", why: "La acción prometió algo sobre su resultado y no lo cumplió. El error está dentro de la acción.",
     wrong: "acción mitad(n: entero) devuelve decimal:\n  asegura resultado * 2 == n\n  devolver n / 3\nmostrar mitad(4)",
-    right: "acción mitad(n: entero) devuelve decimal:\n  asegura resultado * 2 == n\n  devolver n / 2\nmostrar mitad(4)" }
+    right: "acción mitad(n: entero) devuelve decimal:\n  asegura resultado * 2 == n\n  devolver n / 2\nmostrar mitad(4)" },
+  N503: { title: "No se cumplió una comprobación", why: "Una prueba comprobó algo y no dio lo que esperaba. Puede estar mal la acción, o puede estar mal la prueba: el error muestra cuánto dio cada lado. También aparece si algo falló sin que la prueba lo atienda.",
+    wrong: 'acción doble(n: entero) devuelve entero:\n  devolver n + n\nprueba "el doble":\n  comprobar doble(3) == 9', right: 'acción doble(n: entero) devuelve entero:\n  devolver n + n\nprueba "el doble":\n  comprobar doble(3) == 6' }
 };
 
 export function explain(code: string): string | undefined {

@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { build, buildNative, explain, NovaError, render, type Diagnostic } from "./index.js";
+import { build, buildNative, explain, NovaError, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
 import { nodeHost } from "./node.js";
 
 const USAGE = `Uso:
   eternova <archivo.nova>            ejecuta el programa
   eternova revisar <archivo.nova>    busca errores sin ejecutar
+  eternova probar [archivo.nova]     ejecuta las pruebas de un archivo; sin nada, las de toda la carpeta
   eternova compilar <archivo.nova>   crea un ejecutable nativo (necesita Rust instalado)
   eternova explicar <código>         explica un error, por ejemplo: explicar N303
   eternova traducir <archivo.nova>   muestra el JavaScript generado; con "rust" al final, el Rust`;
@@ -42,9 +43,40 @@ function compileNative(rust: string, target: string): string {
   return basename(output);
 }
 
+/** En Windows, las ubicaciones se muestran igual que en los demás sistemas. */
+const slashes = (path: string): string => process.platform === "win32" ? path.replaceAll("\\", "/") : path;
+
+/** Los programas que hay en esos lugares. Una carpeta trae todos los suyos, en orden; sin nada, es la de ahora. */
+function novaFiles(places: string[]): string[] {
+  const inside = (folder: string): string[] => readdirSync(folder || ".", { withFileTypes: true })
+    .sort((a, b) => a.name < b.name ? -1 : 1).flatMap(entry => {
+      const path = folder ? `${folder}/${entry.name}` : entry.name;
+      if (entry.name.startsWith(".") || entry.name === "node_modules") return [];
+      return entry.isDirectory() ? inside(path) : entry.name.endsWith(".nova") ? [path] : [];
+    });
+  return (places.length ? places : ["."]).flatMap(place => {
+    const info = statSync(place, { throwIfNoEntry: false }) ?? stop(`No existe: ${place}`);
+    return info.isDirectory() ? inside(place.replace(/^\.?\/*$|\/+$/, "").replace(/^\.\//, "")) : [place];
+  });
+}
+
+function test(places: string[]): void {
+  const { scrypt } = nodeHost(() => {});
+  const reports = novaFiles(places).flatMap(file => {
+    const source = read(file) ?? stop(`No se pudo leer el archivo: ${file}`);
+    if (!/^prueba\s*"/m.test(source)) return [];
+    const report = runTests(source, file, read, () => testHost(scrypt));
+    console.log(`${showTests(report)}\n`);
+    return [report];
+  });
+  console.log(summary(reports));
+  if (reports.some(r => r.diagnostics.length || r.results.some(t => t.problem))) process.exitCode = 1;
+}
+
 function main(args: string[]): void {
-  const command = ["revisar", "compilar", "explicar", "traducir"].includes(args[0]) ? args.shift() : undefined;
-  const target = process.platform === "win32" ? args[0]?.replaceAll("\\", "/") : args[0];
+  const command = ["revisar", "probar", "compilar", "explicar", "traducir"].includes(args[0]) ? args.shift() : undefined;
+  if (command === "probar") return test(args.map(slashes));
+  const target = args[0] && slashes(args[0]);
   if (!target) stop(USAGE);
   if (command === "explicar") {
     console.log(explain(target) ?? stop(`No existe el error "${target}".`));
@@ -55,7 +87,7 @@ function main(args: string[]): void {
 
   const toNative = command === "compilar" || (command === "traducir" && args[1] === "rust");
   const { diagnostics, sources, rust, program }: ReturnType<typeof build> & { rust?: string } = toNative ? buildNative(source, target, read) : build(source, target, read);
-  const report = (d: Diagnostic) => console.error(`\n${render(d, sources)}\nMás detalle: eternova explicar ${d.code}`);
+  const report = (d: Diagnostic) => console.error(`\n${showProblem(d, sources)}`);
   diagnostics.forEach(report);
   if (diagnostics.length) process.exitCode = 1;
   else if (command === "revisar") console.log("Sin errores.");

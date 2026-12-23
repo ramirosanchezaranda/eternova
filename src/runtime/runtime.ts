@@ -59,6 +59,8 @@ export interface Files {
 }
 
 export interface Host {
+  /** Se está ejecutando una prueba: nada de lo de afuera está. */
+  testing?: boolean;
   files?: Files;
   args?: string[];
   env?(name: string): string | undefined;
@@ -250,6 +252,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   let listening: { port: number; address: string; l: number } | undefined;
   let published = "";
   const allowed: string[] = [];
+  const tests: (() => void)[] = [];
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
   const TROUBLES: Record<FileTrouble, (path: string) => string> = {
     "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
@@ -401,12 +404,13 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     },
     published: () => published,
     publish(folder: string, l: number) {
+      published = folder;
+      if (host.testing) return;
       const files = host.files ?? missing("archivos", l);
       if (!files.isFolder(folder)) fail("N407", `no existe la carpeta ${JSON.stringify(folder)}`, locations[l], "se cuenta desde donde se ejecuta el programa");
       if (`${files.real(".")}/`.startsWith(`${files.real(folder)}/`)) {
         fail("N407", `no se puede publicar ${JSON.stringify(folder)}: ahí está el programa`, locations[l], 'cualquiera vería el código y los datos guardados; poné lo que querés publicar en una carpeta aparte, por ejemplo "publico"');
       }
-      published = folder;
     },
     allowed: () => allowed,
     allow(origin: string, l: number) {
@@ -518,6 +522,11 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       return value;
     },
     isNumber: (kind: Kind, text: string) => KINDS[kind].parse(text) !== undefined,
+
+    tests,
+    define(all: (() => void)[]) { tests.push(...all); },
+    expected: (text: string, l: number, what: string, values: Value[]): never => fail("N503", `${what}: ${text}`, locations[l],
+      values.length === 2 ? `a la izquierda dio ${clip(values[0])} y a la derecha ${clip(values[1])}` : values[0] !== undefined ? `dio ${clip(values[0])}` : "revisá la acción, o la prueba"),
 
     // Si falla "requiere", la culpa es de quien llama. Si falla "asegura", de la acción.
     requires: (action: string, text: string, names: string[], values: (Value | typeof HIDDEN)[], l: number) =>

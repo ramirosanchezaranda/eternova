@@ -4,7 +4,7 @@ import { foreign } from "../foreign.js";
 import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
 import type { Module } from "../modules.js";
 import { LIBRARY, libraryNames } from "../stdlib.js";
-import { alwaysLeaves, finite, fits, involves, isComplete, isConstant, isDict, isFunction, isList, isNumber, isOptional, isStruct, isVariable, learn, replace, same, storable, typeName, unify } from "../types.js";
+import { alwaysLeaves, asAction, DEFINITIONS, finite, fits, involves, isComplete, isConstant, isDict, isFunction, isList, isNumber, isOptional, isStruct, isVariable, learn, replace, same, storable, typeName, unify } from "../types.js";
 
 interface Variable { type: NovaType; mutable: boolean; why?: string; from?: string }
 
@@ -127,6 +127,12 @@ class Checker {
     for (const statement of body) this.statement(statement, this.here.globals);
     // Las acciones se revisan al final: pueden usar cualquier dato global.
     for (const action of actions) this.checkAction(action, this.here.globals);
+    const tests = new Set<string>();
+    for (const test of body.filter(s => s.kind === "Test")) {
+      if (tests.has(test.name)) this.report("N302", `la prueba "${test.name}" ya existe`, test.location, RENAME);
+      tests.add(test.name);
+      this.checkAction(asAction(test), this.here.globals);
+    }
   }
 
   /** Trae lo que este archivo usa de otros. */
@@ -410,14 +416,18 @@ class Checker {
         this.assign("entero", s.port, scope, "el puerto es un número, por ejemplo 3000");
         if (s.address) this.assign("texto", s.address, scope, 'la dirección es un texto, por ejemplo "0.0.0.0"');
         const { body } = this.module.ast;
-        const last = body.findLast(other => other.kind !== "Action" && other.kind !== "Struct" && other.kind !== "Union");
+        const last = body.findLast(other => !DEFINITIONS.includes(other.kind));
         if (this.module !== this.main) this.report("N207", "solo el programa principal puede escuchar", s.location, "sacalo de este archivo y ponelo al final del principal");
         else if (last !== s) this.report("N207", '"escuchar" tiene que ser la última instrucción', s.location, "el programa se queda atendiendo ahí: lo que siga no se ejecutaría nunca");
         break;
       }
       case "Publish": this.assign("texto", s.folder, scope, 'lo que se publica es una carpeta, por ejemplo: publicar "publico"'); break;
       case "Allow": this.assign("texto", s.origin, scope, 'lo que se permite es la dirección de una web, por ejemplo: permitir "https://mi-front.com"'); break;
-      case "Action": case "Struct": case "Union": break;
+      case "Expect":
+        if (s.fails) this.withHandler(s.value.location, () => this.expression(s.value, scope));
+        else this.assign("booleano", s.value, scope, '"comprobar" lleva una condición: algo que sea verdadero o falso');
+        break;
+      case "Action": case "Struct": case "Union": case "Test": break;
     }
   }
 

@@ -2,7 +2,7 @@ import {
   NovaError, fail, fold, linesOf, suggest, type Diagnostic, type SourceLocation
 } from "../diagnostics.js";
 import type {
-  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, ProgramNode, Statement, StructNode, UseNode
+  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, ProgramNode, Statement, StructNode, TestNode, UseNode
 } from "../ast/nodes.js";
 import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
 import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
@@ -18,7 +18,7 @@ export const RESERVED = new Set([
   "si", "no", "sino", "mientras", "repetir", "por", "y", "o", "es", "verdadero", "falso", "resultado", "largo",
   "nada", "hay", "falta", "falla", "fallar", "intentar", "quitar", "usar", "atender", "escuchar", "segun"
 ]);
-const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "permitir", "cortar", "seguir", "opciones", "según"];
+const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "permitir", "prueba", "comprobar", "cortar", "seguir", "opciones", "según"];
 const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
 /** Palabras de otros lenguajes que van delante de un valor: el error recién se nota en lo que sigue. */
 const PREFIXES = ["not", "new", "await", "lambda"];
@@ -27,6 +27,7 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 class Parser {
   private index = 0;
   private depth = 0; // bloques abiertos: las acciones solo van en el nivel principal
+  private testing = false;
   readonly diagnostics: Diagnostic[] = [];
   private readonly typeRefs: ProgramNode["typeRefs"] = [];
   /** Tipos variables de lo que se está leyendo. */
@@ -221,6 +222,15 @@ class Parser {
       this.endLine();
       return word === "publicar" ? { kind: "Publish", folder: value, location } : { kind: "Allow", origin: value, location };
     }
+    if (this.isWord("prueba") && next?.kind === "STRING") return this.test();
+    if (this.isWord("comprobar") && (this.testing ? !(named && next.value === "=") : !named)) {
+      this.advance();
+      if (!this.testing) fail("N202", '"comprobar" va adentro de una prueba', location, 'se escribe: prueba "nombre": y debajo, con dos espacios más, lo que hay que comprobar');
+      const fails = this.word("falla");
+      const value = this.expression();
+      this.endLine();
+      return { kind: "Expect", value, fails, text: this.textOf(value.location), location };
+    }
     if (this.isWord("caso") && next && ["WORD", "STRING", "NUMBER"].includes(next.kind)) fail("N201", '"caso" va adentro de un "según"', location, "arriba va qué se compara, por ejemplo: según día:");
     if (token.kind === "WORD" && next?.kind === "PUNCT" && next.value === "(") {
       const value = this.expression();
@@ -355,6 +365,20 @@ class Parser {
       kind: "Action", name, id: "", variables: [], route: { method, path },
       params, returns: "desconocido", fails: false, requires: [], ensures: [], body, location: token.location
     };
+  }
+
+  private test(): TestNode {
+    const keyword = this.advance();
+    if (this.depth > 0) fail("N202", "las pruebas van en el nivel principal", keyword.location, "sacala fuera de este bloque");
+    const { parts, location } = this.advance();
+    const [name] = parts!;
+    if (parts!.length > 1 || typeof name !== "string") fail("N201", "el nombre de la prueba no puede llevar valores", location);
+    this.testing = true;
+    try {
+      return { kind: "Test", name, body: this.block(), location };
+    } finally {
+      this.testing = false;
+    }
   }
 
   private struct(): StructNode {

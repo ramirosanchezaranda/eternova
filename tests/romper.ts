@@ -42,7 +42,7 @@ while (Date.now() < until) {
   tried++;
   for (const translate of [build, buildNative]) {
     try {
-      for (const { code, message, location: l } of translate(source, "principal.nova", from(files)).diagnostics) {
+      for (const { code, message, location: l } of translate(source, "principal.nova", from(files), { tests: true }).diagnostics) {
         const exists = l.line >= 1 && l.column >= 1 && (l.endLine > l.line || l.endColumn > l.column);
         if (!exists) note(`${code} señala un lugar que no existe: ${message.replace(/"[^"]*"/g, '"…"')}`, source);
       }

@@ -2188,6 +2188,7 @@ Para revisar sin ejecutar: `npm run nova -- revisar edad.nova`.
 | N409 | Problema con los datos guardados |
 | N501 | No se cumplió un requiere |
 | N502 | No se cumplió un asegura |
+| N503 | No se cumplió una comprobación |
 <!-- errores:fin -->
 
 ## 26. Crear un ejecutable

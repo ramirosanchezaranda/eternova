@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { nodeHost } from "../src/node.js";
-import { NovaError, build, type Diagnostic, type ReadFile, type Reply, type Server } from "../src/index.js";
+import { NovaError, build, type Diagnostic, type Host, type ReadFile, type Reply, type Server } from "../src/index.js";
 
 export const program = (...lines: string[]) => lines.join("\n");
 
@@ -68,10 +68,10 @@ export function runHere(source: string, { answers = [], files = {}, file = "prin
   return { lines, diagnostics, sources };
 }
 
-export interface Visit { headers?: Record<string, string>; form?: Record<string, string>; body?: string; ip?: string }
+export interface Visit { headers?: Record<string, string>; form?: Record<string, string>; body?: string | Uint8Array<ArrayBuffer>; ip?: string }
 
 /** Las cabeceras y el cuerpo que mandaría un navegador. En un formulario, "<gato.txt>miau" es un archivo. */
-export function payload({ headers = {}, form, body }: Visit): { headers: Record<string, string>; body?: string } {
+export function payload({ headers = {}, form, body }: Visit): { headers: Record<string, string>; body?: string | Uint8Array<ArrayBuffer> } {
   if (!form) return { headers, body };
   const fileOf = (value: string) => value.match(/^<([^>]+)>([\s\S]*)$/);
   if (!Object.values(form).some(fileOf)) return { headers: { "content-type": "application/x-www-form-urlencoded", ...headers }, body: new URLSearchParams(form).toString() };
@@ -86,7 +86,7 @@ export function payload({ headers = {}, form, body }: Visit): { headers: Record<
 export function visit(server: Server, route: string, options: Visit = {}): Reply & { header(name: string): string | undefined } {
   const [method, target] = route.split(" ");
   const { headers, body } = payload(options);
-  const reply = server.handle({ method, target, headers: Object.entries({ host: "localhost:3000", ...headers }), body: new TextEncoder().encode(body), ip: options.ip ?? "127.0.0.1" })!;
+  const reply = server.handle({ method, target, headers: Object.entries({ host: "localhost:3000", ...headers }), body: typeof body === "object" ? body : new TextEncoder().encode(body), ip: options.ip ?? "127.0.0.1" })!;
   if (!reply) return reply; // el programa terminó: casi ninguna prueba lo espera, así que el tipo no lo dice
   const { file } = reply;
   return { ...reply, body: file ? readFileSync(file.path).subarray(file.from, file.from + file.count).toString() : reply.body, header: name => reply.headers.find(([n]) => n.toLowerCase() === name)?.[1] };
@@ -104,8 +104,17 @@ export function start(source: string, files: Record<string, string> = {}, file =
   const folder = typeof disk === "string" ? disk : newFolder();
   folders.push(folder);
   if (typeof disk === "object") writeAll(folder, disk);
-  inside(folder, () => program.run({ ...nodeHost(d => problems.push(d), () => {}), serve: s => { server = s; }, exit: code => exits.push(code) }));
-  return { problems, exits, folder, visit: (route: string, options?: Visit) => inside(folder, () => visit(server, route, options)) };
+  const host = nodeHost(d => problems.push(d), () => {});
+  const uploads: string[] = [];
+  const temporary: Host["temporary"] = contents => {
+    const made = host.temporary!(contents);
+    uploads.push(...made.paths, ...made.paths.map(dirname));
+    return made;
+  };
+  inside(folder, () => program.run({ ...host, temporary, serve: s => { server = s; }, exit: code => exits.push(code) }));
+  /** Lo que quedó en el disco de los archivos que llegaron. */
+  const temporaries = () => uploads.filter(path => existsSync(path));
+  return { problems, exits, folder, uploads, temporaries, visit: (route: string, options?: Visit) => inside(folder, () => visit(server, route, options)) };
 }
 
 export interface Example {

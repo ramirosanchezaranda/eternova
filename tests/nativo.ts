@@ -14,7 +14,8 @@ import { fileURLToPath } from "node:url";
 import { EXPLANATIONS } from "../src/explain.js";
 import { build, buildNative, NovaError, render, type ReadFile } from "../src/index.js";
 import { nodeHost } from "../src/node.js";
-import { examples, from, inFolder, writeAll } from "./ayuda.js";
+import { boundaryOf, parseForm } from "../src/runtime/forms.js";
+import { examples, from, inFolder, payload, writeAll } from "./ayuda.js";
 import { hiddenPaths, libraryErrors, publicFiles, publicPaths, ranges } from "./casos.js";
 
 interface Case { name: string; source: string; answers: string[]; file?: string; read?: ReadFile; /** Archivos que ya están en la carpeta donde se inicia. */ disk?: Record<string, string | Uint8Array> }
@@ -114,20 +115,21 @@ const freePort = () => new Promise<number>(done => {
   });
 });
 
-/** Manda bytes y devuelve la respuesta entera, sin lo que cambia de una vez a otra. */
-const send = (port: number, request: string) => new Promise<string>((done, fail) => {
+/** Manda bytes y devuelve la respuesta entera, sin lo que cambia de una vez a otra. Cada letra es un byte: así se nota cualquier diferencia. */
+const send = (port: number, request: string, body: string | Uint8Array = "") => new Promise<string>((done, fail) => {
   let reply = "";
-  const socket = connect(port, "127.0.0.1", () => socket.write(request));
-  socket.setEncoding("utf8").on("data", d => { reply += d; }).on("error", fail).on("close", () => {
+  const socket = connect(port, "127.0.0.1", () => { socket.write(request); socket.write(body); });
+  socket.setEncoding("latin1").on("data", d => { reply += d; }).on("error", fail).on("close", () => {
     const [head, ...body] = reply.split("\r\n\r\n");
     const [status, ...headers] = head.split("\r\n");
-    done([status.slice(0, 12), ...headers.filter(h => !/^(date|connection|keep-alive):/i.test(h)).sort(), "", ...body].join("\n").replace(/sesion=[\w-]{43}/g, "sesion=<código>"));
+    done([status.slice(0, 12), ...headers.filter(h => !/^(date|connection|keep-alive):/i.test(h)).sort(), "", ...body].join("\n").replace(/sesion=[\w-]{43}/g, "sesion=<código>").replace(/(ETag: "\d+)-(?!1766450000789)\d+/, "$1-<recién guardado>"));
   });
 });
 
 /** "broken": pedidos mal hechos, que Node rechaza con una página propia. Alcanza con que el estado sea el mismo. */
-interface Step { route: string; headers?: Record<string, string>; form?: string; version?: string; broken?: boolean }
-async function compareServer(c: Case, steps: Step[]): Promise<void> {
+interface Step { route: string; headers?: Record<string, string>; form?: string; body?: string | Uint8Array; version?: string; broken?: boolean }
+/** "more" hace algo más con cada servidor, y tiene que dar "wanted" en los dos. Recibe además la carpeta de temporales. */
+async function compareServer(c: Case, steps: Step[], more?: (port: number, temporary: string) => Promise<string>, wanted?: string): Promise<void> {
   const [mine, theirs] = [await freePort(), await freePort()];
   const on = (port: number) => ({ ...c, source: c.source.replace(/^escuchar 3000/m, `escuchar ${port}`) });
   const program = await compile(on(theirs), "servidor", 1);
@@ -138,13 +140,15 @@ async function compareServer(c: Case, steps: Step[]): Promise<void> {
     for (const name of Object.keys(c.disk ?? {})) utimesSync(join(cwd, name), 1_766_450_000.789, 1_766_450_000.789); // la versión de un archivo sale de su fecha
     return cwd;
   });
+  const temporaries = [0, 1].map(() => mkdtempSync(join(folder, "t")));
+  const env = (side: number) => ({ ...process.env, TMPDIR: temporaries[side], TMP: temporaries[side], TEMP: temporaries[side] });
   const cli = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), "-e", `
     import { build, render } from ${JSON.stringify(new URL("../src/index.ts", import.meta.url).href)};
     import { nodeHost } from ${JSON.stringify(new URL("../src/node.ts", import.meta.url).href)};
     import { readFileSync } from "node:fs";
     const { program, sources } = build(${JSON.stringify(on(mine).source)}, ${JSON.stringify(c.file)}, p => readFileSync(p, "utf8"));
-    program.run(nodeHost(d => console.error("\\n" + render(d, sources) + "\\nMás detalle: eternova explicar " + d.code)));`, "--input-type=module"], { cwd: mineAt });
-  const native = spawn(program, [], { cwd: theirsAt });
+    program.run(nodeHost(d => console.error("\\n" + render(d, sources) + "\\nMás detalle: eternova explicar " + d.code)));`, "--input-type=module"], { cwd: mineAt, env: env(0) });
+  const native = spawn(program, [], { cwd: theirsAt, env: env(1) });
   const watch = (child: ChildProcess) => {
     const seen = { text: "" };
     child.stdout!.setEncoding("utf8").on("data", d => { seen.text += d; });
@@ -155,18 +159,23 @@ async function compareServer(c: Case, steps: Step[]): Promise<void> {
   try {
     for (let i = 0; i < 200 && !(cliShown.text.includes("Escuchando") && nativeShown.text.includes("Escuchando")); i++) await new Promise(r => setTimeout(r, 50));
     const cookies = ["", ""];
-    for (const { route, headers = {}, form, version = "HTTP/1.1", broken } of steps) {
+    for (const { route, headers = {}, form, body, version = "HTTP/1.1", broken } of steps) {
       const replies = await Promise.all([mine, theirs].map((port, side) => {
-        const all: Record<string, string> = { Host: "localhost:3000", Connection: "close", ...(cookies[side] && { Cookie: cookies[side] }), ...(form !== undefined && { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": String(Buffer.byteLength(form)) }), ...headers };
+        const all: Record<string, string> = { Host: "localhost:3000", Connection: "close", ...(cookies[side] && { Cookie: cookies[side] }), ...(form !== undefined && { "Content-Type": "application/x-www-form-urlencoded", "Content-Length": String(Buffer.byteLength(form)) }), ...(body !== undefined && { "Content-Length": String(Buffer.byteLength(body)) }), ...headers };
         const lines = Object.entries(all).filter(([, v]) => v !== "-").map(([k, v]) => `${k}: ${v}\r\n`).join("");
-        return send(port, `${route} ${version}\r\n${lines}\r\n${form ?? ""}`).then(reply => broken ? reply.split("\n")[0] : reply);
+        return send(port, `${route} ${version}\r\n${lines}\r\n`, form ?? body).then(reply => broken ? reply.split("\n")[0] : reply);
       }));
       checked++;
-      if (replies[0] !== replies[1]) differ(`${c.name}: ${route}`, JSON.stringify({ headers, form }), replies[0], replies[1]);
+      if (replies[0] !== replies[1]) differ(`${c.name}: ${route}`, JSON.stringify({ headers, form }), ...replies.map(r => Buffer.from(r, "latin1").toString().slice(0, 3000)) as [string, string]);
       // Cada servidor inventa sus códigos de sesión: se guarda el de cada uno.
       if (/Set-Cookie: sesion=/.test(replies[0])) {
         for (const [side, port] of [mine, theirs].entries()) cookies[side] = await sessionOf(port, steps);
       }
+    }
+    if (more) {
+      const [a, b] = await Promise.all([mine, theirs].map((port, side) => more(port, temporaries[side])));
+      checked++;
+      if (a !== wanted || b !== wanted) differ(`${c.name}: además`, `se esperaba: ${wanted}`, a, b);
     }
     const clean = (text: string) => text.replace(/localhost:\d+/, "localhost").replace(/escuchar \d+/g, "escuchar");
     if (clean(cliShown.text) !== clean(nativeShown.text)) differ(`${c.name}: avisos`, "", cliShown.text, nativeShown.text);
@@ -240,6 +249,81 @@ await compareServer({ ...fromDisk("./programas/web/publico.nova"), disk: { ...pu
   ...[version, `W/${version}`, '"x"', "*"].flatMap(v => [{ route: "GET /video.mp4", headers: { "If-None-Match": v } }, { route: "GET /video.mp4", headers: { "If-Range": v, Range: "bytes=2-3" } }]),
   { route: "GET /nada.txt", headers: { Range: "bytes=0-" } }, { route: "GET /grande.bin", headers: { Range: "bytes=29999990-" } }, { route: "GET /como/404", headers: { Range: "bytes=0-0", "If-None-Match": "*" } }
 ]);
+
+const multipart = (body: string | Uint8Array, more: Partial<Step> = {}): Step => ({ route: "POST /", headers: { "Content-Type": "multipart/form-data; boundary=X" }, body, ...more });
+const upload = (route: string, form: Record<string, string>): Step => { const { headers, body } = payload({ form }); return { route, headers, body }; };
+const photo = (content: Uint8Array) => Buffer.concat([Buffer.from('--X\r\nContent-Disposition: form-data; name="foto"; filename="a.bin"\r\n\r\n'), content, Buffer.from("\r\n--X--\r\n")]);
+const manyFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`f${i}`, "<a.txt>x"]));
+const leftovers = (temporary: string) => readdirSync(temporary).filter(name => name.startsWith("eternova-")).length;
+await compareServer(fromDisk("./programas/web/subir.nova"), [
+  upload("POST /", { nota: "hola ñ", foto: "<gato.txt>miau", otra: "<b.txt>", nada: "<>" }), upload("POST /", manyFiles(20)), upload("POST /", manyFiles(21)), upload("POST /guardar", { foto: "<a.txt>x", destino: "no-hay/a.txt" }), upload("POST /guardar", { nota: "x" }), upload("POST /error", { foto: "<a.txt>x" }),
+  multipart(photo(Uint8Array.from({ length: 256 }, (_, i) => i)), { route: "POST /guardar" }), multipart(photo(Buffer.alloc(19_999_000, "eterNova\r\n--")), { route: "POST /guardar" }), multipart("--X--\r\n"), multipart("x"), multipart(""),
+  multipart("x", { headers: { "Content-Type": "multipart/form-data" } }), multipart(photo(Buffer.from("x")), { headers: { "Content-Type": "multipart/form-data; boundary=X", Origin: "http://malo.com" } }),
+  { route: "POST /", form: "", headers: { "Content-Length": "1000001" } }, multipart("", { headers: { "Content-Type": "multipart/form-data; boundary=X", "Content-Length": "20000001" } }), multipart("", { route: "GET /" })
+], async (port, temporary) => {
+  const pause = (ms: number) => new Promise(done => setTimeout(done, ms));
+  const open = (size: number, sent: string | Uint8Array) => {
+    const socket = connect(port, "127.0.0.1", () => { socket.write(`POST / HTTP/1.1\r\nHost: a\r\nConnection: close\r\nContent-Type: multipart/form-data; boundary=X\r\nContent-Length: ${size}\r\n\r\n`); socket.write(sent); });
+    const reply = new Promise<string>(done => { let text = ""; socket.on("data", d => { text += d; }).on("error", e => done(String(e))).on("close", () => done(`${text.slice(9, 12)} ${/<h1>(.*)<\/h1>/.exec(text)?.[1] ?? text.split("\r\n\r\n")[1]}`)); });
+    return { socket, reply };
+  };
+  const body = photo(Buffer.from("miau"));
+  const half = open(body.length, body.subarray(0, body.length - 20)); // corta antes de terminar
+  await pause(200);
+  half.socket.destroy();
+  const big = await open(21_000_000, Buffer.alloc(21_000_000)).reply; // la explicación llega aunque siga mandando
+  const waiting = Array.from({ length: 10 }, () => open(20_000_000, "--X"));
+  await pause(300);
+  const full = await open(body.length, body).reply;
+  for (const { socket } of waiting) socket.destroy();
+  await pause(300);
+  return [big, full, await open(body.length, body).reply, `quedan ${leftovers(temporary)}`].join("; ");
+}, "413 El envío es demasiado grande; 503 Hay demasiados envíos a la vez: probá de nuevo en un rato; 200 {}||foto a.bin application/octet-stream 4; quedan 0");
+
+/** El separador de formularios está escrito dos veces: tienen que dar lo mismo con cualquier cosa. */
+async function compareForms(): Promise<void> {
+  let state = 20261223;
+  const below = (n: number) => { state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0; return state % n; };
+  const pick = (all: string[]) => all[below(all.length)];
+  const pieces = ["\r\n", "\r\n\r\n", "--X", "\r\n--X\r\n", "\r\n--X--", "--", "-", "\r", "\n", " ", "\t", "a", "ñ", ";", ":", "=", '"', '\\"', "\\", "/", ".", "..", "%22", "%0d", "%0A", "%", "'", "*", "\u00a0", "\ufeff", "\u0085", "name", "filename", "filename*=utf-8''a%C3%B1", 'Content-Disposition: form-data; name="a"', "; filename=", "Content-Type: b/c", "form-data"];
+  const some = (n: number) => Array.from({ length: below(n) }, () => pick(pieces)).join("");
+  const part = () => `--X\r\nContent-Disposition: form-data; name="${some(3)}"${pick(["", `; filename="${some(5)}"`, `; filename=${some(4)}`, `; filename*=${some(5)}`, some(4)])}\r\n${pick(["", "Content-Type: a/b\r\n", `${some(4)}\r\n`])}\r\n${some(6)}\r\n`;
+  const inputs = Array.from({ length: 20_000 }, (_, i) => {
+    let body = i % 5 ? `${part()}${pick(["", part()])}--X--` : some(30);
+    if (i % 3 === 0) { const at = below(body.length + 1); body = body.slice(0, at) + pick(pieces) + body.slice(at + below(4)); }
+    return [Buffer.from(i % 4 ? "multipart/form-data; boundary=X" : `multipart/form-data;${some(3)}boundary=${some(2)}X${some(2)}`, "latin1"), Buffer.from(body)];
+  });
+  const text = (all: string[]) => all.join("\x1f").replace(/\n/g, "\\n").replace(/\r/g, "\\r");
+  const wanted = inputs.map(([type, body]) => {
+    const boundary = boundaryOf(type.toString("latin1"));
+    const parts = boundary === undefined ? undefined : parseForm(body, boundary);
+    return parts ? parts.map(p => text([p.field, p.file?.name ?? "-", p.file?.type ?? "-", Buffer.from(p.content).toString("hex")])).join("\x1e") : "nada";
+  });
+  const rust = buildNative('atender "GET /":\n  devolver html ""\nescuchar 3000', "p.nova").rust!.replace("fn main() {", "fn server() {") + String.raw`
+fn main() {
+    let all = std::fs::read(std::env::args().nth(1).unwrap()).unwrap();
+    let mut at = 0;
+    let mut next = || { let n = u32::from_be_bytes(all[at..at + 4].try_into().unwrap()) as usize; at += 4 + n; &all[at - n..at] };
+    for _ in 0..${inputs.length} {
+        let (kind, body) = (next().iter().map(|b| *b as char).collect::<String>(), next());
+        let shown = boundary_of(&kind).and_then(|b| parse_form(body, &b)).map(|parts| parts.iter().map(|p| {
+            let (name, kind) = p.file.clone().unwrap_or(("-".into(), "-".into()));
+            let hex: String = body[p.from..p.to].iter().map(|b| format!("{:02x}", b)).collect();
+            [p.field.clone(), name, kind, hex].join("\x1f").replace('\n', "\\n").replace('\r', "\\r")
+        }).collect::<Vec<_>>().join("\x1e"));
+        println!("{}", shown.unwrap_or("nada".into()));
+    }
+}`;
+  writeFileSync(join(folder, "f.rs"), rust);
+  writeFileSync(join(folder, "f.bin"), Buffer.concat(inputs.flat().flatMap(b => { const size = Buffer.alloc(4); size.writeUInt32BE(b.length); return [size, b]; })));
+  const { status, err } = await run("rustc", ["--edition", "2021", "-C", "opt-level=1", "-o", join(folder, "f.exe"), join(folder, "f.rs")]);
+  const got = status === 0 ? (await run(join(folder, "f.exe"), [join(folder, "f.bin")])).out.split("\n") : [err.slice(0, 3000)];
+  checked++;
+  const i = wanted.findIndex((w, n) => w !== got[n]);
+  if (i >= 0) differ(`formularios al azar, el ${i}`, JSON.stringify(inputs[i].map(String)), wanted[i], got[i] ?? got[0]);
+  else console.log(`${wanted.length} formularios al azar iguales, ${wanted.filter(w => w !== "nada").length} bien hechos`);
+}
+await compareForms();
 
 await compareExit();
 

@@ -1,13 +1,17 @@
 import { scryptSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { sep } from "node:path";
+import { tmpdir } from "node:os";
+import { join, sep } from "node:path";
 import { pipeline } from "node:stream";
 import type { Diagnostic } from "./diagnostics.js";
+import { isMultipart } from "./runtime/forms.js";
 import { FileProblem, type Files, type Host, type Reply, type Server } from "./runtime/runtime.js";
 
 const MAX_BODY = 1_000_000;
+/** Un formulario con archivos, y todos los que están llegando a la vez. */
+const [MAX_FORM, MAX_ARRIVING] = [20_000_000, 200_000_000];
 
 /** Lo que el lenguaje necesita de Node: pantalla, teclado, red y cifrado. */
 export function nodeHost(report: (problem: Diagnostic) => void, print: (line: string) => void = console.log): Host {
@@ -25,6 +29,16 @@ export function nodeHost(report: (problem: Diagnostic) => void, print: (line: st
     ask(question) {
       process.stdout.write(`${question} `);
       return readLine();
+    },
+    temporary(contents) {
+      const folder = mkdtempSync(join(tmpdir(), "eternova-"));
+      const discard = () => rmSync(folder, { recursive: true, force: true });
+      try {
+        return { discard, paths: contents.map((content, i) => { const path = join(folder, String(i)); writeFileSync(path, content); return path; }) };
+      } catch (error) {
+        discard();
+        throw error;
+      }
     },
     scrypt: (password, salt, length, { N, r, p }) => scryptSync(password, salt, length, { N, r, p, maxmem: 256 * N * r }),
     serve: server => serve(server, report, print)
@@ -148,7 +162,7 @@ function readLine(): string | undefined {
 
 /** Solo escucha en esta máquina: para publicar una web hace falta adelante un servidor con HTTPS. */
 function serve({ port, handle, reject, failure }: Server, report: (problem: Diagnostic) => void, print: (line: string) => void): void {
-  const options = { maxHeaderSize: 16_384, headersTimeout: 10_000, requestTimeout: 30_000, keepAliveTimeout: 5_000, connectionsCheckingInterval: 1_000 };
+  const options = { maxHeaderSize: 16_384, headersTimeout: 10_000, requestTimeout: 240_000, keepAliveTimeout: 5_000, connectionsCheckingInterval: 1_000 };
   const server = createServer(options, async (req, res) => {
     try {
       const body = await receive(req);
@@ -182,15 +196,28 @@ function serve({ port, handle, reject, failure }: Server, report: (problem: Diag
   server.listen(port, "127.0.0.1", () => print(`Escuchando en http://localhost:${port}`));
 }
 
+let arriving = 0;
+
 /** El cuerpo del pedido, o el estado con el que hay que rechazarlo. */
 async function receive(req: IncomingMessage): Promise<Buffer | number> {
   if (!/^\/[\x21-\x7e]*$/.test(req.url!)) return 400;
   if ((req.headersDistinct.host?.length ?? 0) > 1) return 400;
   if (req.headers["transfer-encoding"] !== undefined) return 411;
-  if (Number(req.headers["content-length"] ?? 0) > MAX_BODY) return 413;
-  const chunks: Buffer[] = [];
-  for await (const chunk of req) chunks.push(chunk);
-  return Buffer.concat(chunks);
+  const size = Number(req.headers["content-length"] ?? 0);
+  const form = isMultipart(req.headers["content-type"] ?? "");
+  if (size > (form ? MAX_FORM : MAX_BODY)) return 413;
+  if (form && arriving + size > MAX_ARRIVING) return 503;
+  // Treinta segundos, y uno más por cada 100 KB: una foto grande llega aunque la conexión sea lenta.
+  const late = setTimeout(() => req.destroy(), 30_000 + size / 100);
+  if (form) arriving += size;
+  try {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  } finally {
+    clearTimeout(late);
+    if (form) arriving -= size;
+  }
 }
 
 function send(req: IncomingMessage, res: ServerResponse, { status, headers, body, file }: Reply, close = false): void {
@@ -202,6 +229,15 @@ function send(req: IncomingMessage, res: ServerResponse, { status, headers, body
   for (const [name, value] of headers) res.appendHeader(name, value);
   if (!empty) res.setHeader("Content-Length", file?.count ?? bytes.length);
   if (close) res.setHeader("Connection", "close");
+  if (close && !req.complete) {
+    // Termina de leer lo que falte: cerrar de golpe haría que la respuesta no llegue.
+    if (silent) res.flushHeaders();
+    else res.write(bytes);
+    req.socket.end();
+    const enough = setTimeout(() => req.socket.destroy(), 30_000);
+    req.resume().once("close", () => { clearTimeout(enough); req.socket.destroy(); });
+    return;
+  }
   if (source === undefined) {
     res.end(silent ? undefined : bytes);
     return;

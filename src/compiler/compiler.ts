@@ -4,6 +4,7 @@ import { lastUses } from "../uses.js";
 import { dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, pathOf, splitProgram } from "../types.js";
 import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
 import { createRuntime, NovaExit, toText, type Host, type Reply, type Request } from "../runtime/runtime.js";
+import { partsOf, type Part } from "../runtime/forms.js";
 import { createBridge, type Compiled } from "./bridge.js";
 
 interface Variable { js: string; global: boolean; loop: boolean; unready: boolean; saved?: string }
@@ -577,11 +578,19 @@ export function compile(modules: Module[], main: Module): Program {
         const failure = (reason: string) => new NovaError({ code: "N407", message: reason, location: locations[l], help: "elegí otro puerto, o cerrá el programa que lo está usando" });
         if (!host.serve) throw new NovaError({ code: "N407", message: "acá no se puede escuchar pedidos", location: locations[l], help: "ejecutalo desde la terminal" });
         const dispatch = dispatcherOf(modules)!;
+        const temporary = (files: Part[]) => {
+          try {
+            return host.temporary!(files.map(f => f.content));
+          } catch {
+            throw new NovaError({ code: "N406", message: "no se pudieron guardar los archivos que llegaron", location: locations[l], help: "revisá que haya lugar en el disco, y permiso para usar la carpeta de temporales" });
+          }
+        };
         /** El pedido entra y sale como estructuras de eterNova: ver la biblioteca "web". */
-        const answer = (raw: Request, problem: number): Reply => {
+        const answer = (raw: Request, problem: number, fields: Part[] = [], files: Part[] = [], paths: string[] = []): Reply => {
           const request = {
             "método": raw.method, destino: raw.target, cabeceras: raw.headers.map(([nombre, valor]) => ({ nombre, valor })),
-            cuerpo: toText(raw.body), ip: raw.ip, problema: problem, carpeta: runtime.published()
+            cuerpo: toText(raw.body), ip: raw.ip, problema: problem, carpeta: runtime.published(), campos: fields.map(p => ({ nombre: p.field, valor: toText(p.content) })),
+            subidos: files.map(({ field, file, content }, i) => ({ campo: field, nombre: file!.name, tipo: file!.type, "tamaño": content.length, temporal: paths[i] }))
           };
           const reply = leave(guard(() => compiled.actions[dispatch.id](enter(request, dispatch.params[0].type, "pedido"), l)), dispatch.returns) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string; archivo: string; desde: number; cantidad: number };
           return {
@@ -593,8 +602,13 @@ export function compile(modules: Module[], main: Module): Program {
         host.serve({
           port, reject, failure,
           handle(request) {
+            const parts = partsOf(request);
+            if (typeof parts === "number") return reject(parts);
+            const files = parts?.filter(p => p.file) ?? [];
+            let held: ReturnType<typeof temporary> | undefined;
             try {
-              const reply = answer(request, 0);
+              if (files.length) held = temporary(files);
+              const reply = answer(parts ? { ...request, body: new Uint8Array() } : request, 0, parts?.filter(p => !p.file), files, held?.paths);
               runtime.save();
               return reply;
             } catch (error) {
@@ -606,6 +620,8 @@ export function compile(modules: Module[], main: Module): Program {
               if (!(error instanceof NovaError)) throw error;
               host.report?.(error.diagnostic);
               return reject(500);
+            } finally {
+              held?.discard();
             }
           }
         });

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { load } from "../src/index.js";
-import { program, run, start } from "./ayuda.js";
+import { build, load, type Server } from "../src/index.js";
+import { program, run, start, visit as visitServer, type Visit } from "./ayuda.js";
 
 const html = (...lines: string[]) => {
   const result = run(program(...lines));
@@ -62,7 +62,6 @@ describe("rutas", () => {
       .toBe('GET /datos {"a": "1", "b": "dos tres", "c": "", "": "x", "d": "&="} {"u": "1", "dos": "a b", "mal": ""} 2.2.2.2 hola');
     expect(visit("POST /datos", { form: { "nombre y": "Ana & <Paz>=ñ" } }).body).toBe('{"nombre y": "Ana & <Paz>=ñ"}|nombre+y=Ana+%26+%3CPaz%3E%3D%C3%B1');
     expect(visit("POST /datos", { body: '{"a":1}', headers: { "content-type": "application/json" } }).body).toBe('{}|{"a":1}');
-    expect(visit("POST /datos", { headers: { "content-type": "multipart/form-data; boundary=x" } }).status).toBe(415);
   });
   it("HEAD responde como GET", () => expect(visit("HEAD /ver/5").status).toBe(200));
   it("cada respuesta lleva cabeceras seguras, y se pueden reemplazar", () => {
@@ -213,4 +212,58 @@ it("salir adentro de un pedido guarda, no contesta y termina", () => {
   expect(exits).toEqual([3]);
   expect(problems).toEqual([]);
   expect(readFileSync(join(folder, "n.json"), "utf8")).toBe("1\n");
+});
+
+describe("recibir archivos", () => {
+  const { visit, temporaries, uploads, problems, exits, folder } = start(program(
+    'usar archivo_de, guardar_subido, enviar_archivo, archivo, responder de "web"', 'usar leer_archivo, existe de "archivos"', 'usar salir de "sistema"', 'dato último = ""',
+    'atender "POST /" con p:', '  devolver archivo("text/plain", "{p.archivos}|{p.formulario}|{p.cuerpo}")',
+    'atender "POST /guardar" con p:', '  si hay foto = archivo_de(p, "foto"):', "    cambiar último a foto.temporal", "    intentar:", '      guardar_subido(foto, p.formulario["destino"] si falta "foto.bin")', '      devolver enviar_archivo(p.formulario["destino"] si falta "foto.bin")', "    si falla motivo:", '      devolver responder(500, html "{motivo}")', '  devolver html "falta la foto"',
+    'atender "GET /existe":', '  devolver html "{existe(último)}"',
+    'atender "POST /error":', '  devolver html "{1 / largo("")}"', 'atender "POST /salir":', "  salir(4)", '  devolver html ""', "escuchar 3000"));
+  const form = { nota: "hola", foto: "<gato.txt>miau", otra: "<b.txt>" };
+  /** Un archivo "foto" con cualquier contenido. */
+  const photo = (content: Uint8Array) => ({ headers: { "content-type": "multipart/form-data; boundary=X" }, body: Buffer.concat([Buffer.from('--X\r\nContent-Disposition: form-data; name="foto"; filename="a.bin"\r\n\r\n'), content, Buffer.from("\r\n--X--")]) });
+
+  it("los archivos por un lado y los campos por otro", () => {
+    const [files, fields, body] = visit("POST /", { form }).body.split("|");
+    expect(files.replace(/temporal: "[^"]+"/g, "temporal")).toBe('[ArchivoSubido(campo: "foto", nombre: "gato.txt", tipo: "text/plain", tamaño: 4, temporal), ArchivoSubido(campo: "otra", nombre: "b.txt", tipo: "text/plain", tamaño: 0, temporal)]');
+    expect([fields, body]).toEqual(['{"nota": "hola"}', ""]);
+  });
+  it("si un campo se repite, vale el primero, como en los otros formularios", () => {
+    const part = (name: string, value: string) => `--X\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`;
+    expect(visit("POST /", { headers: { "content-type": "multipart/form-data; boundary=X" }, body: `${part("a", "1")}${part("a", "2")}${part("b", "3")}--X--` }).body).toBe('[]|{"a": "1", "b": "3"}|');
+  });
+  it("se guarda byte por byte", () => {
+    const content = Uint8Array.from({ length: 256 }, (_, i) => i);
+    const reply = visit("POST /guardar", photo(content));
+    expect([reply.status, reply.header("content-length") ?? reply.file?.count]).toEqual([200, 256]);
+    expect(readFileSync(join(folder, "foto.bin")).equals(Buffer.from(content))).toBe(true);
+  });
+  it("si no se puede guardar, falla con su motivo", () => expect(visit("POST /guardar", { form: { ...form, destino: "no-hay/a.txt" } })).toMatchObject({ status: 500, body: "no existe &quot;no-hay/a.txt&quot;" }));
+  it("sin elegir ninguno, no hay archivo", () => expect(visit("POST /guardar", { form: { nota: "a", foto: "<>" } }).body).toBe("falta la foto"));
+  it("los temporales duran lo que dura el pedido, aunque falle o termine el programa", () => {
+    visit("POST /guardar", { form });
+    expect(visit("GET /existe").body).toBe("falso");
+    expect(visit("POST /error", { form }).status).toBe(500);
+    expect(problems.splice(0).map(p => p.code)).toEqual(["N402"]);
+    visit("POST /salir", { form });
+    expect(exits).toEqual([4]);
+    expect(uploads.length).toBeGreaterThan(10);
+    expect(temporaries()).toEqual([]);
+  });
+  it.each([["mal hecho", { body: "x", headers: { "content-type": "multipart/form-data; boundary=X" } }, 400], ["sin separador", { body: "x", headers: { "content-type": "multipart/form-data" } }, 400],
+    ["más de 20", { form: Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`f${i}`, "<a.txt>x"])) }, 413], ["desde otra web", { form, headers: { origin: "http://malo.com" } }, 403]
+  ])("se rechaza: %s", (_, options, status) => {
+    expect(visit("POST /", options as Visit).status).toBe(status);
+    expect(temporaries()).toEqual([]);
+  });
+  it("20 archivos entran", () => expect(visit("POST /", { form: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`f${i}`, "<a.txt>x"])) }).status).toBe(200));
+  it("si no hay dónde dejarlos, se avisa y el visitante ve una página de error", () => {
+    const reports: string[] = [];
+    let server!: Server;
+    build(program('atender "POST /":', '  devolver html ""', "escuchar 3000"), "p.nova").program!.run({ print() {}, report: d => reports.push(`${d.code}@${d.location.line}`), serve: s => { server = s; }, temporary() { throw new Error("ENOSPC"); } });
+    expect(visitServer(server, "POST /", { form }).status).toBe(500);
+    expect(reports).toEqual(["N406@3"]);
+  });
 });

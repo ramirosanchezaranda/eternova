@@ -4,6 +4,7 @@ import type { Module } from "../modules.js";
 import { dispatcherOf, finite, freeNames, hasCall, isDict, isFunction, isList, isOptional, isSecret, isStruct, isVariable, pathOf, replace, splitProgram, storable } from "../types.js";
 import { lastUses } from "../uses.js";
 import { CRYPTO } from "./crypto.js";
+import { FORMS } from "./forms.js";
 import { JSON_RS } from "./json.js";
 import { PRELUDE } from "./prelude.js";
 import { SERVER } from "./server.js";
@@ -118,7 +119,7 @@ class NativeCompiler {
       return `(${quote(place)}, ${quote(excerpt)}),`;
     });
     const parts = [PRELUDE];
-    if (dispatch) parts.push(SERVER);
+    if (dispatch) parts.push(SERVER, FORMS);
     if (modules.some(m => m.library && ["seguridad", "azar"].includes(m.file))) parts.push(CRYPTO);
     if (json) parts.push(JSON_RS);
     return [...parts, `static LOCATIONS: [(&str, &str); ${table.length}] = [`, ...table, "];", ...this.out, ""].join("\n");
@@ -143,12 +144,13 @@ class NativeCompiler {
   /** Une el servidor con el programa: el pedido entra y la respuesta sale como estructuras de la biblioteca "web". */
   private dispatch({ id, params, returns }: ActionNode): void {
     const raw = params[0].type as { struct: string };
-    const headers = this.structs.get(raw.struct)!.fields.find(f => f.name === "cabeceras")!.type as { list: { struct: string } };
+    const itemOf = (name: string) => this.type((this.structs.get(raw.struct)!.fields.find(f => f.name === name)!.type as { list: NovaType }).list);
     const f = (name: string) => this.id("f", name);
     this.out.push(
       "fn dispatch(g: &mut G, r: Raw) -> Reply {",
-      `let headers = r.headers.into_iter().map(|(n, v)| ${this.type(headers.list)} { ${f("nombre")}: T::new(n), ${f("valor")}: T::new(v) }).collect();`,
-      `let x = ${this.id("a", id)}(g, ${this.type(raw)} { ${f("método")}: T::new(r.method), ${f("destino")}: T::new(r.target), ${f("cabeceras")}: Rc::new(headers),`,
+      `let pairs = |all: Vec<(String, String)>| Rc::new(all.into_iter().map(|(n, v)| ${itemOf("cabeceras")} { ${f("nombre")}: T::new(n), ${f("valor")}: T::new(v) }).collect());`,
+      `let files = r.files.into_iter().map(|u| ${itemOf("subidos")} { ${f("campo")}: T::new(u.field), ${f("nombre")}: T::new(u.name), ${f("tipo")}: T::new(u.kind), ${f("tamaño")}: u.size, ${f("temporal")}: T::new(u.path) }).collect();`,
+      `let x = ${this.id("a", id)}(g, ${this.type(raw)} { ${f("método")}: T::new(r.method), ${f("destino")}: T::new(r.target), ${f("cabeceras")}: pairs(r.headers), ${f("campos")}: pairs(r.fields), ${f("subidos")}: Rc::new(files),`,
       `${f("cuerpo")}: T::new(String::from_utf8_lossy(&r.body).into_owned()), ${f("ip")}: T::new(r.ip), ${f("problema")}: r.problem, ${f("carpeta")}: g.published.clone() });`,
       `let x: ${this.type(returns)} = x;`,
       `let headers = x.${f("cabeceras")}.iter().map(|h| (h.${f("nombre")}.s().to_string(), h.${f("valor")}.s().to_string())).collect();`,
@@ -666,7 +668,7 @@ class NativeCompiler {
       case "argumentos": return "(Rc::new(std::env::args().skip(1).map(T::new).collect::<Vec<T>>()) as L<T>)";
       case "variable": return `std::env::var(${text()}.s()).ok().map(T::new)`;
       case "esperar": return waiting(`std::thread::sleep(std::time::Duration::from_secs_f64(${this.value(first, scope)}.max(0.0)))`);
-      case "salir": return waiting(`({ let n = ${this.value(first, scope)}; flush(); std::process::exit(n as i32); })`);
+      case "salir": return waiting(`({ let n = ${this.value(first, scope)}; discard(); flush(); std::process::exit(n as i32); })`);
       case "_desfase": return `zone(${this.value(first, scope)})`;
       case "_azar_entero": return "random_int()";
       case "_curl": return this.attended(waiting(`curl(${text()})`));

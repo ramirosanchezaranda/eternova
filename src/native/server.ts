@@ -14,9 +14,25 @@ use std::time::{Duration, Instant};
 
 const MAX_HEAD: usize = 16_384;
 const MAX_BODY: usize = 1_000_000;
+/// Un formulario con archivos, y todos los que están llegando a la vez.
+const MAX_FORM: usize = 20_000_000;
+const MAX_ARRIVING: usize = 200_000_000;
 const MAX_CONNECTIONS: usize = 256;
 
-struct Raw { method: String, target: String, headers: Vec<(String, String)>, body: Vec<u8>, ip: String, problem: i64 }
+/// El pedido como llega. "fields" y "files" son lo que trae un formulario con archivos.
+struct Raw { method: String, target: String, headers: Vec<(String, String)>, body: Vec<u8>, ip: String, problem: i64, fields: Vec<(String, String)>, files: Vec<Upload>, hold: Option<Hold> }
+struct Upload { field: String, name: String, kind: String, size: i64, path: String }
+/// Los bytes de un formulario que está llegando: se descuentan solos cuando termina, pase lo que pase.
+struct Hold(usize);
+static ARRIVING: AtomicUsize = AtomicUsize::new(0);
+impl Hold {
+    fn take(size: usize) -> Option<Hold> {
+        let hold = Hold(size);
+        if ARRIVING.fetch_add(size, Ordering::Relaxed) + size > MAX_ARRIVING { None } else { Some(hold) }
+    }
+}
+impl Drop for Hold { fn drop(&mut self) { ARRIVING.fetch_sub(self.0, Ordering::Relaxed); } }
+
 struct Reply { status: i64, headers: Vec<(String, String)>, body: String, piece: Option<Piece> }
 /// Bytes de un archivo, para mandar en vez del cuerpo.
 struct Piece { path: String, from: u64, count: u64 }
@@ -29,7 +45,43 @@ impl Piece {
 }
 
 fn rejected(problem: i64) -> Raw {
-    Raw { method: "GET".into(), target: "/".into(), headers: Vec::new(), body: Vec::new(), ip: String::new(), problem }
+    Raw { method: "GET".into(), target: "/".into(), headers: Vec::new(), body: Vec::new(), ip: String::new(), problem, fields: Vec::new(), files: Vec::new(), hold: None }
+}
+
+/// Si es un formulario con archivos, lo separa y deja los archivos en el disco.
+fn unpack(mut raw: Raw, l: usize) -> Raw {
+    let kind = raw.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("content-type")).map_or("", |(_, v)| v).to_string();
+    if raw.problem > 0 || !is_multipart(&kind) { return raw }
+    let Some(parts) = boundary_of(&kind).and_then(|b| parse_form(&raw.body, &b)) else { return rejected(400) };
+    if parts.iter().filter(|p| p.file.is_some()).count() > MAX_FILES { return rejected(413) }
+    let folder = if parts.iter().any(|p| p.file.is_some()) { new_folder() } else { Ok(std::path::PathBuf::new()) };
+    let done = folder.and_then(|folder| {
+        for p in parts {
+            let content = &raw.body[p.from..p.to];
+            let Some((name, kind)) = p.file else { raw.fields.push((p.field, String::from_utf8_lossy(content).into_owned())); continue };
+            let path = folder.join(raw.files.len().to_string());
+            std::fs::write(&path, content)?;
+            raw.files.push(Upload { field: p.field, name, kind, size: content.len() as i64, path: path.to_string_lossy().into_owned() });
+        }
+        Ok::<_, io::Error>(())
+    });
+    if done.is_err() { fail("N406", "no se pudieron guardar los archivos que llegaron", l, "revisá que haya lugar en el disco, y permiso para usar la carpeta de temporales") }
+    raw.body = Vec::new();
+    raw
+}
+/// Una carpeta que solo puede ver quien ejecuta el programa.
+fn new_folder() -> io::Result<std::path::PathBuf> {
+    for n in 0.. {
+        let folder = std::env::temp_dir().join(format!("eternova-{}-{}", std::process::id(), n));
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)] std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+        match builder.create(&folder) {
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && n < 1000 => continue,
+            Err(e) => return Err(e),
+            Ok(()) => { *TEMPORARY.lock().unwrap_or_else(|e| e.into_inner()) = folder.to_string_lossy().into_owned(); return Ok(folder) }
+        }
+    }
+    unreachable!()
 }
 
 /// Solo escucha en esta máquina: para publicar una web hace falta adelante un servidor con HTTPS.
@@ -43,11 +95,11 @@ fn serve(g: &mut G, port: i64, l: usize) {
     write_out(&format!("Escuchando en http://localhost:{}\n", port));
     flush();
     SERVING.store(true, Ordering::Relaxed);
-    accept(listener, Arc::new(Program(Mutex::new(g))));
+    accept(listener, Arc::new(Program(Mutex::new(g), l)));
 }
 
-/// El programa, compartido por los hilos de las conexiones.
-struct Program(Mutex<*mut G>);
+/// El programa, compartido por los hilos de las conexiones, y dónde dice "escuchar".
+struct Program(Mutex<*mut G>, usize);
 // Los datos de G no se pueden usar desde dos hilos a la vez: solo se tocan en "answer", con el turno tomado.
 unsafe impl Send for Program {}
 unsafe impl Sync for Program {}
@@ -60,7 +112,8 @@ fn answer(program: &Program, raw: Raw) -> Reply {
     let mark = 0u8;
     unsafe { LIMIT = &mark as *const u8 as usize - DEPTH }
     // Un error corta ese pedido, no el servidor: "fail" ya lo mostró.
-    let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let r = dispatch(g, raw); save(g); r })).unwrap_or_else(|_| { restore(g); dispatch(g, rejected(500)) });
+    let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let r = dispatch(g, unpack(raw, program.1)); save(g); r })).unwrap_or_else(|_| { restore(g); dispatch(g, rejected(500)) });
+    discard();
     flush();
     reply
 }
@@ -118,8 +171,8 @@ fn attend(stream: TcpStream, program: &Program) -> io::Result<()> {
         if !keep {
             // Termina de leer lo que falte: cerrar de golpe haría que la respuesta no llegue.
             out.shutdown(Shutdown::Write)?;
-            input.get_mut().until = Instant::now() + Duration::from_secs(2);
-            let _ = io::copy(&mut input.take(4_000_000), &mut io::sink());
+            input.get_mut().until = Instant::now() + Duration::from_secs(30);
+            let _ = io::copy(&mut input, &mut io::sink());
             return Ok(());
         }
     }
@@ -168,13 +221,17 @@ fn receive(input: &mut Input, out: &mut TcpStream, ip: &str) -> io::Result<Resul
         [n] if !n.is_empty() && n.len() < 16 && n.bytes().all(|b| b.is_ascii_digit()) => n.parse::<usize>().unwrap_or(usize::MAX),
         _ => return Ok(Err(400)),
     };
-    if size > MAX_BODY { return Ok(Err(413)) }
+    let form = all("content-type").first().is_some_and(|kind| is_multipart(kind));
+    if size > if form { MAX_FORM } else { MAX_BODY } { return Ok(Err(413)) }
+    let hold = if form { Hold::take(size) } else { None };
+    if form && hold.is_none() { return Ok(Err(503)) }
     if size > 0 && all("expect").iter().any(|v| v.eq_ignore_ascii_case("100-continue")) { out.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")? }
     let close = all("connection").iter().any(|v| v.split(',').any(|x| x.trim().eq_ignore_ascii_case("close")));
-    input.get_mut().until += Duration::from_secs(20);
+    // Treinta segundos, y uno más por cada 100 KB: una foto grande llega aunque la conexión sea lenta.
+    input.get_mut().until = Instant::now() + Duration::from_millis(30_000 + size as u64 / 100);
     let mut body = vec![0; size];
     input.read_exact(&mut body)?;
-    let raw = Raw { method: method.into(), target: target.into(), headers, body, ip: ip.into(), problem: 0 };
+    let raw = Raw { method: method.into(), target: target.into(), headers, body, ip: ip.into(), problem: 0, fields: Vec::new(), files: Vec::new(), hold };
     Ok(Ok((raw, !old && !close)))
 }
 

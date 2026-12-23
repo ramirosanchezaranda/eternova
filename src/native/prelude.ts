@@ -46,9 +46,9 @@ fn grow(a: &mut T, b: &T, l: usize) {
     if let T::S(s) = a { *a = T::new(s.to_string()) }
     if let T::R(r) = a { Rc::make_mut(r).push_str(b.s()) }
 }
-fn trim(s: &str) -> &str {
-    s.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
-}
+/// Lo que para JavaScript es un espacio.
+fn is_space(c: char) -> bool { (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}' }
+fn trim(s: &str) -> &str { s.trim_matches(is_space) }
 
 // Letras con marca y su letra base, para ordenar como un diccionario en español. La ñ va aparte: después de la n.
 const BASES: [(char, &str); 20] = [('a', "áàâäãåāăą"), ('c', "çćĉċč"), ('d', "ďđ"), ('e', "éèêëēĕėęě"), ('g', "ĝğġģ"), ('h', "ĥħ"), ('i', "íìîïĩīĭįı"), ('j', "ĵ"), ('k', "ķ"), ('l', "ĺļľŀł"), ('n', "ńņňŉ"), ('o', "óòôöõøōŏő"), ('r', "ŕŗř"), ('s', "śŝşš"), ('t', "ţťŧ"), ('u', "úùûüũūŭůűų"), ('w', "ŵ"), ('y', "ýÿŷ"), ('z', "źżž"), ('?', "")];
@@ -444,6 +444,12 @@ fn publish(folder: T, l: usize) -> T {
         fail("N407", &format!("no se puede publicar {}: ahí está el programa", name), l, "cualquiera vería el código y los datos guardados; poné lo que querés publicar en una carpeta aparte, por ejemplo \"publico\"")
     }
     folder
+}
+/// La carpeta con los archivos que mandó un visitante. Dura lo que dura su pedido.
+static TEMPORARY: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+fn discard() {
+    let mut folder = TEMPORARY.lock().unwrap_or_else(|e| e.into_inner());
+    if !folder.is_empty() { let _ = std::fs::remove_dir_all(&*folder); folder.clear() }
 }
 fn curl(config: &T) -> Result<T, T> {
     use std::process::{Command, Stdio};

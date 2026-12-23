@@ -1,4 +1,4 @@
-import { decodePercent, toText } from "./runtime.js";
+import { decodePercent, toText, type Request } from "./runtime.js";
 
 /**
  * Separa un formulario con archivos ("multipart/form-data", RFC 7578).
@@ -13,6 +13,20 @@ export interface Part {
 
 const [CR, LF, DASH, SPACE, TAB] = [13, 10, 45, 32, 9];
 const MAX_HEAD = 8192;
+const MAX_FILES = 20;
+
+/** ¿Es un formulario que puede traer archivos? */
+export const isMultipart = (contentType: string): boolean => /^\s*multipart\/form-data/i.test(contentType);
+
+/** Las partes del formulario que trae un pedido, o el estado con el que hay que rechazarlo. Nada si no es de los que traen archivos. */
+export function partsOf({ headers, body }: Request): Part[] | number | undefined {
+  const type = headers.find(([name]) => name.toLowerCase() === "content-type")?.[1] ?? "";
+  if (!isMultipart(type)) return undefined;
+  const boundary = boundaryOf(type);
+  const parts = boundary && parseForm(body, boundary);
+  if (!parts) return 400;
+  return parts.filter(p => p.file).length > MAX_FILES ? 413 : parts;
+}
 
 /** El separador que dice la cabecera Content-Type, o nada si falta o no sirve. */
 export function boundaryOf(contentType: string): string | undefined {
@@ -44,10 +58,11 @@ export function parseForm(body: Uint8Array, boundary: string): Part[] | undefine
   while (here && !here.last) {
     let blank = here.end;
     while (!(isEnd(blank) && isEnd(blank + 2))) if (++blank > here.end + MAX_HEAD || blank >= body.length) return undefined;
-    const headers = new Map(toText(body.subarray(here.end, blank)).split("\r\n").map(line => {
+    const headers = new Map<string, string>();
+    for (const line of toText(body.subarray(here.end, blank)).split("\r\n")) {
       const colon = line.indexOf(":");
-      return [line.slice(0, colon).toLowerCase(), line.slice(colon + 1).trim()];
-    }));
+      if (colon >= 0) headers.set(line.slice(0, colon).toLowerCase(), line.slice(colon + 1).trim());
+    }
     const [kind, data] = parameters(headers.get("content-disposition") ?? "");
     const field = data.get("name");
     if (kind !== "form-data" || field === undefined) return undefined;

@@ -70,6 +70,8 @@ export interface Host {
   ask?(question: string): string | undefined;
   /** Atiende pedidos por la red. Lo necesita "escuchar". */
   serve?(server: Server): void;
+  /** Deja en el disco los archivos que llegaron, mientras dura el pedido. */
+  temporary?(contents: Uint8Array[]): { paths: string[]; discard(): void };
   /** Un error al atender un pedido: el programa sigue, pero hay que avisar. */
   report?(problem: Diagnostic): void;
   /** Cifrado de claves (RFC 7914). */

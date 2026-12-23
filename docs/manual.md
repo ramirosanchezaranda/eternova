@@ -1950,6 +1950,52 @@ día,total
 1,1500
 ```
 
+### Recibir archivos
+
+Para que un formulario mande archivos tiene que llevar `enctype="multipart/form-data"`. `archivo_de` da el que llegó en un campo, y `guardar_subido` lo guarda:
+
+```nova pedido: POST /foto foto=<gato.png>miau
+usar archivo_de, guardar_subido, enviar_archivo, responder de "web"
+
+atender "GET /":
+  devolver html:
+    <img src="/foto" alt="Mi foto">
+    <form method="post" action="/foto" enctype="multipart/form-data">
+      <input type="file" name="foto" accept="image/png">
+      <button>Cambiar la foto</button>
+    </form>
+
+atender "GET /foto":
+  devolver enviar_archivo("foto.png") si falla responder(404, html "")
+
+atender "POST /foto" con pedido:
+  si hay foto = archivo_de(pedido, "foto"):
+    intentar:
+      guardar_subido(foto, "foto.png")
+      devolver html "<p>Guardé {foto.nombre}: {foto.tamaño} bytes</p>"
+    si falla motivo:
+      devolver responder(500, html "<p>{motivo}</p>")
+  devolver responder(400, html "<p>Falta elegir una foto</p>")
+
+escuchar 3000
+```
+
+```salida
+<p>Guardé gato.png: 4 bytes</p>
+```
+
+| De un archivo | Qué trae |
+|---|---|
+| `campo` | El `name` que tenía en el formulario |
+| `nombre` | Cómo se llamaba en la computadora del visitante |
+| `tipo` | Lo que dijo el navegador, por ejemplo `image/png` |
+| `tamaño` | Cuántos bytes pesa |
+| `temporal` | Dónde está mientras dura el pedido. Después se borra solo |
+
+Los demás campos llegan en `pedido.formulario`, como siempre, y `pedido.archivos` tiene todos los archivos. Un campo sin elegir no llega.
+
+**El nombre con el que se guarda lo elegís vos.** Con `foto.nombre`, un visitante podría pisar un archivo tuyo, o subir una página y que se vea como parte de tu web. Si se guardan muchos, un nombre que no se repite es `"fotos/{código_secreto()}.png"`, con `código_secreto` de `"seguridad"`.
+
 **Lo que ya viene resuelto:**
 
 - Un formulario enviado desde otra web se rechaza.
@@ -1957,7 +2003,7 @@ día,total
 - `redirigir` no puede sacar a nadie a otra web.
 - Si una ruta falla, el visitante ve una página de error y el servidor sigue. El detalle aparece solo en la terminal.
 
-**Límites:** atiende los pedidos de a uno, acepta hasta 1 MB por envío y no recibe archivos.
+**Límites:** atiende los pedidos de a uno. Acepta hasta 1 MB por envío o, si trae archivos, hasta 20 MB y 20 archivos.
 
 **Para publicarlo:** el servidor solo escucha en tu computadora. En internet va detrás de un programa que agregue HTTPS, como [Caddy](https://caddyserver.com), que se configura así:
 
@@ -1984,7 +2030,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 
 | Parte | Qué ofrece | Dónde se explica |
 |---|---|---|
-| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo`, `json`, `enviar_archivo` | [Servidor web](#23-servidor-web) |
+| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo`, `json`, `enviar_archivo`, `ArchivoSubido`, `archivo_de`, `guardar_subido` | [Servidor web](#23-servidor-web) |
 | `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto` | Abajo |
 | `"tiempo"` | `ahora` | Abajo |
 | `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` | [Listas](#7-listas) y [Acciones como valores](#15-acciones-como-valores) |

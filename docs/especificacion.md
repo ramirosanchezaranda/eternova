@@ -2041,6 +2041,8 @@ publicar "publico"
 
 ### 4.3 Recibir archivos
 
+✓ Hecho
+
 Un formulario con `enctype="multipart/form-data"` puede traer archivos. Llegan en `pedido.archivos`, una lista de `ArchivoSubido`:
 
 | Campo | Qué es |
@@ -2054,6 +2056,7 @@ Un formulario con `enctype="multipart/form-data"` puede traer archivos. Llegan e
 - `archivo_de(pedido, "foto")` da el primero de ese campo, opcional. `guardar_subido(archivo, destino)` lo guarda; puede fallar.
 - Los demás campos llegan en `pedido.formulario`, como siempre, y `pedido.cuerpo` queda vacío.
 - Un campo de archivo sin elegir no llega.
+- Si el formulario está mal hecho, 400. El contenido llega byte por byte, sea lo que sea.
 - Hasta 20 MB y 20 archivos por pedido, y 200 MB entre todos los pedidos a la vez. Si se pasa: 413 o 503.
 - El destino lo elige el programa. Usar `archivo.nombre` como destino deja que un visitante pise archivos.
 

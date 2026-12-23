@@ -8,6 +8,14 @@ export const LIBRARY: Record<string, string> = {
   web: String.raw`
 # Lo que reciben y devuelven las rutas de "atender".
 
+# Un archivo que mandó el visitante. "temporal" es dónde está: se borra al terminar el pedido.
+estructura ArchivoSubido:
+  campo: texto
+  nombre: texto
+  tipo: texto
+  tamaño: entero
+  temporal: texto
+
 estructura Pedido:
   método: texto
   ruta: texto
@@ -17,6 +25,7 @@ estructura Pedido:
   cabeceras: diccionario de texto a texto
   cuerpo: texto
   ip: texto
+  archivos: lista de ArchivoSubido = []
 
 estructura Cookie:
   valor: texto
@@ -56,6 +65,15 @@ acción enviar_archivo(ruta: texto, nombre: texto = "") devuelve Respuesta o fal
     cambiar r.cabeceras["Content-Disposition"] a "attachment; filename*=UTF-8''" + escrito
   devolver r
 
+acción archivo_de(p: Pedido, campo: texto) devuelve opcional ArchivoSubido:
+  por cada a en p.archivos:
+    si a.campo == campo:
+      devolver a
+  devolver nada
+
+acción guardar_subido(a: ArchivoSubido, destino: texto) o falla:
+  copiar_archivo(a.temporal, destino)
+
 # Solo a rutas de la misma web: si la dirección viene de un usuario, no puede sacarlo a otra.
 acción redirigir(ruta: texto) devuelve Respuesta:
   requiere empieza_con(ruta, "/") y no empieza_con(ruta, "//")
@@ -77,6 +95,9 @@ estructura _Crudo:
   problema: entero
   # La carpeta que se publica, o "".
   carpeta: texto = ""
+  # Lo que trae un formulario con archivos.
+  campos: lista de _Cabecera = []
+  subidos: lista de ArchivoSubido = []
 
 # Con archivo, en vez del cuerpo van "cantidad" bytes de ese archivo.
 estructura _Salida:
@@ -116,6 +137,9 @@ acción _leer(crudo: _Crudo) devuelve _Lectura:
   dato formulario: diccionario de texto a texto = {}
   si empieza_con(tipo, "application/x-www-form-urlencoded"):
     cambiar formulario a _leer_campos(crudo.cuerpo)
+  por cada c en crudo.campos:
+    si no contiene(formulario, c.nombre):
+      cambiar formulario[c.nombre] a c.valor
 
   # Detrás de un proxy, la dirección del visitante es la última que el proxy agregó.
   dato ip = crudo.ip
@@ -128,13 +152,11 @@ acción _leer(crudo: _Crudo) devuelve _Lectura:
     cambiar rechazo a _aviso(crudo.problema)
   si no si _viene_de_otra_web(crudo.método, cabeceras):
     cambiar rechazo a _aviso(403)
-  si no si empieza_con(tipo, "multipart/form-data"):
-    cambiar rechazo a _aviso(415)
 
   dato método = crudo.método
   si método == "HEAD":
     cambiar método a "GET"
-  fijo pedido = Pedido(método: método, ruta: "/" + unir(partes, "/"), consulta: _leer_campos(unir(trozos, "?")), formulario: formulario, cookies: _leer_cookies(cabeceras["cookie"] si falta ""), cabeceras: cabeceras, cuerpo: crudo.cuerpo, ip: ip)
+  fijo pedido = Pedido(método: método, ruta: "/" + unir(partes, "/"), consulta: _leer_campos(unir(trozos, "?")), formulario: formulario, cookies: _leer_cookies(cabeceras["cookie"] si falta ""), cabeceras: cabeceras, cuerpo: crudo.cuerpo, ip: ip, archivos: crudo.subidos)
   devolver _Lectura(pedido: pedido, partes: partes, seguro: no _es_local(cabeceras["host"] si falta ""), rechazo: rechazo)
 
 # nombre=Ana+Paz&edad=30
@@ -345,7 +367,7 @@ acción _enviar(r: Respuesta, p: _Lectura) devuelve _Salida o falla:
   devolver salida
 
 acción _aviso(estado: entero) devuelve Respuesta:
-  fijo títulos = {400: "El pedido no es válido", 403: "Este envío vino de otra web", 404: "Esta página no existe", 405: "Esto no se puede hacer acá", 411: "Falta el tamaño del envío", 413: "El envío es demasiado grande", 415: "No se pueden enviar archivos", 431: "El pedido trae demasiados datos"}
+  fijo títulos = {400: "El pedido no es válido", 403: "Este envío vino de otra web", 404: "Esta página no existe", 405: "Esto no se puede hacer acá", 411: "Falta el tamaño del envío", 413: "El envío es demasiado grande", 431: "El pedido trae demasiados datos", 503: "Hay demasiados envíos a la vez: probá de nuevo en un rato"}
   fijo título = títulos[estado] si falta "Algo salió mal"
   fijo contenido = html:
     <!doctype html>

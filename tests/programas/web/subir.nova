@@ -1,0 +1,22 @@
+# Recibe archivos. Los pedidos están en tests/nativo.ts.
+usar archivo_de, guardar_subido, enviar_archivo, archivo, responder de "web"
+
+atender "POST /" con p:
+  dato r = "{p.formulario}|{p.cuerpo}"
+  por cada a en p.archivos:
+    cambiar r a r + "|{a.campo} {a.nombre} {a.tipo} {a.tamaño}"
+  devolver archivo("text/plain", r)
+
+atender "POST /guardar" con p:
+  si hay foto = archivo_de(p, "foto"):
+    intentar:
+      guardar_subido(foto, p.formulario["destino"] si falta "foto.bin")
+      devolver enviar_archivo("foto.bin")
+    si falla motivo:
+      devolver responder(500, html "<p>{motivo}</p>")
+  devolver html "<p>Falta la foto</p>"
+
+atender "POST /error" con p:
+  devolver html "{1 / largo(p.cuerpo)}"
+
+escuchar 3000

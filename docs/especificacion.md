@@ -2398,13 +2398,15 @@ mostrar baratos
 
 ### 5.3 Avisos
 
+✓ Hecho
+
 `eternova revisar` muestra, además de los errores, lo que anda pero seguro no era la idea. No impiden ejecutar, y el programa común no los muestra.
 
 | Aviso | Cuándo |
 |---|---|
-| N601 | Un `dato` o `fijo` de adentro de una acción, o algo traído con `usar`, que nunca se usa. También el resultado de una acción que solo calcula, como `ordenar(xs)` sola en su línea |
+| N601 | Un `dato` o `fijo` de adentro de una acción o de un bloque, o algo traído con `usar`, que nunca se usa. También el resultado de una acción que solo calcula, como `ordenar(xs)` sola en su línea |
 | N602 | Instrucciones después de `devolver`, `fallar`, `cortar` o `seguir` en el mismo bloque |
-| N603 | Un `dato` de adentro de una acción que nunca cambia |
+| N603 | Un `dato` de adentro de una acción o de un bloque que nunca cambia |
 
 Lo que empieza con `_` no da avisos.
 

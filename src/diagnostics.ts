@@ -11,6 +11,8 @@ export interface Diagnostic {
   message: string;
   location: SourceLocation;
   help?: string;
+  /** No es un error: el programa anda, pero seguro no era la idea. */
+  warning?: boolean;
 }
 
 /** Error que corta el análisis de una instrucción o la ejecución. */
@@ -35,7 +37,7 @@ export function linesOf(source: string): string[] {
 /** Muestra el error en español, con la línea de código señalada. */
 export function render(d: Diagnostic, source: Sources): string {
   const { place, excerpt } = pointAt(d.location, source);
-  const out = [`Error ${d.code}${place}`, "", excerpt, "", `Problema: ${d.message}`];
+  const out = [`${d.warning ? "Aviso" : "Error"} ${d.code}${place}`, "", excerpt, "", `Problema: ${d.message}`];
   if (d.help) out.push(`Solución: ${d.help}`);
   return out.join("\n");
 }

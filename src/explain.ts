@@ -78,7 +78,13 @@ export const EXPLANATIONS: Record<string, Explanation> = {
     wrong: "acción mitad(n: entero) devuelve decimal:\n  asegura resultado * 2 == n\n  devolver n / 3\nmostrar mitad(4)",
     right: "acción mitad(n: entero) devuelve decimal:\n  asegura resultado * 2 == n\n  devolver n / 2\nmostrar mitad(4)" },
   N503: { title: "No se cumplió una comprobación", why: "Una prueba comprobó algo y no dio lo que esperaba. Puede estar mal la acción, o puede estar mal la prueba: el error muestra cuánto dio cada lado. También aparece si algo falló sin que la prueba lo atienda.",
-    wrong: 'acción doble(n: entero) devuelve entero:\n  devolver n + n\nprueba "el doble":\n  comprobar doble(3) == 9', right: 'acción doble(n: entero) devuelve entero:\n  devolver n + n\nprueba "el doble":\n  comprobar doble(3) == 6' }
+    wrong: 'acción doble(n: entero) devuelve entero:\n  devolver n + n\nprueba "el doble":\n  comprobar doble(3) == 9', right: 'acción doble(n: entero) devuelve entero:\n  devolver n + n\nprueba "el doble":\n  comprobar doble(3) == 6' },
+  N601: { title: "Aviso: algo que no se usa", why: "Se creó un dato, se trajo algo con usar o se calculó un resultado, y nadie lo mira. Suele ser un resto de algo que cambió, o un olvido: ordenar(notas), por ejemplo, no cambia la lista, sino que devuelve otra. El programa anda igual.",
+    wrong: 'usar ordenar de "listas"\ndato notas = [7, 4, 9]\nordenar(notas)\nmostrar notas', right: 'usar ordenar de "listas"\ndato notas = [7, 4, 9]\nmostrar ordenar(notas)' },
+  N602: { title: "Aviso: código que nunca se ejecuta", why: "devolver, fallar, cortar y seguir salen de donde están. Lo que sigue en el mismo bloque no se llega a ejecutar nunca.",
+    wrong: 'acción doble(n: entero) devuelve entero:\n  devolver n * 2\n  mostrar "listo"\nmostrar doble(3)', right: 'acción doble(n: entero) devuelve entero:\n  mostrar "listo"\n  devolver n * 2\nmostrar doble(3)' },
+  N603: { title: "Aviso: un dato que podría ser fijo", why: "Un dato que nunca cambia se entiende mejor si se declara con fijo: quien lo lee sabe que siempre vale lo mismo y, si alguien lo cambia sin querer, aparece un error.",
+    wrong: "acción área(radio: decimal) devuelve decimal:\n  dato pi = 3.14\n  devolver pi * radio * radio\nmostrar área(2)", right: "acción área(radio: decimal) devuelve decimal:\n  fijo pi = 3.14\n  devolver pi * radio * radio\nmostrar área(2)" }
 };
 
 export function explain(code: string): string | undefined {

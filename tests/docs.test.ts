@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MANUAL, withErrorTable } from "../docs/generar.js";
 import { fold } from "../src/diagnostics.js";
-import { build, buildNative, format } from "../src/index.js";
+import { build, buildNative, format, review } from "../src/index.js";
 import { RESERVED } from "../src/parser/parser.js";
 import { LIBRARY, libraryNames } from "../src/stdlib.js";
-import { examples, run, start } from "./ayuda.js";
+import { examples, from, run, start } from "./ayuda.js";
 import { TOOLS } from "./especificacion.js";
 
 const read = (path: string | URL) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -31,6 +31,10 @@ for (const [name, text] of [["manual", manual], ["README", read("../README.md")]
     });
   });
 }
+
+it("los ejemplos del manual no dan avisos", () => {
+  for (const { source, line, tool, file, files } of examples(manual)) if (tool !== "avisos") expect(review(source, file, from(files)).diagnostics.filter(d => d.warning), `línea ${line}`).toEqual([]);
+});
 
 it("los ejemplos del manual están parejos", () => {
   for (const { source, line, tool } of [...examples(manual), ...examples(read("../README.md"))]) if (tool !== "formatear") expect(format(source).code.trimEnd(), `línea ${line}`).toBe(source);

@@ -886,7 +886,7 @@ class Parser {
   private name(what: string): Token {
     const token = this.expect("WORD", what);
     if (RESERVED.has(fold(token.value))) {
-      fail("N204", `"${token.value}" es una palabra del lenguaje y no puede usarse como nombre`, token.location);
+      fail("N204", `"${token.value}" es una palabra del lenguaje y no puede usarse como nombre`, token.location, "elegí otro nombre");
     }
     return token;
   }

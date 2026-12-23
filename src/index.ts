@@ -3,7 +3,9 @@ import { compile, type NovaFunction, type Program } from "./compiler/compiler.js
 import { NovaError, type Diagnostic } from "./diagnostics.js";
 import { loadModules, tooNested, type Loaded, type Module, type ReadFile } from "./modules.js";
 import { toRust } from "./native/native.js";
+import { parse } from "./parser/parser.js";
 import type { Host } from "./runtime/runtime.js";
+import { warnings } from "./warnings.js";
 
 export { NovaError, render, type Diagnostic, type Sources } from "./diagnostics.js";
 export { explain } from "./explain.js";
@@ -38,6 +40,13 @@ function prepare<T>(source: string, file = "<memoria>", read: ReadFile | undefin
 export function build(source: string, file?: string, read?: ReadFile, options?: { tests?: boolean }): Built & { program?: Program } {
   const { result, ...built } = prepare(source, file, read, ({ modules, main }) => compile(modules, main, options));
   return { ...built, program: result };
+}
+
+/** Los errores de un programa o, si no tiene, los avisos. */
+export function review(source: string, file?: string, read?: ReadFile): Built {
+  const { program, ...built } = build(source, file, read);
+  // Revisar completa y cambia el árbol: los avisos necesitan el programa tal como se escribió.
+  return { ...built, diagnostics: program ? warnings(parse(source, file).ast!) : built.diagnostics };
 }
 
 /** Analiza, revisa y traduce a Rust, para compilar a código nativo. */

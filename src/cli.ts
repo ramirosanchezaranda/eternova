@@ -3,12 +3,12 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { build, buildNative, explain, format, NovaError, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
+import { build, buildNative, explain, format, NovaError, review, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
 import { nodeHost } from "./node.js";
 
 const USAGE = `Uso:
   eternova <archivo.nova>            ejecuta el programa
-  eternova revisar <archivo.nova>    busca errores sin ejecutar
+  eternova revisar <archivo.nova>    busca errores sin ejecutar, y avisa de lo que parece un descuido
   eternova probar [archivo.nova]     ejecuta las pruebas de un archivo; sin nada, las de toda la carpeta
   eternova formatear [archivo.nova]  deja el código parejo; con --revisar, solo avisa cuáles no lo están
   eternova compilar <archivo.nova>   crea un ejecutable nativo (necesita Rust instalado)
@@ -74,6 +74,13 @@ function test(places: string[]): void {
   if (reports.some(r => r.diagnostics.length || r.results.some(t => t.problem))) process.exitCode = 1;
 }
 
+function check(source: string, file: string): void {
+  const { diagnostics, sources } = review(source, file, read);
+  for (const d of diagnostics) console.error(`\n${showProblem(d, sources)}`);
+  if (diagnostics.some(d => !d.warning)) process.exitCode = 1;
+  else console.log(`Sin errores.${diagnostics.length ? ` ${diagnostics.length} ${diagnostics.length === 1 ? "aviso" : "avisos"}.` : ""}`);
+}
+
 function tidy(places: string[], onlyCheck: boolean): void {
   let uneven = 0;
   let broken = false;
@@ -104,12 +111,13 @@ function main(args: string[]): void {
   const source = read(target) ?? stop(`No se pudo leer el archivo: ${target}`);
   if (command === "compilar" && !target.endsWith(".nova")) stop('Para compilar, el archivo tiene que terminar en ".nova".');
 
+  if (command === "revisar") return check(source, target);
+
   const toNative = command === "compilar" || (command === "traducir" && args[1] === "rust");
   const { diagnostics, sources, rust, program }: ReturnType<typeof build> & { rust?: string } = toNative ? buildNative(source, target, read) : build(source, target, read);
   const report = (d: Diagnostic) => console.error(`\n${showProblem(d, sources)}`);
   diagnostics.forEach(report);
   if (diagnostics.length) process.exitCode = 1;
-  else if (command === "revisar") console.log("Sin errores.");
   else if (rust) console.log(command === "traducir" ? rust : `Listo: ${compileNative(rust, target)}`);
   else if (command === "traducir") console.log(program!.code);
   else {

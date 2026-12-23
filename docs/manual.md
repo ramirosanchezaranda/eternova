@@ -2233,7 +2233,21 @@ Solución: ¿Quisiste decir "edad"?
 
 Para una explicación larga con ejemplos: `npm run nova -- explicar N301`.
 
-Para revisar sin ejecutar: `npm run nova -- revisar edad.nova`.
+Para revisar sin ejecutar: `npm run nova -- revisar edad.nova`. Además de los errores, avisa de lo que anda pero parece un descuido:
+
+```nova avisos
+usar ordenar de "listas"
+
+dato notas = [7, 4, 9]
+ordenar(notas)
+mostrar notas
+```
+
+```salida
+N601 línea 4: el resultado de "ordenar" no se usa
+```
+
+`ordenar` no cambia la lista, sino que devuelve otra, así que esa línea no hace nada. Un aviso no impide ejecutar el programa. Si algo está así a propósito, un nombre que empieza con `_` no da avisos.
 
 <!-- errores:inicio -->
 | Código | Significa |
@@ -2274,6 +2288,9 @@ Para revisar sin ejecutar: `npm run nova -- revisar edad.nova`.
 | N501 | No se cumplió un requiere |
 | N502 | No se cumplió un asegura |
 | N503 | No se cumplió una comprobación |
+| N601 | Aviso: algo que no se usa |
+| N602 | Aviso: código que nunca se ejecuta |
+| N603 | Aviso: un dato que podría ser fijo |
 <!-- errores:fin -->
 
 ## 27. Crear un ejecutable

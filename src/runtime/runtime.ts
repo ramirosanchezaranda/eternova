@@ -240,6 +240,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     `el máximo es ${MAX_NUMBER} (unos 9 mil billones)`);
   const ask = (question: string, l: number): string => {
     save();
+    if (host.testing && running) throw new NovaExit(0); // no hay quien conteste: el programa llega hasta acá, y sigue la prueba
     if (!host.ask) fail("N405", "acá no se pueden hacer preguntas", locations[l]);
     return host.ask(question) ?? fail("N405", "se terminó la entrada y falta una respuesta", locations[l], "el programa hizo más preguntas que las respuestas que recibió");
   };
@@ -254,6 +255,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   const allowed: string[] = [];
   const tests: (() => void)[] = [];
   let server: Server | undefined;
+  let running = true;
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
   const TROUBLES: Record<FileTrouble, (path: string) => string> = {
     "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
@@ -534,6 +536,8 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       const content = part ? toText(encoder.encode(file(l, files => files.read(part.path))).subarray(part.from, part.from + part.count)) : reply.body;
       return [String(reply.status), content, ...reply.headers.flat()];
     },
+    /** El programa ya se ejecutó hasta el final. */
+    finish() { running = false; },
     tests,
     define(all: (() => void)[]) { tests.push(...all); },
     expected: (text: string, l: number, what: string, values: Value[]): never => fail("N503", `${what}: ${text}`, locations[l],

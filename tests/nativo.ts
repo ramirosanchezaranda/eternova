@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { EXPLANATIONS } from "../src/explain.js";
 import { build, buildNative, NovaError, render, type ReadFile } from "../src/index.js";
 import { nodeHost } from "../src/node.js";
+import { newProject } from "../src/nuevo.js";
 import { boundaryOf, parseForm } from "../src/runtime/forms.js";
 import { examples, from, inFolder, payload, writeAll } from "./ayuda.js";
 import { hiddenPaths, libraryErrors, publicFiles, publicPaths, ranges } from "./casos.js";
@@ -23,7 +24,11 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 const read: ReadFile = path => readFileSync(path, "utf8");
 const fromDisk = (path: string): Case => ({ name: path, file: here(path), source: read(here(path))!, answers: ["2", "Ana", "30", "Leo", "12"], read });
 
-const cases: Case[] = [fromDisk("./programas/archivos/principal.nova")];
+const started = (web: boolean): Case => {
+  const { "principal.nova": source, ...disk } = newProject("tienda", web);
+  return { name: `nuevo tienda${web ? " --web" : ""}`, source, disk, answers: ["Ana"], file: "principal.nova" };
+};
+const cases: Case[] = [fromDisk("./programas/archivos/principal.nova"), started(false)];
 for (const folder of ["../examples/", "./programas/"]) {
   for (const file of readdirSync(here(folder)).filter(f => f.endsWith(".nova"))) cases.push(fromDisk(folder + file));
 }
@@ -241,6 +246,10 @@ await compareServer(fromDisk("./programas/web/sitio.nova"), [
   ...["GET /nada", "DELETE /ver/1", "GET /error", "HEAD /nada"].flatMap(route => [{ route, headers: { Accept: "application/json, text/plain, */*" } }, { route, headers: { Accept: "text/html,application/json" } }]),
   { route: "POST /nada", form: "{}", headers: { "Content-Type": "Application/json" } }, { route: "POST /datos", form: "", headers: { "Content-Length": "1000001", "Content-Type": "application/json" } },
   { route: "GET /cookie", headers: { Host: "mi-web.com" } }, { route: "DELETE /ver/1" }, { route: "OPTIONS /ver/1" }, { route: "HEAD /ver/1" }
+]);
+
+await compareServer(started(true), [
+  { route: "GET /" }, { route: "GET /estilos.css" }, { route: "POST /anotar", form: "nombre=+Ana+%26+Leo+" }, { route: "POST /anotar", form: "nombre=++" }, { route: "POST /anotar", form: "" }, { route: "GET /" }, { route: "GET /nombres.json" }, { route: "GET /principal.nova" }
 ]);
 
 const version = '"10-1766450000789"';

@@ -675,7 +675,8 @@ export function compile(modules: Module[], main: Module, options: { tests?: bool
     run: host => begin(host).actions,
     tests: tests.map(({ name, location }) => ({ name, location })),
     test(index, host) {
-      const { tests: all } = begin(host).runtime;
+      const { tests: all, finish } = begin(host).runtime;
+      finish();
       const { location } = tests[index];
       try {
         guard(all[index]);

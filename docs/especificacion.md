@@ -2202,6 +2202,7 @@ Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
 - Adentro va cualquier instrucción, y además `comprobar condición` y `comprobar falla acción(...)`. Las dos existen solo ahí (N202).
 - **Cada prueba empieza de cero:** el programa se ejecuta de nuevo hasta el final, sin mostrar nada, y después la prueba.
 - **No tocan nada de verdad.** Los archivos son de mentira y empiezan vacíos, `escuchar` no abre ningún puerto, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas.
+- Si el programa hace una pregunta o termina con `salir`, llega hasta ahí, y después se ejecuta la prueba.
 - Una falla que nadie atiende hace que la prueba salga mal.
 - Termina con código 1 si alguna salió mal.
 
@@ -2400,7 +2401,7 @@ mostrar baratos
 
 ✓ Hecho
 
-`eternova revisar` muestra, además de los errores, lo que anda pero seguro no era la idea. No impiden ejecutar, y el programa común no los muestra.
+`eternova revisar archivo.nova` muestra, además de los errores, lo que anda pero seguro no era la idea. Los avisos no impiden ejecutar, y al ejecutar no aparecen. Con una carpeta, o sin nada, revisa todos los programas que tenga adentro.
 
 | Aviso | Cuándo |
 |---|---|
@@ -2447,6 +2448,8 @@ N601 línea 4: el resultado de "ordenar" no se usa
 ```
 
 ### 5.4 Proyecto nuevo
+
+✓ Hecho
 
 `eternova nuevo tienda` crea la carpeta `tienda` con `principal.nova` (un programa corto, con una prueba), `LEEME.md` (cómo ejecutarlo, probarlo y compilarlo) y `.gitignore`. Con `--web`, el programa es una web con una página, un formulario y `publico/estilos.css`.
 

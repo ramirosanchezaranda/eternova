@@ -73,6 +73,10 @@ describe("prueba y comprobar", () => {
     expect(fails(source)).toBe("bien");
     expect(fails(source, 1)).toContain("N401@10");
   });
+  it("si el programa hace una pregunta, se corta ahí y las pruebas se ejecutan igual", () => {
+    const source = program("acción doble(n: entero) devuelve entero:", "  devolver n * 2", "fijo antes = 1", 'fijo n = preguntar_entero("¿Número?")', "mostrar doble(n)", 'prueba "a":', "  comprobar doble(antes) == 2", 'prueba "b":', "  comprobar n == 2", 'prueba "c":', '  comprobar preguntar("¿Y?") == ""');
+    expect(runTests(source, "p.nova").results.map(r => r.problem && `${r.problem.code}@${r.problem.location.line}`)).toEqual([undefined, "N401@9", "N405@11"]);
+  });
   it("si el programa tiene un error al ejecutarse, es el de la prueba", () => expect(fails('mostrar 1 / 0\nprueba "a":\n  comprobar 1 == 1')).toContain("N402@1"));
 
   it("ejecutar, traducir y compilar las ignoran", () => {

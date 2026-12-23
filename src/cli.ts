@@ -1,19 +1,25 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { suggest } from "./diagnostics.js";
 import { build, buildNative, explain, format, NovaError, review, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
 import { nodeHost } from "./node.js";
+import { newProject } from "./nuevo.js";
 
-const USAGE = `Uso:
-  eternova <archivo.nova>            ejecuta el programa
-  eternova revisar <archivo.nova>    busca errores sin ejecutar, y avisa de lo que parece un descuido
-  eternova probar [archivo.nova]     ejecuta las pruebas de un archivo; sin nada, las de toda la carpeta
-  eternova formatear [archivo.nova]  deja el código parejo; con --revisar, solo avisa cuáles no lo están
-  eternova compilar <archivo.nova>   crea un ejecutable nativo (necesita Rust instalado)
-  eternova explicar <código>         explica un error, por ejemplo: explicar N303
-  eternova traducir <archivo.nova>   muestra el JavaScript generado; con "rust" al final, el Rust`;
+const USAGE = `eterNova: un lenguaje de programación en español
+
+  eternova principal.nova             ejecuta un programa
+  eternova nuevo tienda               crea la carpeta tienda con un programa para empezar; con --web, una web
+  eternova probar                     ejecuta las pruebas de esta carpeta, o las de un archivo: probar precios.nova
+  eternova revisar                    busca errores y descuidos en esta carpeta, sin ejecutar
+  eternova formatear                  deja parejo el código de esta carpeta; con --revisar, solo avisa
+  eternova compilar principal.nova    crea un ejecutable (necesita Rust)
+  eternova explicar N303              explica un error, con ejemplos
+  eternova traducir principal.nova    muestra el JavaScript que genera; con rust al final, el Rust
+  eternova --versión                  dice qué versión es`;
 
 function stop(message: string): never {
   console.error(message);
@@ -55,10 +61,11 @@ function novaFiles(places: string[]): string[] {
       if (entry.name.startsWith(".") || entry.name === "node_modules") return [];
       return entry.isDirectory() ? inside(path) : entry.name.endsWith(".nova") ? [path] : [];
     });
-  return (places.length ? places : ["."]).flatMap(place => {
+  const files = (places.length ? places : ["."]).flatMap(place => {
     const info = statSync(place, { throwIfNoEntry: false }) ?? stop(`No existe: ${place}`);
     return info.isDirectory() ? inside(place.replace(/^\.?\/*$|\/+$/, "").replace(/^\.\//, "")) : [place];
   });
+  return files.length ? files : stop(`No hay ningún programa (.nova) en ${places.join(" ni en ") || "esta carpeta"}.`);
 }
 
 function test(places: string[]): void {
@@ -74,11 +81,21 @@ function test(places: string[]): void {
   if (reports.some(r => r.diagnostics.length || r.results.some(t => t.problem))) process.exitCode = 1;
 }
 
-function check(source: string, file: string): void {
-  const { diagnostics, sources } = review(source, file, read);
-  for (const d of diagnostics) console.error(`\n${showProblem(d, sources)}`);
-  if (diagnostics.some(d => !d.warning)) process.exitCode = 1;
-  else console.log(`Sin errores.${diagnostics.length ? ` ${diagnostics.length} ${diagnostics.length === 1 ? "aviso" : "avisos"}.` : ""}`);
+function check(places: string[]): void {
+  const shown = new Set<string>(); // lo que está mal en un archivo compartido aparece en todos los que lo usan
+  let errors = 0;
+  for (const file of novaFiles(places)) {
+    const { diagnostics, sources } = review(read(file) ?? stop(`No se pudo leer el archivo: ${file}`), file, read);
+    for (const d of diagnostics) {
+      const text = showProblem(d, sources);
+      if (shown.has(text)) continue;
+      shown.add(text);
+      if (!d.warning) errors++;
+      console.error(`\n${text}`);
+    }
+  }
+  if (errors) process.exitCode = 1;
+  else console.log(`Sin errores.${shown.size ? ` ${shown.size} ${shown.size === 1 ? "aviso" : "avisos"}.` : ""}`);
 }
 
 function tidy(places: string[], onlyCheck: boolean): void {
@@ -98,20 +115,60 @@ function tidy(places: string[], onlyCheck: boolean): void {
   if (broken || (onlyCheck && uneven)) process.exitCode = 1;
 }
 
-function main(args: string[]): void {
-  const command = ["revisar", "probar", "formatear", "compilar", "explicar", "traducir"].includes(args[0]) ? args.shift() : undefined;
-  if (command === "probar") return test(args.map(slashes));
-  if (command === "formatear") return tidy(args.filter(a => a !== "--revisar").map(slashes), args.includes("--revisar"));
-  const target = args[0] && slashes(args[0]);
-  if (!target) stop(USAGE);
-  if (command === "explicar") {
-    console.log(explain(target) ?? stop(`No existe el error "${target}".`));
-    return;
+/** Crea una carpeta con un programa para empezar. Nunca pisa lo que ya había. */
+function create(names: string[], web: boolean): void {
+  const [name] = names;
+  if (names.length > 1) stop(`Un nombre con espacios va entre comillas: eternova nuevo "${names.join(" ")}"`);
+  if (name === undefined) stop("Falta decir el nombre, por ejemplo: eternova nuevo tienda");
+  if (!/^[\p{L}\p{N}_][\p{L}\p{M}\p{N} ._-]*(?<![ .])$/u.test(name)) stop(`"${name}" no sirve como nombre de una carpeta: usá letras, números, espacios, "-" y "_".`);
+  if (existsSync(name) && !(statSync(name).isDirectory() && !readdirSync(name).length)) stop(`"${name}" ya existe y tiene algo adentro. No se tocó nada: elegí otro nombre.`);
+  try {
+    for (const [path, content] of Object.entries(newProject(name, web))) {
+      mkdirSync(dirname(join(name, path)), { recursive: true });
+      writeFileSync(join(name, path), content);
+    }
+  } catch (error) {
+    stop(`No se pudo crear la carpeta "${name}": ${(error as Error).message}`); // sin permiso, disco lleno, un nombre que el sistema no admite
   }
+  console.log(`Listo. Para ${web ? "prenderla" : "ejecutarlo"}:\n\n  cd ${name.includes(" ") ? `"${name}"` : name}\n  eternova principal.nova`);
+}
+
+/** Está al lado de src; en el paquete ya armado, una carpeta más arriba. */
+function version(): string {
+  const [text] = ["../package.json", "../../package.json"].flatMap(path => read(fileURLToPath(new URL(path, import.meta.url))) ?? []);
+  return JSON.parse(text).version;
+}
+
+const COMMANDS = ["nuevo", "probar", "revisar", "formatear", "compilar", "explicar", "traducir"];
+
+function main(args: string[]): void {
+  const first = args[0]?.normalize();
+  if (first === undefined || ["--ayuda", "--help", "-h"].includes(first)) return console.log(USAGE);
+  if (["--versión", "--version", "-v"].includes(first)) return console.log(version());
+  const command = COMMANDS.includes(first) ? args.shift() : undefined;
+  if (command === "nuevo") return create(args.filter(a => a !== "--web"), args.includes("--web"));
+  if (command === "probar") return test(args.map(slashes));
+  if (command === "revisar") return check(args.map(slashes));
+  if (command === "formatear") return tidy(args.filter(a => a !== "--revisar").map(slashes), args.includes("--revisar"));
+  if (command === "explicar") {
+    const code = args[0] ?? stop("Falta decir qué error, por ejemplo: eternova explicar N303");
+    return console.log(explain(code) ?? stop(`No existe el error "${code}".`));
+  }
+
+  if (!args.length) stop(`Falta decir qué archivo, por ejemplo: eternova ${command} principal.nova`);
+  const target = slashes(args[0]);
+  const info = statSync(target, { throwIfNoEntry: false });
+  if (info?.isDirectory()) {
+    const folder = target.replace(/\/+$/, "");
+    stop(`"${folder}" es una carpeta. Decí qué programa: eternova ${command ? `${command} ` : ""}${folder}/principal.nova`);
+  }
+  if (!info && !command && !/[./]/.test(target)) {
+    const what = target.startsWith("-") ? "la opción" : "el archivo ni el comando";
+    stop(`No existe ${what} "${target}".${target.startsWith("-") ? "" : ` ${suggest(target, COMMANDS) ?? ""}`.trimEnd()}\nLos comandos están en: eternova --ayuda`);
+  }
+  if (!info) stop(`No existe: ${target}`);
   const source = read(target) ?? stop(`No se pudo leer el archivo: ${target}`);
   if (command === "compilar" && !target.endsWith(".nova")) stop('Para compilar, el archivo tiene que terminar en ".nova".');
-
-  if (command === "revisar") return check(source, target);
 
   const toNative = command === "compilar" || (command === "traducir" && args[1] === "rust");
   const { diagnostics, sources, rust, program }: ReturnType<typeof build> & { rust?: string } = toNative ? buildNative(source, target, read) : build(source, target, read);

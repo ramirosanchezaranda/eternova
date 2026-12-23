@@ -2167,6 +2167,8 @@ escuchar 3000 en 80
 
 ### 4.6 Sesiones que duran
 
+✓ Hecho
+
 `usar huella de "seguridad"`: `huella(texto)` da siempre el mismo resultado para el mismo texto, y del resultado no se puede volver al texto (SHA-256, en 43 letras). Sirve para guardar códigos de sesión: si alguien roba el archivo, no puede entrar con lo que encuentra. **Para claves no sirve:** es demasiado rápida. Para eso está `cifrar_clave`.
 
 `examples/login` guarda así sus cuentas y sus sesiones: cerrar el programa y volver a abrirlo no saca a nadie.

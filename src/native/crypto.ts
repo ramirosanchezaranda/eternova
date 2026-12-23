@@ -159,8 +159,10 @@ fn random(buf: &mut [u8]) {
 fn secret() -> T {
     let mut bytes = [0u8; 32];
     random(&mut bytes);
-    T::new(to_base64(&bytes).replace('+', "-").replace('/', "_"))
+    T::new(url_safe(&bytes))
 }
+/// Con letras que valen en una dirección y en un nombre de archivo.
+fn url_safe(bytes: &[u8]) -> String { to_base64(bytes).replace('+', "-").replace('/', "_") }
 fn hash_password(password: &T) -> T {
     let mut salt = [0u8; 16];
     random(&mut salt);

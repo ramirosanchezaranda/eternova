@@ -92,5 +92,6 @@ export const BUILTINS: Record<string, Builtin> = {
   _ahora: { name: "_ahora", params: [], returns: "entero", internal: true },
   _azar: { name: "_azar", params: [], returns: "texto", internal: true },
   _cifrar: { name: "_cifrar", params: ["texto"], returns: "texto", internal: true },
+  huella: { name: "huella", from: "seguridad", params: ["texto"], returns: "texto" },
   _clave_coincide: { name: "_clave_coincide", params: ["texto", "texto"], returns: "booleano", internal: true }
 };

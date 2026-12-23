@@ -462,6 +462,8 @@ acción cifrar_clave(clave: texto) devuelve texto:
 acción clave_coincide(clave: texto, cifrada: texto) devuelve booleano:
   devolver _clave_coincide(clave, cifrada)
 
+# "huella" está hecha en cada motor: SHA-256. Es rápida, así que para claves no sirve.
+
 # Imposible de adivinar: sirve para reconocer una sesión.
 acción código_secreto() devuelve texto:
   devolver _azar()

@@ -2089,7 +2089,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 | Parte | Qué ofrece | Dónde se explica |
 |---|---|---|
 | `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo`, `json`, `enviar_archivo`, `ArchivoSubido`, `archivo_de`, `guardar_subido` | [Servidor web](#23-servidor-web) |
-| `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto` | Abajo |
+| `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto`, `huella` | Abajo |
 | `"tiempo"` | `ahora` | Abajo |
 | `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` | [Listas](#7-listas) y [Acciones como valores](#15-acciones-como-valores) |
 | `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `renglones`, `código_de`, `letra_de` | [Cuentas y textos](#4-cuentas-y-textos) |
@@ -2116,7 +2116,20 @@ verdadero
 falso
 ```
 
-`código_secreto()` devuelve un texto imposible de adivinar, para reconocer una sesión. `ahora()` devuelve los segundos desde 1970, para medir cuánto pasó.
+`código_secreto()` devuelve un texto imposible de adivinar, para reconocer una sesión. Lo que se guarda no es ese código sino su `huella`: siempre da lo mismo para el mismo texto, y no se puede volver atrás. Así, quien robe el archivo no puede entrar con lo que encuentre. Para claves no sirve, porque es demasiado rápida: probar millones no cuesta nada.
+
+```nova
+usar huella de "seguridad"
+mostrar huella("abc")
+mostrar huella("abc") == huella("abc ")
+```
+
+```salida
+ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0
+falso
+```
+
+`ahora()` devuelve los segundos desde 1970, para medir cuánto pasó.
 
 ## 25. Errores
 

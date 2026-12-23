@@ -1,5 +1,6 @@
 import { fail, NovaError, type Diagnostic, type SourceLocation } from "../diagnostics.js";
 import { BadJson, fromJson, toJson, type Shape } from "./json.js";
+import { sha256 } from "./sha256.js";
 
 /**
  * Funciones que usa el código compilado.
@@ -159,6 +160,8 @@ export function order(a: string, b: string): number {
 }
 
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/=+$/, "");
+/** Con letras que valen en una dirección y en un nombre de archivo. */
+const urlSafe = (bytes: Uint8Array) => toBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_");
 // Costo recomendado por OWASP: 32 MB de memoria por intento.
 const SCRYPT = { ln: 15, r: 8, p: 3 };
 
@@ -478,7 +481,8 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     isVisible: (text: string) => /^[\t\x20-\x7e]*$/.test(text),
     badReply: (reason: string, l: number): never => fail("N408", reason, locations[l], "revisá lo que devuelve esta ruta"),
     now: () => Math.floor(Date.now() / 1000),
-    secret: () => toBase64(random(32)).replace(/\+/g, "-").replace(/\//g, "_"),
+    secret: () => urlSafe(random(32)),
+    digest: (text: string) => urlSafe(sha256(encoder.encode(text))),
     hash(password: string, l: number): string {
       const salt = random(16);
       const { ln, r, p } = SCRYPT;

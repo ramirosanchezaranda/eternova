@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.vsix
 *.tgz
+# Lo que guardan los ejemplos
+cuentas.json
+sesiones.json

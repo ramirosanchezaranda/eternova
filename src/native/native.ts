@@ -718,6 +718,7 @@ class NativeCompiler {
       case "_ahora": return "now()";
       case "_azar": return "secret()";
       case "_cifrar": return `hash_password(${text()})`;
+      case "huella": return `T::new(url_safe(&Sha::new().add(${text()}.s().as_bytes()).end()))`;
       case "_clave_coincide": return `verify_password(${this.held(first, second, scope)}, ${this.ref(second, scope)})`;
     }
     throw new Error(`acción desconocida: ${e.name}`);

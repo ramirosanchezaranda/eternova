@@ -505,6 +505,7 @@ class Compiler {
       case "_ahora": return "$.now()";
       case "_azar": return "$.secret()";
       case "_cifrar": return `$.hash(${all}, ${l})`;
+      case "huella": return `$.digest(${all})`;
       case "_clave_coincide": return `$.verify(${all}, ${l})`;
     }
     throw new Error(`acción desconocida: ${e.name}`);

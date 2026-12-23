@@ -1,8 +1,8 @@
-# Las cuentas y las sesiones abiertas.
-# Se guardan en memoria: al cerrar el programa se pierden.
+# Las cuentas y las sesiones abiertas. Quedan guardadas: cerrar el programa no saca a nadie.
+# Quien robe esos archivos no puede entrar con lo que encuentre: no tienen las claves ni los códigos.
 
 usar Pedido de "web"
-usar cifrar_clave, clave_coincide, código_secreto de "seguridad"
+usar cifrar_clave, clave_coincide, código_secreto, huella de "seguridad"
 usar ahora de "tiempo"
 usar Intentos, está_bloqueado, decidir_ingreso de "reglas.nova"
 
@@ -12,8 +12,9 @@ estructura Sesión:
   correo: texto
   vence: entero
 
-dato claves: diccionario de texto a texto = {}
-dato sesiones: diccionario de texto a Sesión = {}
+# De cada correo, su clave cifrada. De cada sesión, la huella de su código.
+dato claves: diccionario de texto a texto = {} guardado en "cuentas.json"
+dato sesiones: diccionario de texto a Sesión = {} guardado en "sesiones.json"
 dato intentos: diccionario de texto a Intentos = {}
 
 # Se compara contra esta cuando el correo no existe. Si no, responder más rápido
@@ -45,25 +46,25 @@ acción ingresar(correo: texto, clave: texto, ip: texto) devuelve texto o falla:
 
 acción abrir_sesión(correo: texto) devuelve texto:
   fijo código = código_secreto()
-  cambiar sesiones[código] a Sesión(correo: correo, vence: ahora() + duración)
+  cambiar sesiones[huella(código)] a Sesión(correo: correo, vence: ahora() + duración)
   devolver código
 
 # El correo de quien hizo el pedido, o nada si no ingresó.
 acción usuario_de(pedido: Pedido) devuelve opcional texto:
   si hay código = pedido.cookies["sesion"]:
-    si hay sesión = sesiones[código]:
+    si hay sesión = sesiones[huella(código)]:
       si ahora() < sesión.vence:
         devolver sesión.correo
   devolver nada
 
 acción cerrar_sesión(pedido: Pedido):
   si hay código = pedido.cookies["sesion"]:
-    quitar sesiones[código]
+    quitar sesiones[huella(código)]
 
 acción limpiar():
-  por cada código, sesión en sesiones:
+  por cada marca, sesión en sesiones:
     si ahora() >= sesión.vence:
-      quitar sesiones[código]
+      quitar sesiones[marca]
   por cada persona, previos en intentos:
     si ahora() >= previos.hasta:
       quitar intentos[persona]

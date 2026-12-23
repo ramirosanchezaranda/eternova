@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { build, load, NovaError, type Server } from "../src/index.js";
+import { sha256 } from "../src/runtime/sha256.js";
 import { program, run, start, visit as visitServer, type Visit } from "./ayuda.js";
 
 const html = (...lines: string[]) => {
@@ -175,12 +177,23 @@ describe("errores en las rutas", () => {
   });
 });
 
+it("la huella es SHA-256, con cualquier largo", () => {
+  for (let n = 0; n <= 200; n++) {
+    const text = "ñ🙂a".repeat(n).slice(0, n);
+    expect(Buffer.from(sha256(Buffer.from(text))).toString("hex")).toBe(createHash("sha256").update(Buffer.from(text)).digest("hex"));
+  }
+  expect(run('usar huella de "seguridad"\nmostrar huella("abc")\nmostrar largo(huella("{1 + 1}"))').lines).toEqual(["ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0", "43"]);
+});
+
 describe("login de ejemplo", () => {
   const read = (name: string) => readFileSync(new URL(`../examples/login/${name}.nova`, import.meta.url), "utf8");
   const files = Object.fromEntries(["reglas", "cuentas", "paginas"].map(name => [`${name}.nova`, read(name)]));
-  const { visit, problems } = start(read("login"), files, "login.nova");
   const own = { origin: "http://localhost:3000" };
-  const send = (path: string, correo: string, clave: string) => visit(`POST ${path}`, { headers: own, form: { correo, clave } });
+  const login = (folder?: string) => {
+    const site = start(read("login"), files, "login.nova", folder);
+    return { ...site, send: (path: string, correo: string, clave: string) => site.visit(`POST ${path}`, { headers: own, form: { correo, clave } }) };
+  };
+  const { visit, problems, send } = login();
   const session = (reply: ReturnType<typeof visit>) => reply.header("set-cookie")!.split(";")[0];
 
   it("crear cuenta, ver la página privada, salir y volver a entrar", () => {
@@ -194,6 +207,17 @@ describe("login de ejemplo", () => {
     expect(send("/crear-cuenta", "ana@mail.com", "otra clave larga").body).toContain("Ya hay una cuenta");
     expect(send("/ingresar", "ana@mail.com", "otra clave larga").status).toBe(401);
     expect(session(send("/ingresar", "ana@mail.com", "una clave larga"))).toMatch(/^sesion=[\w-]{43}$/);
+  });
+  it("cerrar el programa no saca a nadie, y los archivos no sirven para entrar", () => {
+    const first = login();
+    const cookie = session(first.send("/crear-cuenta", "ana@mail.com", "una clave larga"));
+    const second = login(first.folder); // otro programa, sobre los mismos archivos
+    expect(second.visit("GET /", { headers: { cookie } }).body).toContain("Ingresaste como ana@mail.com");
+    expect(second.send("/ingresar", "ana@mail.com", "una clave larga").status).toBe(303);
+    const saved = ["cuentas.json", "sesiones.json"].map(name => readFileSync(join(first.folder, name), "utf8")).join();
+    expect(saved).toContain("ana@mail.com");
+    expect(saved).not.toContain(cookie.slice("sesion=".length));
+    expect(saved).not.toContain("una clave larga");
   });
   it("avisa lo que falta, y muestra lo escrito sin ejecutarlo", () => {
     expect(send("/ingresar", "", "").body).toMatch(/Escribí tu correo.*Escribí tu contraseña/);

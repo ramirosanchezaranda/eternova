@@ -83,6 +83,21 @@ it("json lleva su tipo y su estado", () => {
   expect(visit("GET /simple").status).toBe(200);
 });
 
+it("quien espera datos recibe los errores en JSON", () => {
+  const { visit, problems } = start(program('publicar "publico"', 'atender "GET /error":', '  devolver html "{1 / largo("")}"', "escuchar 3000"), {}, "p.nova", { "publico/404.html": "no está" });
+  const ask = (route: string, headers: Record<string, string>) => { const r = visit(route, { headers }); return [r.status, r.header("content-type"), r.body]; };
+  const type = "application/json; charset=utf-8";
+  for (const accept of ["application/json", "application/json, text/plain, */*"]) {
+    expect(ask("GET /nada", { accept })).toEqual([404, type, '{"error":"Esta página no existe"}']);
+    expect(ask("PUT /error", { accept })).toEqual([405, type, '{"error":"Esto no se puede hacer acá"}']);
+    expect(ask("GET /error", { accept })).toEqual([500, type, '{"error":"Algo salió mal"}']);
+  }
+  expect(ask("POST /nada", { "content-type": "application/json" })).toEqual([404, type, '{"error":"Esta página no existe"}']);
+  expect(ask("PUT /error", { origin: "http://malo.com", accept: "application/json" })[2]).toBe('{"error":"Este envío vino de otra web"}');
+  for (const headers of [{}, { accept: "*/*" }, { accept: "text/html,application/json;q=0.9" }] as Record<string, string>[]) expect(ask("GET /nada", headers)).toEqual([404, "text/html; charset=utf-8", "no está"]);
+  expect(problems).toHaveLength(2);
+});
+
 describe("ataques a la web", () => {
   it("rechaza envíos desde otra web, pero no los propios ni los de programas", () => {
     const send = (headers: Record<string, string>) => visit("POST /ver/1", { headers }).status;

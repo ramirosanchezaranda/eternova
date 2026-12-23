@@ -237,6 +237,8 @@ await compareServer(fromDisk("./programas/web/sitio.nova"), [
   { route: "POST /datos", form: "nombre+y=Ana+%26+%3CPaz%3E&x=%F0%9F%99%82" }, { route: "POST /datos", form: "\u00e1=1", headers: { "Content-Type": "TEXT/plain" } }, { route: "POST /datos", form: "x", headers: { "Content-Type": "multipart/form-data" } },
   { route: "POST /datos", form: "3\r\na=1\r\n0\r\n\r\n", headers: { "Content-Length": "-", "Transfer-Encoding": "chunked" } }, { route: "POST /datos", form: "", headers: { "Content-Length": "1000001" } }, { route: "POST /datos", form: "a", headers: { "Content-Length": "1x" }, broken: true },
   { route: "POST /ver/1", form: "", headers: { "Sec-Fetch-Site": "cross-site" } }, { route: "POST /ver/1", form: "", headers: { "Sec-Fetch-Site": "same-origin" } }, { route: "POST /ver/1", form: "", headers: { Origin: "null" } },
+  ...["GET /nada", "DELETE /ver/1", "GET /error", "HEAD /nada"].flatMap(route => [{ route, headers: { Accept: "application/json, text/plain, */*" } }, { route, headers: { Accept: "text/html,application/json" } }]),
+  { route: "POST /nada", form: "{}", headers: { "Content-Type": "Application/json" } }, { route: "POST /datos", form: "", headers: { "Content-Length": "1000001", "Content-Type": "application/json" } },
   { route: "GET /cookie", headers: { Host: "mi-web.com" } }, { route: "DELETE /ver/1" }, { route: "OPTIONS /ver/1" }, { route: "HEAD /ver/1" }
 ]);
 

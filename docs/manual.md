@@ -1896,6 +1896,8 @@ A `{"nombre":"Mate"}` le falta el precio, así que responde esto, con el estado 
 {"error":"falta \"precio\""}
 ```
 
+Los errores que contesta el servidor solo, como una dirección que no existe, también le llegan en JSON a quien espera datos: `{"error":"Esta página no existe"}`.
+
 ### Estilos, imágenes y otros archivos
 
 `publicar` entrega lo que haya en una carpeta. Si `publico/estilos.css` dice esto:

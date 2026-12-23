@@ -599,9 +599,9 @@ export function compile(modules: Module[], main: Module): Program {
             file: reply.archivo ? { path: reply.archivo, from: reply.desde, count: reply.cantidad } : undefined
           };
         };
-        // De un pedido rechazado solo importa de qué web viene: si está permitida, tiene que poder leer el error.
+        // De un pedido rechazado solo importa cómo contestarle: si viene de una web permitida, y si espera datos.
         const reject = (status: number, headers: Request["headers"] = []) =>
-          answer({ method: "GET", target: "/", headers: headers.filter(([name]) => name.toLowerCase() === "origin"), body: new Uint8Array(), ip: "" }, status);
+          answer({ method: "GET", target: "/", headers: headers.filter(([name]) => ["origin", "accept", "content-type"].includes(name.toLowerCase())), body: new Uint8Array(), ip: "" }, status);
         host.serve({
           port, reject, failure,
           handle(request) {

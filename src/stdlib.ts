@@ -163,9 +163,9 @@ acción _leer(crudo: _Crudo) devuelve _Lectura:
 
   dato rechazo: opcional Respuesta = nada
   si crudo.problema > 0:
-    cambiar rechazo a _aviso(crudo.problema)
+    cambiar rechazo a _aviso(crudo.problema, cabeceras)
   si no si no contiene(permiso, "Access-Control-Allow-Origin") y _viene_de_otra_web(crudo.método, cabeceras):
-    cambiar rechazo a _aviso(403)
+    cambiar rechazo a _aviso(403, cabeceras)
 
   dato método = crudo.método
   si método == "HEAD":
@@ -329,12 +329,18 @@ acción _sin_ruta(métodos: lista de texto, p: _Lectura, crudo: _Crudo) devuelve
 
   fijo propia = carpeta + "/404.html"
   si largo(métodos) == 0:
-    si carpeta == "" o no _se_entrega(carpeta, propia):
-      devolver _aviso(404)
+    si carpeta == "" o _espera_datos(p.pedido.cabeceras) o no _se_entrega(carpeta, propia):
+      devolver _aviso(404, p.pedido.cabeceras)
     devolver Respuesta(estado: 404, tipo: _tipo_de(propia), cuerpo: "", cabeceras: {"Cache-Control": "no-cache"}, cookies: {}, archivo: propia)
-  dato respuesta = _aviso(405)
+  dato respuesta = _aviso(405, p.pedido.cabeceras)
   cambiar respuesta.cabeceras["Allow"] a unir(admitidos, ", ")
   devolver respuesta
+
+# Un front o un programa no sabrían qué hacer con una página de error.
+acción _espera_datos(cabeceras: diccionario de texto a texto) devuelve booleano:
+  fijo acepta = minúsculas(cabeceras["accept"] si falta "")
+  fijo manda = minúsculas(cabeceras["content-type"] si falta "")
+  devolver no contiene(acepta, "text/html") y (contiene(acepta, "application/json") o empieza_con(manda, "application/json"))
 
 acción _enviar(r: Respuesta, p: _Lectura) devuelve _Salida o falla:
   si r.estado < 200 o r.estado > 599:
@@ -391,9 +397,11 @@ acción _enviar(r: Respuesta, p: _Lectura) devuelve _Salida o falla:
     agregar _Cabecera(nombre: "Set-Cookie", valor: valor) a salida.cabeceras
   devolver salida
 
-acción _aviso(estado: entero) devuelve Respuesta:
+acción _aviso(estado: entero, cabeceras: diccionario de texto a texto) devuelve Respuesta:
   fijo títulos = {400: "El pedido no es válido", 403: "Este envío vino de otra web", 404: "Esta página no existe", 405: "Esto no se puede hacer acá", 411: "Falta el tamaño del envío", 413: "El envío es demasiado grande", 431: "El pedido trae demasiados datos", 503: "Hay demasiados envíos a la vez: probá de nuevo en un rato"}
   fijo título = títulos[estado] si falta "Algo salió mal"
+  si _espera_datos(cabeceras):
+    devolver json("\{\"error\":\"{título}\"}", estado)
   fijo contenido = html:
     <!doctype html>
     <html lang="es">

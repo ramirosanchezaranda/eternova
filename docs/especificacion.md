@@ -1894,6 +1894,8 @@ Plan: [versión 0.10](plans/2026-12-22-0.10-web.md).
 
 `usar json de "web"`: `json(contenido, estado = 200)` arma una respuesta con un texto JSON. Así se hace una API para una app o para un front en React.
 
+Si el pedido manda JSON, o acepta JSON y no páginas, los errores que contesta el servidor solo (404, 405, 413, 500…) también son un JSON con el motivo en `error`.
+
 ```nova pedido: GET /api/productos/2
 usar json de "web"
 usar a_json de "json"
@@ -1941,6 +1943,17 @@ escuchar 3000
 
 ```salida
 {"error":"precio tiene que ser un número"}
+```
+
+```nova pedido: POST /nada {"a":1}
+atender "GET /":
+  devolver html "<p>Hola</p>"
+
+escuchar 3000
+```
+
+```salida
+{"error":"Esta página no existe"}
 ```
 
 ### 4.2 Publicar archivos

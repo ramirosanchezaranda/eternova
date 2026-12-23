@@ -44,20 +44,20 @@ impl Piece {
     }
 }
 
-/// De un pedido rechazado solo importa de qué web viene: si está permitida, tiene que poder leer el error.
-fn origins(headers: &[(String, String)]) -> Vec<(String, String)> {
-    headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case("origin")).cloned().collect()
+/// De un pedido rechazado solo importa cómo contestarle: si viene de una web permitida, y si espera datos.
+fn kept(headers: &[(String, String)]) -> Vec<(String, String)> {
+    headers.iter().filter(|(name, _)| ["origin", "accept", "content-type"].iter().any(|n| name.eq_ignore_ascii_case(n))).cloned().collect()
 }
-fn rejected(problem: i64, origins: Vec<(String, String)>) -> Raw {
-    Raw { method: "GET".into(), target: "/".into(), headers: origins, body: Vec::new(), ip: String::new(), problem, fields: Vec::new(), files: Vec::new(), hold: None }
+fn rejected(problem: i64, headers: Vec<(String, String)>) -> Raw {
+    Raw { method: "GET".into(), target: "/".into(), headers, body: Vec::new(), ip: String::new(), problem, fields: Vec::new(), files: Vec::new(), hold: None }
 }
 
 /// Si es un formulario con archivos, lo separa y deja los archivos en el disco.
 fn unpack(mut raw: Raw, l: usize) -> Raw {
     let kind = raw.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("content-type")).map_or("", |(_, v)| v).to_string();
     if raw.problem > 0 || !is_multipart(&kind) { return raw }
-    let Some(parts) = boundary_of(&kind).and_then(|b| parse_form(&raw.body, &b)) else { return rejected(400, origins(&raw.headers)) };
-    if parts.iter().filter(|p| p.file.is_some()).count() > MAX_FILES { return rejected(413, origins(&raw.headers)) }
+    let Some(parts) = boundary_of(&kind).and_then(|b| parse_form(&raw.body, &b)) else { return rejected(400, kept(&raw.headers)) };
+    if parts.iter().filter(|p| p.file.is_some()).count() > MAX_FILES { return rejected(413, kept(&raw.headers)) }
     let folder = if parts.iter().any(|p| p.file.is_some()) { new_folder() } else { Ok(std::path::PathBuf::new()) };
     let done = folder.and_then(|folder| {
         for p in parts {
@@ -115,7 +115,7 @@ fn answer(program: &Program, raw: Raw) -> Reply {
     let g = unsafe { &mut **turn };
     let mark = 0u8;
     unsafe { LIMIT = &mark as *const u8 as usize - DEPTH }
-    let from = origins(&raw.headers);
+    let from = kept(&raw.headers);
     // Un error corta ese pedido, no el servidor: "fail" ya lo mostró.
     let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let r = dispatch(g, unpack(raw, program.1)); save(g); r })).unwrap_or_else(|_| { restore(g); dispatch(g, rejected(500, from)) });
     discard();
@@ -167,7 +167,7 @@ fn attend(stream: TcpStream, program: &Program) -> io::Result<()> {
         if input.fill_buf()?.is_empty() { return Ok(()) }
         input.get_mut().until = Instant::now() + Duration::from_secs(10);
         let (raw, keep) = receive(&mut input, &mut out, &ip)?.unwrap_or_else(|raw| (raw, false));
-        let (head, from) = (raw.method == "HEAD", origins(&raw.headers));
+        let (head, from) = (raw.method == "HEAD", kept(&raw.headers));
         let mut reply = answer(program, raw);
         let mut file = reply.piece.as_ref().map(Piece::open).transpose();
         // Borraron el archivo justo antes de mandarlo: todavía se puede contestar otra cosa.
@@ -219,7 +219,7 @@ fn receive(input: &mut Input, out: &mut TcpStream, ip: &str) -> io::Result<Resul
         if !is_word(&name) || value.iter().any(|b| (*b < 32 && *b != 9) || *b == 127) { return no(400) }
         headers.push((name, text(value).trim_matches(|c| c == ' ' || c == '\t').to_string()));
     }
-    let no = |problem| Ok(Err(rejected(problem, origins(&headers))));
+    let no = |problem| Ok(Err(rejected(problem, kept(&headers))));
     let all = |name: &str| headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
     let hosts = all("host").len();
     if hosts > 1 || (hosts == 0 && !old) { return no(400) }

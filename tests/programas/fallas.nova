@@ -9,6 +9,7 @@ acción partir(t: texto) devuelve lista de entero o falla:
       si largo(r) % 2 == 0:
         devolver r
   devolver r
+
 por cada t en ["4", "x", ""]:
   intentar:
     mostrar partir(t)
@@ -21,14 +22,18 @@ por cada t en ["4", "x", ""]:
     mostrar "afuera: {e}"
 mostrar largo(partir("9") si falla [])
 mostrar (entero("a") si falla entero("b") si falla 3) + 1
+
 acción buscar(d: diccionario de entero a texto, k: entero) devuelve texto o falla:
   si hay v = d[k]:
     devolver v
   si no:
     fallar "no está {k}"
+
 mostrar buscar({1: "uno"}, 1) si falla "?"
 mostrar buscar({1: "uno"}, 2) si falla "?"
+
 acción vacia() devuelve lista de entero o falla:
   asegura largo(resultado) > 0
   devolver []
+
 mostrar vacia() si falla [1]

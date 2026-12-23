@@ -548,7 +548,7 @@ Una lista larga se puede escribir en varias líneas. La coma del final es opcion
 ```nova
 dato compras = [
   "pan",
-  "queso", # del bueno
+  "queso",  # del bueno
   "té",
 ]
 mostrar largo(compras)

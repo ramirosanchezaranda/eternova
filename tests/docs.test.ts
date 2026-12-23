@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MANUAL, withErrorTable } from "../docs/generar.js";
 import { fold } from "../src/diagnostics.js";
-import { build, buildNative } from "../src/index.js";
+import { build, buildNative, format } from "../src/index.js";
 import { RESERVED } from "../src/parser/parser.js";
 import { LIBRARY, libraryNames } from "../src/stdlib.js";
 import { examples, run, start } from "./ayuda.js";
@@ -31,6 +31,10 @@ for (const [name, text] of [["manual", manual], ["README", read("../README.md")]
     });
   });
 }
+
+it("los ejemplos del manual están parejos", () => {
+  for (const { source, line, tool } of [...examples(manual), ...examples(read("../README.md"))]) if (tool !== "formatear") expect(format(source).code.trimEnd(), `línea ${line}`).toBe(source);
+});
 
 it("la tabla de errores está al día (si falla: npm run docs)", () => {
   expect(withErrorTable(manual)).toBe(manual);

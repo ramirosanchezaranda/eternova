@@ -48,6 +48,7 @@ atender "GET /sin-fin":
 
 # Los datos quedan de un pedido al otro.
 dato visitas: diccionario de texto a entero = {}
+
 atender "GET /visitas/{quién}":
   cambiar visitas[quién] a (visitas[quién] si falta 0) + 1
   devolver html "{visitas[quién] si falta 0}"

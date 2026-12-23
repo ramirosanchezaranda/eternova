@@ -103,7 +103,7 @@ export function normalize(path: string): string {
   return (absolute ? "/" : "") + parts.join("/");
 }
 
-function parseFile(source: string, file: string): ReturnType<typeof parse> {
+function parseFile(source: string, file: string): Pick<ReturnType<typeof parse>, "ast" | "diagnostics"> {
   try {
     return parse(source, file);
   } catch (error) {

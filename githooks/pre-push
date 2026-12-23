@@ -5,4 +5,5 @@ npx tsc --noEmit -p tsconfig.json
 npm test
 npm run progreso
 npm run nova -- probar examples
+npm run nova -- formatear --revisar examples
 if command -v rustc >/dev/null 2>&1; then npm run test:nativo; fi

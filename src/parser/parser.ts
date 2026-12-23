@@ -10,6 +10,7 @@ import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
 export interface ParseResult {
   ast?: ProgramNode;
   diagnostics: Diagnostic[];
+  tokens: Token[];
 }
 
 // Palabras que no pueden usarse como nombres (sin tildes: ver fold).
@@ -652,8 +653,10 @@ class Parser {
   }
 
   private unary(): Expression {
-    const { location } = this.current();
+    const sign = this.current();
+    const { location } = sign;
     if (!this.punct("-")) return this.postfix();
+    sign.starts = true;
     const operand = this.unary();
     return { kind: "Unary", op: "-", operand, location: join(location, operand.location) };
   }
@@ -726,6 +729,7 @@ class Parser {
       return { kind: "Html", parts, location };
     }
     if (this.isArrow()) fail("N201", "se esperaba un valor", location, foreign("=>"));
+    if (this.isPunct("(") || this.isPunct("[")) token.starts = true;
     if (this.punct("(")) {
       const inner = this.expression();
       const end = this.expectPunct(")");
@@ -940,15 +944,16 @@ function join(from: SourceLocation, to: SourceLocation): SourceLocation {
   return { ...from, endLine: to.endLine, endColumn: to.endColumn };
 }
 
-export function parse(source: string, file = "<memoria>"): ParseResult {
-  const { tokens, diagnostics } = lex(source, file);
-  if (diagnostics.length) return { diagnostics };
+/** Con "free", acepta cualquier indentación pareja: ver lex. */
+export function parse(source: string, file = "<memoria>", free = false): ParseResult {
+  const { tokens, diagnostics } = lex(source, file, free);
+  if (diagnostics.length) return { diagnostics, tokens };
   const parser = new Parser(tokens, linesOf(source));
   try {
     const ast = parser.program();
-    return parser.diagnostics.length ? { diagnostics: parser.diagnostics } : { ast, diagnostics: [] };
+    return parser.diagnostics.length ? { diagnostics: parser.diagnostics, tokens } : { ast, diagnostics: [], tokens };
   } catch (error) {
     if (!(error instanceof NovaError)) throw error;
-    return { diagnostics: [error.diagnostic] };
+    return { diagnostics: [error.diagnostic], tokens };
   }
 }

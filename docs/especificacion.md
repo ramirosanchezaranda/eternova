@@ -2312,6 +2312,8 @@ prueba "a":
 
 ### 5.2 Formato
 
+✓ Hecho
+
 `eternova formatear archivo.nova` deja el código parejo, sin cambiar lo que hace. Con una carpeta, o sin nada, arregla todos los que tenga adentro. `--revisar` no cambia nada: avisa cuáles están desparejos y termina con código 1.
 
 - Dos espacios por nivel. Acepta tabuladores y cualquier cantidad de espacios, mientras sea pareja.

@@ -7,6 +7,7 @@ import type { Host } from "./runtime/runtime.js";
 
 export { NovaError, render, type Diagnostic, type Sources } from "./diagnostics.js";
 export { explain } from "./explain.js";
+export { format } from "./format.js";
 export { memoryFiles } from "./runtime/memory.js";
 export { NovaFailure } from "./runtime/runtime.js";
 export { runTests, showProblem, showTests, summary, testHost, type TestReport } from "./testing.js";

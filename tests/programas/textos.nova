@@ -11,9 +11,11 @@ cambiar s a s + s
 mostrar s
 mostrar copia
 dato doble = "x"
+
 acción sumar() devuelve texto:
   cambiar doble a doble + "!"
   devolver doble
+
 mostrar doble + sumar() + doble
 cambiar doble a doble + sumar()
 mostrar doble

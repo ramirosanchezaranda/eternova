@@ -14,6 +14,10 @@ export interface Token {
   value: string;
   location: SourceLocation;
   parts?: StringPart[];
+  /** Solo en "html:" y "texto:": en qué línea termina el bloque, y cuántas letras de cada línea son margen. */
+  block?: { last: number; margin: number };
+  /** Un "-", "(" o "[" que empieza un valor, en vez de seguir a otro. Lo anota el parser, para dar formato. */
+  starts?: boolean;
 }
 
 export interface LexResult {
@@ -28,11 +32,16 @@ const PUNCT = ["==", "!=", ">=", "<=", ">", "<", "=", "+", "-", "*", "/", "%", "
 const QUOTES: Record<string, string> = { "'": "'", "`": "`", "“": "”" };
 const ESCAPES: Record<string, string> = { n: "\n", r: "\r", t: "\t", '"': '"', "\\": "\\", "{": "{", "}": "}" };
 
-export function lex(source: string, file = "<memoria>"): LexResult {
+/**
+ * Separa un programa en tokens. Con "free", cada bloque puede tener cualquier indentación, con espacios
+ * o tabuladores, mientras sus líneas coincidan: es para acomodar un programa desparejo.
+ */
+export function lex(source: string, file = "<memoria>", free = false): LexResult {
   const tokens: Token[] = [];
   const diagnostics: Diagnostic[] = [];
   const lines = linesOf(source);
   const indents = [0];
+  const margins = [""]; // lo que hay escrito al comienzo de cada nivel
   const report: Report = (code, message, line, from, to, help) =>
     diagnostics.push({ code, message, help, location: at(file, line, from + 1, to + 1) });
 
@@ -42,24 +51,26 @@ export function lex(source: string, file = "<memoria>"): LexResult {
     const leading = raw.match(/^\s*/)![0];
     const width = leading.length;
 
-    if (leading.includes("\t")) {
+    if (leading.includes("\t") && !free) {
       report("N101", "no se permiten tabuladores para indentar", n + 1, 0, width, "usá dos espacios por nivel");
       continue;
     }
     const current = indents[indents.length - 1];
     if (width > current) {
-      if (width !== current + 2) {
+      if (width !== current + 2 && !free) {
         report("N101", "cada bloque se indenta con dos espacios más que el anterior", n + 1, 0, width);
         continue;
       }
       indents.push(width);
+      margins.push(leading);
       tokens.push({ kind: "INDENT", value: "", location: at(file, n + 1, 1, width + 1) });
     }
     while (width < indents[indents.length - 1]) {
       indents.pop();
+      margins.pop();
       tokens.push({ kind: "DEDENT", value: "", location: at(file, n + 1, width + 1, width + 2) });
     }
-    if (width !== indents[indents.length - 1]) {
+    if (leading !== margins.at(-1)) {
       report("N101", "la indentación no coincide con ningún bloque abierto", n + 1, 0, width);
       continue;
     }
@@ -93,14 +104,16 @@ export function lex(source: string, file = "<memoria>"): LexResult {
     const kind = n === first ? blockKind(line.tokens) : undefined;
     if (kind) {
       const [word] = line.tokens.splice(-2);
-      const last = blockEnd(lines, n + 1, width + 2);
+      const last = blockEnd(lines, n + 1, free ? width + 1 : width + 2);
+      const inside = lines.slice(n + 1, last + 1).filter(l => l.trim());
+      const margin = free ? Math.min(...inside.map(l => l.match(/^\s*/)![0].length)) : width + 2;
       if (last === n) report("N201", `falta el contenido después de "${word.value}:"`, n + 1, word.location.column - 1, raw.length, "escribilo debajo, con dos espacios más");
       const template = new Template(report, kind === "HTML");
       for (let i = n + 1; i <= last; i++) {
-        if (i > n + 1) template.literal("\n", i + 1, width + 2);
-        template.read(lines[i].slice(width + 2), 0, i + 1, width + 2, false);
+        if (i > n + 1) template.literal("\n", i + 1, margin);
+        template.read(lines[i].slice(margin), 0, i + 1, margin, false);
       }
-      line.tokens.push({ kind, value: word.value, parts: template.finish(last + 1, 0, lines[last].length), location: word.location });
+      line.tokens.push({ kind, value: word.value, block: { last: last + 1, margin }, parts: template.finish(last + 1, 0, lines[last].length), location: word.location });
       n = last;
     }
     tokens.push(...line.tokens, { kind: "LINE", value: "", location: end });
@@ -136,7 +149,7 @@ function blockEnd(lines: string[], first: number, base: number): number {
   let last = first - 1;
   for (let i = first; i < lines.length; i++) {
     if (!lines[i].trim()) continue;
-    if (lines[i].match(/^ */)![0].length < base) break;
+    if (lines[i].match(/^\s*/)![0].length < base) break;
     last = i;
   }
   return last;

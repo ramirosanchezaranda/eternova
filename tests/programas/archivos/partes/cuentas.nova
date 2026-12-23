@@ -1,17 +1,23 @@
 usar iva de "precios.nova"
+
 estructura Cuenta:
   dueño: texto
   saldo: entero
+
 # Otra Persona y otra "ayuda", distintas de las del principal
 estructura Persona:
   edad: entero
+
 acción ayuda() devuelve Persona:
   devolver Persona(edad: iva)
+
 dato creadas = 0
 mostrar "cuentas: {ayuda()}"
+
 acción crear(dueño: texto) devuelve Cuenta:
   cambiar creadas a creadas + 1
   devolver Cuenta(dueño: dueño, saldo: 100)
+
 acción sumar(c: Cuenta, monto: entero) devuelve Cuenta:
   requiere c.saldo + monto >= 0
   dato otra = c

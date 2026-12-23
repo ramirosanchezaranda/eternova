@@ -3,9 +3,11 @@ estructura P:
   n: entero
   xs: lista de entero
   op: opcional lista de entero
+
 dato g = P(xs: [1, 2, 3], n: 0, op: nada)
 dato m = [[1], [2]]
 dato d: diccionario de texto a P = {"a": g}
+
 acción tocar(v: entero) devuelve entero:
   cambiar g.n a g.n + 1
   agregar v a g.xs
@@ -14,6 +16,7 @@ acción tocar(v: entero) devuelve entero:
   cambiar d["a"].n a v
   cambiar g.op a g.xs
   devolver 0
+
 mostrar g.xs[tocar(7)]
 mostrar m[tocar(8)]
 mostrar g.n + tocar(9) + g.n
@@ -25,6 +28,7 @@ agregar tocar(5) a m[1]
 mostrar g
 mostrar m
 mostrar d
+
 acción mirar(p: P, q: P) devuelve P:
   dato r = p
   cambiar r.n a tocar(100)
@@ -32,6 +36,7 @@ acción mirar(p: P, q: P) devuelve P:
   si hay lista = r.op:
     agregar largo(lista) a r.xs
   devolver r
+
 mostrar mirar(g, mirar(g, g))
 por cada x en m:
   agregar x a m
@@ -48,8 +53,10 @@ repetir 45 veces:
 mostrar largo(d)
 mostrar hay d["aa"] y no hay d["a"]
 mostrar (d["aa"] si falta g).xs
+
 acción profundo(n: entero) devuelve entero:
   si n == 0:
     devolver 0
   devolver 1 + profundo(n - 1)
+
 mostrar profundo(5000)

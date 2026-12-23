@@ -3,13 +3,14 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
-import { build, buildNative, explain, NovaError, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
+import { build, buildNative, explain, format, NovaError, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
 import { nodeHost } from "./node.js";
 
 const USAGE = `Uso:
   eternova <archivo.nova>            ejecuta el programa
   eternova revisar <archivo.nova>    busca errores sin ejecutar
   eternova probar [archivo.nova]     ejecuta las pruebas de un archivo; sin nada, las de toda la carpeta
+  eternova formatear [archivo.nova]  deja el código parejo; con --revisar, solo avisa cuáles no lo están
   eternova compilar <archivo.nova>   crea un ejecutable nativo (necesita Rust instalado)
   eternova explicar <código>         explica un error, por ejemplo: explicar N303
   eternova traducir <archivo.nova>   muestra el JavaScript generado; con "rust" al final, el Rust`;
@@ -73,9 +74,27 @@ function test(places: string[]): void {
   if (reports.some(r => r.diagnostics.length || r.results.some(t => t.problem))) process.exitCode = 1;
 }
 
+function tidy(places: string[], onlyCheck: boolean): void {
+  let uneven = 0;
+  let broken = false;
+  for (const file of novaFiles(places)) {
+    const source = read(file) ?? stop(`No se pudo leer el archivo: ${file}`);
+    const { code, diagnostics } = format(source, file);
+    for (const d of diagnostics) console.error(`\n${showProblem(d, new Map([[file, source]]))}`);
+    if (diagnostics.length) broken = true;
+    if (code === source) continue;
+    uneven++;
+    if (!onlyCheck) writeFileSync(file, code);
+    console.log(`${onlyCheck ? "Desparejo" : "Formateado"}: ${file}`);
+  }
+  if (!uneven && !broken) console.log("Todo está parejo.");
+  if (broken || (onlyCheck && uneven)) process.exitCode = 1;
+}
+
 function main(args: string[]): void {
-  const command = ["revisar", "probar", "compilar", "explicar", "traducir"].includes(args[0]) ? args.shift() : undefined;
+  const command = ["revisar", "probar", "formatear", "compilar", "explicar", "traducir"].includes(args[0]) ? args.shift() : undefined;
   if (command === "probar") return test(args.map(slashes));
+  if (command === "formatear") return tidy(args.filter(a => a !== "--revisar").map(slashes), args.includes("--revisar"));
   const target = args[0] && slashes(args[0]);
   if (!target) stop(USAGE);
   if (command === "explicar") {

@@ -1889,6 +1889,8 @@ Plan: [versión 0.10](plans/2026-12-22-0.10-web.md).
 
 ### 4.1 Responder JSON
 
+✓ Hecho
+
 `usar json de "web"`: `json(contenido, estado = 200)` arma una respuesta con un texto JSON. Así se hace una API para una app o para un front en React.
 
 ```nova pedido: GET /api/productos/2

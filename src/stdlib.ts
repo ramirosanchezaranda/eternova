@@ -38,6 +38,10 @@ acción responder(estado: entero, contenido: html) devuelve Respuesta:
 acción archivo(tipo: texto, contenido: texto) devuelve Respuesta:
   devolver Respuesta(estado: 200, tipo: tipo, cuerpo: contenido, cabeceras: {}, cookies: {})
 
+# Para una API: json(a_json(producto)).
+acción json(contenido: texto, estado: entero = 200) devuelve Respuesta:
+  devolver Respuesta(estado: estado, tipo: "application/json; charset=utf-8", cuerpo: contenido, cabeceras: {}, cookies: {})
+
 # Solo a rutas de la misma web: si la dirección viene de un usuario, no puede sacarlo a otra.
 acción redirigir(ruta: texto) devuelve Respuesta:
   requiere empieza_con(ruta, "/") y no empieza_con(ruta, "//")

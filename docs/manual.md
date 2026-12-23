@@ -1876,7 +1876,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 
 | Parte | Qué ofrece | Dónde se explica |
 |---|---|---|
-| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo` | [Servidor web](#23-servidor-web) |
+| `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo`, `json` | [Servidor web](#23-servidor-web) |
 | `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto` | Abajo |
 | `"tiempo"` | `ahora` | Abajo |
 | `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` | [Listas](#7-listas) y [Acciones como valores](#15-acciones-como-valores) |

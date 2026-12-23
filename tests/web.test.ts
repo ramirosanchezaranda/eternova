@@ -77,6 +77,13 @@ describe("rutas", () => {
   });
 });
 
+it("json lleva su tipo y su estado", () => {
+  const { visit } = start(program('usar json de "web"', 'atender "GET /":', '  devolver json("[1]", 201)', 'atender "GET /simple":', '  devolver json("1")', "escuchar 3000"));
+  const reply = visit("GET /");
+  expect([reply.status, reply.header("content-type"), reply.body]).toEqual([201, "application/json; charset=utf-8", "[1]"]);
+  expect(visit("GET /simple").status).toBe(200);
+});
+
 describe("ataques a la web", () => {
   it("rechaza envíos desde otra web, pero no los propios ni los de programas", () => {
     const send = (headers: Record<string, string>) => visit("POST /ver/1", { headers }).status;

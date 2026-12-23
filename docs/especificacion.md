@@ -2084,11 +2084,13 @@ escuchar 3000
 
 ### 4.4 Permitir otra web
 
+✓ Hecho
+
 El navegador no deja que la página de una web lea datos de otra, salvo que esa otra lo permita. `permitir "https://mi-front.com"` lo permite. Hace falta cuando el front está en otra dirección, por ejemplo `http://localhost:5173`.
 
 - Va en el nivel principal, y puede haber varios. `permitir "*"` acepta cualquier web.
 - La dirección va completa y sin barra final: `https://mi-front.com` (N407).
-- Los envíos desde esas webs dejan de rechazarse, y las respuestas llevan `Access-Control-Allow-Origin` y `Vary: Origin`.
+- Los envíos desde esas webs dejan de rechazarse, y las respuestas llevan `Access-Control-Allow-Origin` y `Vary: Origin`. También las de error: si no, el front no podría saber qué pasó.
 - La pregunta previa del navegador (`OPTIONS`) se contesta sola: 204, con los métodos de esa ruta, las cabeceras `Content-Type` y `Authorization`, y 10 minutos de validez.
 - **Las cookies no viajan entre webs.** Para saber quién es, el front manda su código en la cabecera `Authorization`.
 

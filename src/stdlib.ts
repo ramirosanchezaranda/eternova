@@ -98,6 +98,8 @@ estructura _Crudo:
   # Lo que trae un formulario con archivos.
   campos: lista de _Cabecera = []
   subidos: lista de ArchivoSubido = []
+  # Las otras webs que pueden leer las respuestas y mandar datos. "*" son todas.
+  permitidas: lista de texto = []
 
 # Con archivo, en vez del cuerpo van "cantidad" bytes de ese archivo.
 estructura _Salida:
@@ -113,6 +115,8 @@ estructura _Lectura:
   partes: lista de texto
   seguro: booleano
   rechazo: opcional Respuesta
+  # Las cabeceras con las que el navegador deja que otra web lea la respuesta.
+  permiso: diccionario de texto a texto
 
 acción _leer(crudo: _Crudo) devuelve _Lectura:
   dato cabeceras: diccionario de texto a texto = {}
@@ -147,17 +151,27 @@ acción _leer(crudo: _Crudo) devuelve _Lectura:
     fijo lista = separar(saltos, ",")
     cambiar ip a recortar(lista[largo(lista) - 1])
 
+  # El navegador dice de qué web viene el pedido. Lo que depende de eso lleva "Vary", para que nadie guarde una copia y se la dé a otra.
+  fijo origen = cabeceras["origin"] si falta ""
+  dato permiso: diccionario de texto a texto = {}
+  si contiene(crudo.permitidas, "*"):
+    cambiar permiso a {"Access-Control-Allow-Origin": "*"}
+  si no si largo(crudo.permitidas) > 0:
+    cambiar permiso["Vary"] a "Origin"
+    si contiene(crudo.permitidas, minúsculas(origen)):
+      cambiar permiso["Access-Control-Allow-Origin"] a origen
+
   dato rechazo: opcional Respuesta = nada
   si crudo.problema > 0:
     cambiar rechazo a _aviso(crudo.problema)
-  si no si _viene_de_otra_web(crudo.método, cabeceras):
+  si no si no contiene(permiso, "Access-Control-Allow-Origin") y _viene_de_otra_web(crudo.método, cabeceras):
     cambiar rechazo a _aviso(403)
 
   dato método = crudo.método
   si método == "HEAD":
     cambiar método a "GET"
   fijo pedido = Pedido(método: método, ruta: "/" + unir(partes, "/"), consulta: _leer_campos(unir(trozos, "?")), formulario: formulario, cookies: _leer_cookies(cabeceras["cookie"] si falta ""), cabeceras: cabeceras, cuerpo: crudo.cuerpo, ip: ip, archivos: crudo.subidos)
-  devolver _Lectura(pedido: pedido, partes: partes, seguro: no _es_local(cabeceras["host"] si falta ""), rechazo: rechazo)
+  devolver _Lectura(pedido: pedido, partes: partes, seguro: no _es_local(cabeceras["host"] si falta ""), rechazo: rechazo, permiso: permiso)
 
 # nombre=Ana+Paz&edad=30
 acción _leer_campos(texto: texto) devuelve diccionario de texto a texto:
@@ -301,15 +315,23 @@ acción _parte_pedida(rango: texto, tamaño: entero) devuelve opcional _Parte:
     devolver nada
   devolver _Parte(desde: desde, cantidad: máximo(mínimo(hasta, tamaño - 1) - desde + 1, 0))
 
-acción _sin_ruta(métodos: lista de texto, carpeta: texto) devuelve Respuesta:
+acción _sin_ruta(métodos: lista de texto, p: _Lectura, crudo: _Crudo) devuelve Respuesta:
+  fijo carpeta = crudo.carpeta
+  dato admitidos = métodos
+  si contiene(admitidos, "GET"):
+    agregar "HEAD" a admitidos
+  si no si largo(métodos) == 0 y carpeta != "":
+    cambiar admitidos a ["GET", "HEAD"]
+  # Antes de un envío que no es un formulario común, el navegador pregunta si puede.
+  si crudo.método == "OPTIONS" y contiene(p.permiso, "Access-Control-Allow-Origin") y largo(admitidos) > 0:
+    fijo permisos = {"Access-Control-Allow-Methods": unir(admitidos, ", "), "Access-Control-Allow-Headers": "Content-Type, Authorization", "Access-Control-Max-Age": "600"}
+    devolver Respuesta(estado: 204, tipo: "", cuerpo: "", cabeceras: permisos, cookies: {})
+
   fijo propia = carpeta + "/404.html"
   si largo(métodos) == 0:
     si carpeta == "" o no _se_entrega(carpeta, propia):
       devolver _aviso(404)
     devolver Respuesta(estado: 404, tipo: _tipo_de(propia), cuerpo: "", cabeceras: {"Cache-Control": "no-cache"}, cookies: {}, archivo: propia)
-  dato admitidos = métodos
-  si contiene(admitidos, "GET"):
-    agregar "HEAD" a admitidos
   dato respuesta = _aviso(405)
   cambiar respuesta.cabeceras["Allow"] a unir(admitidos, ", ")
   devolver respuesta
@@ -318,7 +340,10 @@ acción _enviar(r: Respuesta, p: _Lectura) devuelve _Salida o falla:
   si r.estado < 200 o r.estado > 599:
     fallar "el estado {r.estado} no existe: van de 200 a 599"
   dato salida = _Salida(estado: r.estado, cabeceras: [], cuerpo: r.cuerpo)
-  dato finales = {"X-Content-Type-Options": "nosniff", "X-Frame-Options": "SAMEORIGIN", "Cache-Control": "no-store"}
+  dato finales = p.permiso
+  cambiar finales["X-Content-Type-Options"] a "nosniff"
+  cambiar finales["X-Frame-Options"] a "SAMEORIGIN"
+  cambiar finales["Cache-Control"] a "no-store"
   si r.archivo != "":
     fijo marca = _marca(r.archivo)
     fijo tamaño = entero(separar(marca, "-")[0]) si falla 0

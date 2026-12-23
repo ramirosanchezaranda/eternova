@@ -164,14 +164,14 @@ function readLine(): string | undefined {
 function serve({ port, handle, reject, failure }: Server, report: (problem: Diagnostic) => void, print: (line: string) => void): void {
   const options = { maxHeaderSize: 16_384, headersTimeout: 10_000, requestTimeout: 240_000, keepAliveTimeout: 5_000, connectionsCheckingInterval: 1_000 };
   const server = createServer(options, async (req, res) => {
+    const headers: [string, string][] = [];
+    for (let i = 0; i < req.rawHeaders.length; i += 2) headers.push([req.rawHeaders[i], req.rawHeaders[i + 1]]);
     try {
       const body = await receive(req);
       if (typeof body === "number") {
-        send(req, res, reject(body), true);
+        send(req, res, reject(body, headers), true);
         return;
       }
-      const headers: [string, string][] = [];
-      for (let i = 0; i < req.rawHeaders.length; i += 2) headers.push([req.rawHeaders[i], req.rawHeaders[i + 1]]);
       const reply = handle({ method: req.method!, target: req.url!, headers, body, ip: req.socket.remoteAddress ?? "" });
       if (reply) send(req, res, reply);
       else req.socket.destroy();
@@ -182,7 +182,7 @@ function serve({ port, handle, reject, failure }: Server, report: (problem: Diag
         console.error("Esto es un error interno de eterNova, no de tu programa.");
         console.error(error);
       }
-      if (!res.headersSent) send(req, res, reject(gone ? 404 : 500), true);
+      if (!res.headersSent) send(req, res, reject(gone ? 404 : 500, headers), true);
     }
   });
   server.maxConnections = 256;

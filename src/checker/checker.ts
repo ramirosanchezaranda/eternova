@@ -240,8 +240,10 @@ class Checker {
     for (const { location } of others) this.report("N302", "se puede publicar una sola carpeta", location, `ya está en ${first.location.file}, línea ${first.location.line}`);
 
     const listen = this.main.ast.body.find(s => s.kind === "Listen");
+    const allowed = modules.flatMap(m => m.ast.body).find(s => s.kind === "Allow");
     if (!listen && routes.length) this.report("N207", "hay rutas pero nadie las escucha", routes[0].location, 'agregá "escuchar 3000" al final del programa principal');
     else if (!listen && first) this.report("N207", "se publica una carpeta pero nadie escucha", first.location, 'agregá "escuchar 3000" al final del programa principal');
+    else if (!listen && allowed) this.report("N207", "se permite otra web pero nadie escucha", allowed.location, 'agregá "escuchar 3000" al final del programa principal');
     if (listen && !routes.length && !first) this.report("N207", "no hay ninguna ruta para atender", listen.location, 'definí al menos una: atender "GET /": o publicá una carpeta: publicar "publico"');
   }
 
@@ -413,6 +415,7 @@ class Checker {
         break;
       }
       case "Publish": this.assign("texto", s.folder, scope, 'lo que se publica es una carpeta, por ejemplo: publicar "publico"'); break;
+      case "Allow": this.assign("texto", s.origin, scope, 'lo que se permite es la dirección de una web, por ejemplo: permitir "https://mi-front.com"'); break;
       case "Action": case "Struct": case "Union": break;
     }
   }

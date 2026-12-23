@@ -128,6 +128,7 @@ export type Statement =
   | (Base & { kind: "Expression"; value: Expression })
   | (Base & { kind: "Listen"; port: Expression })
   | (Base & { kind: "Publish"; folder: Expression })
+  | (Base & { kind: "Allow"; origin: Expression })
   | ActionNode
   | StructNode
   | UnionNode;

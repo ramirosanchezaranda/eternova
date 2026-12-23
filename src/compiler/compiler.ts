@@ -270,6 +270,7 @@ class Compiler {
       case "Expression": this.out.push(`${this.expression(s.value, scope)};`); return;
       case "Listen": this.out.push(`$.listen(${this.expression(s.port, scope)}, ${this.at(s.location)});`); return;
       case "Publish": this.out.push(`$.publish(${this.expression(s.folder, scope)}, ${this.at(s.location)});`); return;
+      case "Allow": this.out.push(`$.allow(${this.expression(s.origin, scope)}, ${this.at(s.location)});`); return;
       case "Action": case "Struct": case "Union": return;
     }
   }
@@ -589,7 +590,7 @@ export function compile(modules: Module[], main: Module): Program {
         const answer = (raw: Request, problem: number, fields: Part[] = [], files: Part[] = [], paths: string[] = []): Reply => {
           const request = {
             "método": raw.method, destino: raw.target, cabeceras: raw.headers.map(([nombre, valor]) => ({ nombre, valor })),
-            cuerpo: toText(raw.body), ip: raw.ip, problema: problem, carpeta: runtime.published(), campos: fields.map(p => ({ nombre: p.field, valor: toText(p.content) })),
+            cuerpo: toText(raw.body), ip: raw.ip, problema: problem, carpeta: runtime.published(), permitidas: runtime.allowed(), campos: fields.map(p => ({ nombre: p.field, valor: toText(p.content) })),
             subidos: files.map(({ field, file, content }, i) => ({ campo: field, nombre: file!.name, tipo: file!.type, "tamaño": content.length, temporal: paths[i] }))
           };
           const reply = leave(guard(() => compiled.actions[dispatch.id](enter(request, dispatch.params[0].type, "pedido"), l)), dispatch.returns) as { estado: number; cabeceras: { nombre: string; valor: string }[]; cuerpo: string; archivo: string; desde: number; cantidad: number };
@@ -598,12 +599,14 @@ export function compile(modules: Module[], main: Module): Program {
             file: reply.archivo ? { path: reply.archivo, from: reply.desde, count: reply.cantidad } : undefined
           };
         };
-        const reject = (status: number) => answer({ method: "GET", target: "/", headers: [], body: new Uint8Array(), ip: "" }, status);
+        // De un pedido rechazado solo importa de qué web viene: si está permitida, tiene que poder leer el error.
+        const reject = (status: number, headers: Request["headers"] = []) =>
+          answer({ method: "GET", target: "/", headers: headers.filter(([name]) => name.toLowerCase() === "origin"), body: new Uint8Array(), ip: "" }, status);
         host.serve({
           port, reject, failure,
           handle(request) {
             const parts = partsOf(request);
-            if (typeof parts === "number") return reject(parts);
+            if (typeof parts === "number") return reject(parts, request.headers);
             const files = parts?.filter(p => p.file) ?? [];
             let held: ReturnType<typeof temporary> | undefined;
             try {
@@ -619,7 +622,7 @@ export function compile(modules: Module[], main: Module): Program {
               runtime.restore();
               if (!(error instanceof NovaError)) throw error;
               host.report?.(error.diagnostic);
-              return reject(500);
+              return reject(500, request.headers);
             } finally {
               held?.discard();
             }

@@ -99,8 +99,8 @@ export interface Server {
   port: number;
   /** Nada: el programa terminó con "salir", y la conexión se corta sin contestar. */
   handle(request: Request): Reply | undefined;
-  /** Página para un pedido que la red ya rechazó: 400, 413... */
-  reject(status: number): Reply;
+  /** Página para un pedido que la red ya rechazó: 400, 413... "headers" son las que hayan llegado. */
+  reject(status: number, headers?: Request["headers"]): Reply;
   /** Error a mostrar si no se puede empezar a escuchar. */
   failure(reason: string): NovaError;
 }
@@ -233,6 +233,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   const text = (s: string, l: number) => s.length < MAX_TEXT ? s : fail("N402", "el texto es demasiado largo", locations[l]);
   let listening: { port: number; l: number } | undefined;
   let published = "";
+  const allowed: string[] = [];
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
   const TROUBLES: Record<FileTrouble, (path: string) => string> = {
     "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
@@ -389,6 +390,11 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
         fail("N407", `no se puede publicar ${JSON.stringify(folder)}: ahí está el programa`, locations[l], 'cualquiera vería el código y los datos guardados; poné lo que querés publicar en una carpeta aparte, por ejemplo "publico"');
       }
       published = folder;
+    },
+    allowed: () => allowed,
+    allow(origin: string, l: number) {
+      if (origin !== "*" && !/^https?:\/\/[\w.:[\]-]+$/i.test(origin)) fail("N407", `${JSON.stringify(origin)} no es la dirección de una web`, locations[l], 'va completa y sin barra al final, por ejemplo "https://mi-front.com"; o "*" para permitirlas a todas');
+      allowed.push(origin.toLowerCase());
     },
     print: (value: Value) => host.print(format(value)),
 

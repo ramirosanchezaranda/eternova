@@ -445,6 +445,14 @@ fn publish(folder: T, l: usize) -> T {
     }
     folder
 }
+fn allow(all: &mut L<T>, origin: T, l: usize) {
+    let lower = origin.s().to_ascii_lowercase();
+    let host = lower.strip_prefix("http://").or_else(|| lower.strip_prefix("https://")).unwrap_or("");
+    if origin.s() != "*" && (host.is_empty() || !host.bytes().all(|b| b.is_ascii_alphanumeric() || b"_.:[]-".contains(&b))) {
+        fail("N407", &format!("{} no es la dirección de una web", shown(&origin, true)), l, "va completa y sin barra al final, por ejemplo \"https://mi-front.com\"; o \"*\" para permitirlas a todas")
+    }
+    Rc::make_mut(all).push(T::new(lower));
+}
 /// La carpeta con los archivos que mandó un visitante. Dura lo que dura su pedido.
 static TEMPORARY: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 fn discard() {

@@ -280,6 +280,15 @@ await compareServer(fromDisk("./programas/web/subir.nova"), [
   return [big, full, await open(body.length, body).reply, `quedan ${leftovers(temporary)}`].join("; ");
 }, "413 El envío es demasiado grande; 503 Hay demasiados envíos a la vez: probá de nuevo en un rato; 200 {}||foto a.bin application/octet-stream 4; quedan 0");
 
+await compareServer(fromDisk("./programas/web/permitir.nova"), ["http://localhost:5173", "https://mi-front.com", "http://localhost:5174", "null", undefined].flatMap(origin => {
+  const headers: Record<string, string> = origin ? { Origin: origin, "Sec-Fetch-Site": "cross-site" } : {};
+  return [
+    { route: "GET /p/1", headers }, { route: "HEAD /p/1", headers }, { route: "PUT /p/1", form: "a", headers }, { route: "GET /nada", headers }, { route: "GET /error", headers }, { route: "DELETE /p/1", headers },
+    { route: "OPTIONS /p/1", headers: { ...headers, "Access-Control-Request-Method": "PUT" } }, { route: "OPTIONS /nada", headers },
+    { route: "PUT /p/1", form: "", headers: { ...headers, "Content-Length": "1000001" } }, { route: "PUT /p/1", form: "x", headers: { ...headers, "Content-Type": "multipart/form-data" } }
+  ];
+}));
+
 /** El separador de formularios está escrito dos veces: tienen que dar lo mismo con cualquier cosa. */
 async function compareForms(): Promise<void> {
   let state = 20261223;

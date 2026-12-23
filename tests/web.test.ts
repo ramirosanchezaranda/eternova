@@ -267,3 +267,60 @@ describe("recibir archivos", () => {
     expect(reports).toEqual(["N406@3"]);
   });
 });
+
+describe("permitir otra web", () => {
+  const front = "http://localhost:5173";
+  const from = (origin: string, more = {}) => ({ headers: { origin, "sec-fetch-site": "cross-site", ...more } });
+  const routes = ['atender "GET /p/{id}":', '  devolver json("1")', 'atender "PUT /p/{id}":', '  devolver json("2")', 'atender "GET /error":', '  devolver html "{1 / largo("")}"', "escuchar 3000"];
+  const api = (...allowed: string[]) => start(program('usar json de "web"', ...allowed.map(o => `permitir ${o}`), ...routes), {}, "p.nova", { "publico/a.json": "[]" });
+  const { visit, problems } = api(`"${front}"`, '"https://" + "Mi-Front.com"');
+  const permit = (reply: ReturnType<typeof visit>) => [reply.status, reply.header("access-control-allow-origin"), reply.header("vary")];
+
+  it("la permitida puede leer y enviar", () => {
+    expect(permit(visit("GET /p/1", from(front)))).toEqual([200, front, "Origin"]);
+    expect(permit(visit("PUT /p/1", from(front)))).toEqual([200, front, "Origin"]);
+    expect(permit(visit("PUT /p/1", from("https://mi-front.com")))).toEqual([200, "https://mi-front.com", "Origin"]);
+  });
+  it("las demás no", () => {
+    expect(permit(visit("GET /p/1", from("http://localhost:5174")))).toEqual([200, undefined, "Origin"]);
+    expect(permit(visit("PUT /p/1", from("http://localhost:5174")))).toEqual([403, undefined, "Origin"]);
+    expect(permit(visit("PUT /p/1", from("null")))).toEqual([403, undefined, "Origin"]);
+    expect(permit(visit("GET /p/1"))).toEqual([200, undefined, "Origin"]);
+  });
+  it("contesta la pregunta previa", () => {
+    const ask = (path: string, origin = front) => { const r = visit(`OPTIONS ${path}`, from(origin, { "access-control-request-method": "PUT" })); return [...permit(r), r.header("access-control-allow-methods"), r.header("access-control-allow-headers"), r.header("access-control-max-age"), r.body.length > 0]; };
+    expect(ask("/p/1")).toEqual([204, front, "Origin", "GET, PUT, HEAD", "Content-Type, Authorization", "600", false]);
+    expect(ask("/nada")).toEqual([404, front, "Origin", undefined, undefined, undefined, true]);
+    expect(ask("/p/1", "http://malo.com")).toEqual([405, undefined, "Origin", undefined, undefined, undefined, true]);
+  });
+  it("los errores también llevan el permiso: si no, el front no puede saber qué pasó", () => {
+    expect(permit(visit("GET /nada", from(front)))).toEqual([404, front, "Origin"]);
+    expect(permit(visit("GET /error", from(front)))).toEqual([500, front, "Origin"]);
+    expect(problems.splice(0)).toHaveLength(1);
+    expect(permit(visit("PUT /p/1", { body: "x", headers: { ...from(front).headers, "content-type": "multipart/form-data" } }))).toEqual([400, front, "Origin"]);
+  });
+  it('"*" permite a cualquiera', () => {
+    const open = api('"*"').visit;
+    expect(permit(open("PUT /p/1", from("http://otra.com")))).toEqual([200, "*", undefined]);
+    expect(permit(open("GET /p/1"))).toEqual([200, "*", undefined]);
+    expect(open("OPTIONS /p/1", from("null")).status).toBe(204);
+  });
+  it("también vale para los archivos publicados", () => {
+    const { visit: ask } = start(program('publicar "publico"', `permitir "${front}"`, "escuchar 3000"), {}, "p.nova", { "publico/a.json": "[]" });
+    expect(permit(ask("GET /a.json", from(front)))).toEqual([200, front, "Origin"]);
+    expect(permit(ask("GET /a.json", { headers: { ...from(front).headers, "if-none-match": "*" } }))).toEqual([304, front, "Origin"]);
+    expect(ask("OPTIONS /a.json", from(front)).header("access-control-allow-methods")).toBe("GET, HEAD");
+  });
+  it("sin permitir, nada cambia", () => expect(permit(api().visit("GET /p/1", from(front)))).toEqual([200, undefined, undefined]));
+  it("puede estar en otro archivo", () => {
+    const { visit: ask } = start(program('usar "red.nova"', ...routes.slice(1).filter((_, i) => i > 2)), { "red.nova": `permitir "${front}"` });
+    expect(permit(ask("GET /nada", from(front)))[1]).toBe(front);
+  });
+  it.each(["mi-front.com", "https://mi-front.com/", "https://mi-front.com/a", "https://", "ftp://a.com", "", "https://a b", "https://ñandú.com", "https://ana@a.com", "**", "http:/a"])("no admite %j", origin => {
+    expect(errors(`permitir "${origin}"`, 'atender "GET /":', '  devolver html ""', "escuchar 3000")).toEqual(["N407@1"]);
+  });
+  it.each([
+    ["en un bloque", ["si verdadero:", '  permitir "*"', ...routes.slice(4)], "N202@2"], ["algo que no es un texto", ["permitir 5", ...routes.slice(4)], "N303@1"],
+    ["sin escuchar", ['permitir "*"'], "N207@1"], ["sin rutas", ['permitir "*"', "escuchar 3000"], "N207@2"], ["con paréntesis", ['permitir("*")', ...routes.slice(4)], "N301@1"]
+  ])("%s", (_, lines, expected) => expect(errors(...lines)).toEqual([expected]));
+});

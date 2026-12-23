@@ -1996,9 +1996,50 @@ Los demás campos llegan en `pedido.formulario`, como siempre, y `pedido.archivo
 
 **El nombre con el que se guarda lo elegís vos.** Con `foto.nombre`, un visitante podría pisar un archivo tuyo, o subir una página y que se vea como parte de tu web. Si se guardan muchos, un nombre que no se repite es `"fotos/{código_secreto()}.png"`, con `código_secreto` de `"seguridad"`.
 
+### Un front en otra dirección
+
+El navegador no deja que la página de una web lea datos de otra, salvo que esa otra lo permita. Hace falta cuando el front y la API están en direcciones distintas, por ejemplo mientras programás un front con Vite:
+
+```nova pedido: GET /api/yo
+usar json de "web"
+usar a_json de "json"
+
+permitir "http://localhost:5173"
+permitir "https://mi-front.com"
+
+dato sesiones = {"abc123": "Ana"}
+
+atender "GET /api/yo" con pedido:
+  fijo código = reemplazar(pedido.cabeceras["authorization"] si falta "", "Bearer ", "")
+  si hay nombre = sesiones[código]:
+    devolver json(a_json({"nombre": nombre}))
+  devolver json(a_json({"error": "Falta ingresar"}), 401)
+
+escuchar 3000
+```
+
+Sin el código, o con otro que no está, responde:
+
+```salida
+{"error":"Falta ingresar"}
+```
+
+El front lo manda así:
+
+```js
+const respuesta = await fetch("http://localhost:3000/api/yo", {
+  headers: { Authorization: `Bearer ${codigo}` }
+});
+const datos = await respuesta.json();
+```
+
+- La dirección va completa y sin barra al final. `permitir "*"` acepta cualquier web.
+- **Las cookies no viajan entre webs.** Por eso el front guarda el código que le dieron al ingresar, y lo manda en `Authorization`.
+- Si el front lo entrega el mismo programa, con `publicar "dist"`, no hace falta permitir nada.
+
 **Lo que ya viene resuelto:**
 
-- Un formulario enviado desde otra web se rechaza.
+- Un formulario enviado desde otra web se rechaza, salvo que esté permitida.
 - Las cookies no se pueden leer con JavaScript y, fuera de tu computadora, solo viajan por HTTPS.
 - `redirigir` no puede sacar a nadie a otra web.
 - Si una ruta falla, el visitante ve una página de error y el servidor sigue. El detalle aparece solo en la terminal.

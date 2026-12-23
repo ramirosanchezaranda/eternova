@@ -63,6 +63,7 @@ WORDS.set("lambda", "una acción corta se escribe: con n: n + 1");
 for (const word of ["await", "async"]) WORDS.set(word, "no hace falta: cada instrucción espera a que termine la anterior");
 
 WORDS.set("publicar", 'va sin paréntesis: publicar "publico"');
+WORDS.set("permitir", 'va sin paréntesis: permitir "https://mi-front.com"');
 
 const TYPES = new Map<string, string>();
 const type = (here: string, others: string) => { for (const word of others.split(" ")) TYPES.set(word, `en eterNova se escribe "${here}"`); };

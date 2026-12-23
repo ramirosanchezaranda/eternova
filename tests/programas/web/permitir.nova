@@ -1,0 +1,16 @@
+# Una API que se usa desde otra web. Los pedidos están en tests/nativo.ts.
+usar json de "web"
+
+permitir "http://localhost:5173"
+permitir "https://" + "Mi-Front.com"
+
+atender "GET /p/{id}":
+  devolver json("1")
+
+atender "PUT /p/{id}" con pedido:
+  devolver json("[{largo(pedido.cuerpo)}]")
+
+atender "GET /error":
+  devolver html "{1 / largo("")}"
+
+escuchar 3000

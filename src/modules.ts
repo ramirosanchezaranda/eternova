@@ -153,7 +153,7 @@ function dispatcher(routes: ActionNode[], publishes: boolean, web: Module, sourc
     ]),
     ...(publishes ? ["  si no hay respuesta:", "    cambiar respuesta a _publicado(p, crudo)"] : []),
     // Lo único que acá puede fallar es que borren el archivo justo antes de mandarlo.
-    "  devolver _enviar(respuesta si falta _sin_ruta(métodos, crudo.carpeta), p) si falla _Salida(estado: 404, cabeceras: [], cuerpo: \"\")", ""
+    "  devolver _enviar(respuesta si falta _sin_ruta(métodos, p, crudo), p) si falla _Salida(estado: 404, cabeceras: [], cuerpo: \"\")", ""
   ].join("\n");
   sources.set("servidor", source);
   const { ast, diagnostics } = parse(source, "servidor");

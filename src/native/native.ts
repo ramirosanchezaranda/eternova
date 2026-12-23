@@ -78,7 +78,7 @@ class NativeCompiler {
 
     this.saves = modules.some(m => m.ast.body.some(s => s.kind === "Declare" && s.saved));
     const files = new Map(modules.map(module => [module, { globals: new Scope(), ...splitProgram(module.ast) }]));
-    this.out.push("#[derive(Default)]", "struct G {", "published: T,");
+    this.out.push("#[derive(Default)]", "struct G {", "published: T,", "allowed: L<T>,");
     for (const [module, { globals, main, unready }] of files) {
       for (const [use, target] of module.targets) {
         for (const { name } of use.names) {
@@ -151,7 +151,7 @@ class NativeCompiler {
       `let pairs = |all: Vec<(String, String)>| Rc::new(all.into_iter().map(|(n, v)| ${itemOf("cabeceras")} { ${f("nombre")}: T::new(n), ${f("valor")}: T::new(v) }).collect());`,
       `let files = r.files.into_iter().map(|u| ${itemOf("subidos")} { ${f("campo")}: T::new(u.field), ${f("nombre")}: T::new(u.name), ${f("tipo")}: T::new(u.kind), ${f("tamaño")}: u.size, ${f("temporal")}: T::new(u.path) }).collect();`,
       `let x = ${this.id("a", id)}(g, ${this.type(raw)} { ${f("método")}: T::new(r.method), ${f("destino")}: T::new(r.target), ${f("cabeceras")}: pairs(r.headers), ${f("campos")}: pairs(r.fields), ${f("subidos")}: Rc::new(files),`,
-      `${f("cuerpo")}: T::new(String::from_utf8_lossy(&r.body).into_owned()), ${f("ip")}: T::new(r.ip), ${f("problema")}: r.problem, ${f("carpeta")}: g.published.clone() });`,
+      `${f("cuerpo")}: T::new(String::from_utf8_lossy(&r.body).into_owned()), ${f("ip")}: T::new(r.ip), ${f("problema")}: r.problem, ${f("carpeta")}: g.published.clone(), ${f("permitidas")}: g.allowed.clone() });`,
       `let x: ${this.type(returns)} = x;`,
       `let headers = x.${f("cabeceras")}.iter().map(|h| (h.${f("nombre")}.s().to_string(), h.${f("valor")}.s().to_string())).collect();`,
       `let path = x.${f("archivo")}.s().to_string();`,
@@ -391,6 +391,7 @@ class NativeCompiler {
       case "Expression": this.out.push(`${this.value(s.value, scope)};`); return;
       case "Listen": this.out.push(`let x = ${this.value(s.port, scope)};`, `serve(g, x, ${this.at(s.location)});`); return;
       case "Publish": this.out.push(`g.published = publish(${this.value(s.folder, scope)}, ${this.at(s.location)});`); return;
+      case "Allow": this.out.push(`let x = ${this.value(s.origin, scope)};`, `allow(&mut g.allowed, x, ${this.at(s.location)});`); return;
       case "Action": case "Struct": case "Union": return;
     }
   }

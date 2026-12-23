@@ -44,16 +44,20 @@ impl Piece {
     }
 }
 
-fn rejected(problem: i64) -> Raw {
-    Raw { method: "GET".into(), target: "/".into(), headers: Vec::new(), body: Vec::new(), ip: String::new(), problem, fields: Vec::new(), files: Vec::new(), hold: None }
+/// De un pedido rechazado solo importa de qué web viene: si está permitida, tiene que poder leer el error.
+fn origins(headers: &[(String, String)]) -> Vec<(String, String)> {
+    headers.iter().filter(|(name, _)| name.eq_ignore_ascii_case("origin")).cloned().collect()
+}
+fn rejected(problem: i64, origins: Vec<(String, String)>) -> Raw {
+    Raw { method: "GET".into(), target: "/".into(), headers: origins, body: Vec::new(), ip: String::new(), problem, fields: Vec::new(), files: Vec::new(), hold: None }
 }
 
 /// Si es un formulario con archivos, lo separa y deja los archivos en el disco.
 fn unpack(mut raw: Raw, l: usize) -> Raw {
     let kind = raw.headers.iter().find(|(name, _)| name.eq_ignore_ascii_case("content-type")).map_or("", |(_, v)| v).to_string();
     if raw.problem > 0 || !is_multipart(&kind) { return raw }
-    let Some(parts) = boundary_of(&kind).and_then(|b| parse_form(&raw.body, &b)) else { return rejected(400) };
-    if parts.iter().filter(|p| p.file.is_some()).count() > MAX_FILES { return rejected(413) }
+    let Some(parts) = boundary_of(&kind).and_then(|b| parse_form(&raw.body, &b)) else { return rejected(400, origins(&raw.headers)) };
+    if parts.iter().filter(|p| p.file.is_some()).count() > MAX_FILES { return rejected(413, origins(&raw.headers)) }
     let folder = if parts.iter().any(|p| p.file.is_some()) { new_folder() } else { Ok(std::path::PathBuf::new()) };
     let done = folder.and_then(|folder| {
         for p in parts {
@@ -111,8 +115,9 @@ fn answer(program: &Program, raw: Raw) -> Reply {
     let g = unsafe { &mut **turn };
     let mark = 0u8;
     unsafe { LIMIT = &mark as *const u8 as usize - DEPTH }
+    let from = origins(&raw.headers);
     // Un error corta ese pedido, no el servidor: "fail" ya lo mostró.
-    let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let r = dispatch(g, unpack(raw, program.1)); save(g); r })).unwrap_or_else(|_| { restore(g); dispatch(g, rejected(500)) });
+    let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| { let r = dispatch(g, unpack(raw, program.1)); save(g); r })).unwrap_or_else(|_| { restore(g); dispatch(g, rejected(500, from)) });
     discard();
     flush();
     reply
@@ -161,12 +166,12 @@ fn attend(stream: TcpStream, program: &Program) -> io::Result<()> {
         input.get_mut().until = Instant::now() + Duration::from_secs(5);
         if input.fill_buf()?.is_empty() { return Ok(()) }
         input.get_mut().until = Instant::now() + Duration::from_secs(10);
-        let (raw, keep) = receive(&mut input, &mut out, &ip)?.unwrap_or_else(|problem| (rejected(problem), false));
-        let head = raw.method == "HEAD";
+        let (raw, keep) = receive(&mut input, &mut out, &ip)?.unwrap_or_else(|raw| (raw, false));
+        let (head, from) = (raw.method == "HEAD", origins(&raw.headers));
         let mut reply = answer(program, raw);
         let mut file = reply.piece.as_ref().map(Piece::open).transpose();
         // Borraron el archivo justo antes de mandarlo: todavía se puede contestar otra cosa.
-        if file.is_err() { (reply, file) = (answer(program, rejected(404)), Ok(None)) }
+        if file.is_err() { (reply, file) = (answer(program, rejected(404, from)), Ok(None)) }
         write_reply(&mut out, &reply, file?, head, keep)?;
         if !keep {
             // Termina de leer lo que falte: cerrar de golpe haría que la respuesta no llegue.
@@ -189,42 +194,45 @@ fn read_line(input: &mut Input, left: &mut usize) -> io::Result<Result<Vec<u8>, 
     Ok(Ok(line))
 }
 
-fn receive(input: &mut Input, out: &mut TcpStream, ip: &str) -> io::Result<Result<(Raw, bool), i64>> {
-    macro_rules! line { ($left:expr) => { match read_line(input, $left)? { Ok(l) => l, Err(problem) => return Ok(Err(problem)) } } }
+/// El pedido y si la conexión sigue abierta, o lo que hay que contestar si no sirve.
+fn receive(input: &mut Input, out: &mut TcpStream, ip: &str) -> io::Result<Result<(Raw, bool), Raw>> {
+    let no = |problem| Ok(Err(rejected(problem, Vec::new())));
+    macro_rules! line { ($left:expr) => { match read_line(input, $left)? { Ok(l) => l, Err(problem) => return no(problem) } } }
     let text = |bytes: &[u8]| bytes.iter().map(|b| *b as char).collect::<String>();
     let mut left = MAX_HEAD;
     let mut first = line!(&mut left);
     if first.is_empty() { first = line!(&mut left) }
     let first = text(&first);
     let words: Vec<&str> = first.split(' ').collect();
-    let [method, target, version] = words[..] else { return Ok(Err(400)) };
+    let [method, target, version] = words[..] else { return no(400) };
     let old = version == "HTTP/1.0";
-    if !old && version != "HTTP/1.1" { return Ok(Err(400)) }
-    if method.is_empty() || !method.bytes().all(|b| b.is_ascii_uppercase()) { return Ok(Err(400)) }
-    if !target.starts_with('/') || !target.bytes().all(|b| b > 32 && b < 127) { return Ok(Err(400)) }
+    if !old && version != "HTTP/1.1" { return no(400) }
+    if method.is_empty() || !method.bytes().all(|b| b.is_ascii_uppercase()) { return no(400) }
+    if !target.starts_with('/') || !target.bytes().all(|b| b > 32 && b < 127) { return no(400) }
 
     let mut headers: Vec<(String, String)> = Vec::new();
     loop {
         let line = line!(&mut left);
         if line.is_empty() { break }
-        let Some(colon) = line.iter().position(|b| *b == b':') else { return Ok(Err(400)) };
+        let Some(colon) = line.iter().position(|b| *b == b':') else { return no(400) };
         let (name, value) = (text(&line[..colon]), &line[colon + 1..]);
-        if !is_word(&name) || value.iter().any(|b| (*b < 32 && *b != 9) || *b == 127) { return Ok(Err(400)) }
+        if !is_word(&name) || value.iter().any(|b| (*b < 32 && *b != 9) || *b == 127) { return no(400) }
         headers.push((name, text(value).trim_matches(|c| c == ' ' || c == '\t').to_string()));
     }
+    let no = |problem| Ok(Err(rejected(problem, origins(&headers))));
     let all = |name: &str| headers.iter().filter(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
     let hosts = all("host").len();
-    if hosts > 1 || (hosts == 0 && !old) { return Ok(Err(400)) }
-    if !all("transfer-encoding").is_empty() { return Ok(Err(411)) }
+    if hosts > 1 || (hosts == 0 && !old) { return no(400) }
+    if !all("transfer-encoding").is_empty() { return no(411) }
     let size = match all("content-length")[..] {
         [] => 0,
         [n] if !n.is_empty() && n.len() < 16 && n.bytes().all(|b| b.is_ascii_digit()) => n.parse::<usize>().unwrap_or(usize::MAX),
-        _ => return Ok(Err(400)),
+        _ => return no(400),
     };
     let form = all("content-type").first().is_some_and(|kind| is_multipart(kind));
-    if size > if form { MAX_FORM } else { MAX_BODY } { return Ok(Err(413)) }
+    if size > if form { MAX_FORM } else { MAX_BODY } { return no(413) }
     let hold = if form { Hold::take(size) } else { None };
-    if form && hold.is_none() { return Ok(Err(503)) }
+    if form && hold.is_none() { return no(503) }
     if size > 0 && all("expect").iter().any(|v| v.eq_ignore_ascii_case("100-continue")) { out.write_all(b"HTTP/1.1 100 Continue\r\n\r\n")? }
     let close = all("connection").iter().any(|v| v.split(',').any(|x| x.trim().eq_ignore_ascii_case("close")));
     // Treinta segundos, y uno más por cada 100 KB: una foto grande llega aunque la conexión sea lenta.

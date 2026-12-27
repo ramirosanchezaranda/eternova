@@ -2,111 +2,111 @@
 # Pregunta en Open-Meteo, que no pide clave y es gratis para uso no comercial.
 programa "Clima"
 
-usar Fecha, días_entre, fecha_de_texto, fecha_larga, hora_a_texto, momento_de de "fechas"
-usar pedir de "internet"
-usar de_json de "json"
-usar filtrar de "listas"
-usar pantalla de "pruebas"
-usar argumentos, salir de "sistema"
-usar sin_tildes de "textos"
-usar ahora de "tiempo"
+traigamos Fecha, días_entre, fecha_de_texto, fecha_larga, hora_a_texto y momento_de de "fechas"
+traigamos pedir de "internet"
+traigamos de_json de "json"
+traigamos filtrar de "listas"
+traigamos pantalla de "pruebas"
+traigamos argumentos y salir de "sistema"
+traigamos sin_tildes de "textos"
+traigamos ahora de "tiempo"
 
-fijo LUGARES = "https://geocoding-api.open-meteo.com/v1/search"
-fijo PRONÓSTICO = "https://api.open-meteo.com/v1/forecast"
+creemos un dato LUGARES que vale "https://geocoding-api.open-meteo.com/v1/search" y no cambia
+creemos un dato PRONÓSTICO que vale "https://api.open-meteo.com/v1/forecast" y no cambia
 
 # ---------- lo que se sabe de un lugar ----------
 
-estructura Lugar:
-  nombre: texto
-  latitud: decimal
-  longitud: decimal
+armemos una estructura Lugar que tiene:
+  un nombre (texto)
+  una latitud (decimal)
+  una longitud (decimal)
 
 # Lo que el servicio no sabe queda en nada.
-estructura Día:
-  fecha: Fecha
-  código: opcional entero
-  mínima: opcional decimal
-  máxima: opcional decimal
-  lluvia: opcional entero
+armemos una estructura Día que tiene:
+  una fecha (Fecha)
+  un código (opcional entero)
+  una mínima (opcional decimal)
+  una máxima (opcional decimal)
+  una lluvia (opcional entero)
 
-estructura Pronóstico:
-  código: opcional entero
-  temperatura: opcional decimal
-  desfase: entero  # segundos que hay que sumarle a la hora de Greenwich para tener la de allá
-  días: lista de Día
+armemos una estructura Pronóstico que tiene:
+  un código (opcional entero)
+  una temperatura (opcional decimal)
+  un desfase (entero)  # segundos que hay que sumarle a la hora de Greenwich para tener la de allá
+  unos días (lista de Día)
 
-estructura Copia:
-  cuándo: entero
-  lugar: Lugar
-  pronóstico: Pronóstico
+armemos una estructura Copia que tiene:
+  un cuándo (entero)
+  un lugar (Lugar)
+  un pronóstico (Pronóstico)
 
 # La última respuesta para cada lugar: evita preguntar de más, y es lo que se muestra sin internet.
-dato copias: diccionario de texto a Copia = {} guardado en "clima.json"
+creemos un diccionario de texto a Copia llamado copias, guardado en "clima.json"
 
 # ---------- lo que contesta Open-Meteo ----------
 
 # Los campos se llaman como los manda el servicio. Manda más cosas: acá está lo que se usa.
-estructura Encontrado:
-  name: texto
-  admin1: texto = ""
-  country: texto = ""
-  latitude: decimal
-  longitude: decimal
+armemos una estructura Encontrado que tiene:
+  un name (texto)
+  un admin1 (texto) que empieza en ""
+  un country (texto) que empieza en ""
+  una latitude (decimal)
+  una longitude (decimal)
 
 # Si no encuentra nada, "results" no viene.
-estructura Búsqueda:
-  results: lista de Encontrado = []
+armemos una estructura Búsqueda que tiene:
+  un results (lista de Encontrado) que empieza en []
 
-estructura Actual:
-  temperature_2m: opcional decimal
-  weather_code: opcional entero
+armemos una estructura Actual que tiene:
+  un temperature_2m (opcional decimal)
+  un weather_code (opcional entero)
 
 # Un valor por día, en el mismo orden que "time".
-estructura PorDía:
-  time: lista de texto
-  weather_code: lista de opcional entero
-  temperature_2m_min: lista de opcional decimal
-  temperature_2m_max: lista de opcional decimal
-  precipitation_probability_max: lista de opcional entero
+armemos una estructura PorDía que tiene:
+  un time (lista de texto)
+  un weather_code (lista de opcional entero)
+  un temperature_2m_min (lista de opcional decimal)
+  un temperature_2m_max (lista de opcional decimal)
+  un precipitation_probability_max (lista de opcional entero)
 
-estructura Contestado:
-  utc_offset_seconds: entero
-  current: Actual
-  daily: PorDía
+armemos una estructura Contestado que tiene:
+  un utc_offset_seconds (entero)
+  un current (Actual)
+  un daily (PorDía)
 
-acción clave_de(nombre: texto) devuelve texto:
+armemos una función clave_de que recibe un nombre (texto) y devuelve un texto:
   devolver sin_tildes(minúsculas(recortar(nombre)))
 
 # Queda el primero, que es el más conocido. Con "Córdoba, España", el primero de España.
-acción leer_lugar(json: texto, buscado: texto) devuelve Lugar o falla:
-  fijo partes = separar(buscado, ",")
-  fijo dónde = clave_de(partes[1]) si largo(partes) > 1 si no ""
-  por cada e en (de_json(json) como Búsqueda).results:
+armemos una función leer_lugar que recibe un json (texto) y un buscado (texto) y devuelve un Lugar y puede fallar:
+  creemos un dato partes que vale separar(buscado, ",")
+  creemos un dato dónde que vale clave_de(partes[1]) si largo(partes) > 1 si no ""
+  para cada e de (de_json(json) como Búsqueda).results:
     si contiene(clave_de("{e.admin1} {e.country}"), dónde):
       devolver Lugar(nombre: unir([e.name, e.admin1, e.country].filtrar(con t: t != ""), ", "), latitud: e.latitude, longitud: e.longitude)
-  fallar "no encontré \"{buscado}\""
+  fallemos con "no encontré \"{buscado}\""
 
-acción leer_pronóstico(json: texto) devuelve Pronóstico o falla:
-  fijo r = de_json(json) como Contestado
-  fijo d = r.daily
-  dato días: lista de Día = []
-  por cada i, escrita en d.time:
+armemos una función leer_pronóstico que recibe un json (texto) y devuelve un Pronóstico y puede fallar:
+  creemos un dato r que vale de_json(json) como Contestado
+  creemos un dato d que vale r.daily
+  creemos una lista de Día llamada días
+  para cada i, escrita de d.time:
     si largo(d.weather_code) <= i o largo(d.temperature_2m_min) <= i o largo(d.temperature_2m_max) <= i o largo(d.precipitation_probability_max) <= i:
-      fallar "faltan datos del {escrita}"
-    agregar Día(fecha: fecha_de_texto(escrita), código: d.weather_code[i], mínima: d.temperature_2m_min[i], máxima: d.temperature_2m_max[i], lluvia: d.precipitation_probability_max[i]) a días
+      fallemos con "faltan datos del {escrita}"
+    agreguemos Día(fecha: fecha_de_texto(escrita), código: d.weather_code[i], mínima: d.temperature_2m_min[i], máxima: d.temperature_2m_max[i], lluvia: d.precipitation_probability_max[i]) a días
   devolver Pronóstico(código: r.current.weather_code, temperatura: r.current.temperature_2m, desfase: r.utc_offset_seconds, días: días)
 
-acción preguntarle(dirección: texto, parámetros: diccionario de texto a texto) devuelve texto o falla:
-  fijo r = pedir(dirección, parámetros)
+armemos una función preguntarle que recibe una dirección (texto) y unos parámetros (diccionario de texto a texto) y devuelve un texto y puede fallar:
+  creemos un dato r que vale pedir(dirección, parámetros)
   si r.estado != 200:
-    fallar "el servicio contestó con un error, el {r.estado}"
+    fallemos con "el servicio contestó con un error, el {r.estado}"
   devolver r.cuerpo
 
-acción averiguar(buscado: texto) devuelve Copia o falla:
+armemos una función averiguar que recibe un buscado (texto) y devuelve una Copia y puede fallar:
   # Dónde queda no cambia: si ya se sabe, no se pregunta de nuevo.
-  fijo guardada = copias[clave_de(buscado)]
-  fijo lugar = guardada.lugar si hay guardada si no leer_lugar(preguntarle(LUGARES, {"name": recortar(separar(buscado, ",")[0]), "count": "10", "language": "es", "format": "json"}), buscado)
-  fijo pronóstico = leer_pronóstico(preguntarle(PRONÓSTICO, {
+  creemos un dato guardada que vale copias[clave_de(buscado)]
+  creemos un dato lugar que vale guardada.lugar si hay guardada si no leer_lugar(preguntarle(LUGARES, {"name": recortar(separar(buscado, ",")[0]), "count": "10", "language": "es", "format": "json"}), buscado)
+  creemos un dato pronóstico que vale leer_pronóstico(preguntarle(PRONÓSTICO, {
     "latitude": "{lugar.latitud}",
     "longitude": "{lugar.longitud}",
     "current": "temperature_2m,weather_code",
@@ -117,13 +117,13 @@ acción averiguar(buscado: texto) devuelve Copia o falla:
   devolver Copia(cuándo: ahora(), lugar: lugar, pronóstico: pronóstico)
 
 # Media hora: el servicio no tiene nada más nuevo antes de eso.
-acción está_vigente(guardado: entero, momento: entero) devuelve booleano:
+armemos una función está_vigente que recibe un guardado (entero) y un momento (entero) y devuelve un booleano:
   devolver momento >= guardado y momento - guardado < 1800
 
 # ---------- lo que se muestra ----------
 
 # Los códigos son los de la Organización Meteorológica Mundial.
-acción describir(código: entero) devuelve texto:
+armemos una función describir que recibe un código (entero) y devuelve un texto:
   según código:
     caso 0:
       devolver "despejado"
@@ -162,11 +162,11 @@ acción describir(código: entero) devuelve texto:
     si no:
       devolver "sin datos"
 
-acción grados(temperatura: opcional decimal) devuelve texto:
+armemos una función grados que recibe una temperatura (opcional decimal) y devuelve un texto:
   devolver "{redondear(temperatura)}°" si hay temperatura si no "?"
 
 # "allá" es la hora de ese lugar: cuando acá es de noche, en Japón ya puede ser mañana.
-acción nombre_del_día(f: Fecha, allá: entero) devuelve texto:
+armemos una función nombre_del_día que recibe un f (Fecha) y una allá (entero) y devuelve un texto:
   según días_entre(Fecha(año: 1970, mes: 1, día: 1), f) - cociente(allá, 86400):
     caso 0:
       devolver "Hoy"
@@ -175,52 +175,52 @@ acción nombre_del_día(f: Fecha, allá: entero) devuelve texto:
     si no:
       devolver "El {fecha_larga(f)}"
 
-acción texto_de(c: Copia, momento: entero) devuelve texto:
-  fijo p = c.pronóstico
-  dato líneas = [c.lugar.nombre, ""]
+armemos una función texto_de que recibe un c (Copia) y un momento (entero) y devuelve un texto:
+  creemos un dato p que vale c.pronóstico
+  creemos un dato líneas que empieza en [c.lugar.nombre, ""]
   si está_vigente(c.cuándo, momento):
-    agregar "Ahora: {grados(p.temperatura)}, {describir(p.código si falta -1)}." a líneas
-  por cada d en p.días:
-    fijo lluvia = " Probabilidad de lluvia: {d.lluvia}%." si hay d.lluvia si no ""
-    agregar "{nombre_del_día(d.fecha, momento + p.desfase)}: de {grados(d.mínima)} a {grados(d.máxima)}, {describir(d.código si falta -1)}.{lluvia}" a líneas
-  agregar "" a líneas
-  agregar "Datos de Open-Meteo.com (CC BY 4.0)" a líneas
+    agreguemos "Ahora: {grados(p.temperatura)}, {describir(p.código si falta -1)}." a líneas
+  para cada d de p.días:
+    creemos un dato lluvia que vale " Probabilidad de lluvia: {d.lluvia}%." si hay d.lluvia si no ""
+    agreguemos "{nombre_del_día(d.fecha, momento + p.desfase)}: de {grados(d.mínima)} a {grados(d.máxima)}, {describir(d.código si falta -1)}.{lluvia}" a líneas
+  agreguemos "" a líneas
+  agreguemos "Datos de Open-Meteo.com (CC BY 4.0)" a líneas
   devolver unir(líneas, "\n")
 
 # ---------- el programa ----------
 
-acción mostrar_clima(buscado: texto):
+armemos una función mostrar_clima que recibe un buscado (texto):
   si buscado == "":
-    mostrar "¿De qué lugar? Por ejemplo: eternova clima.nova \"Buenos Aires\""
+    mostremos "¿De qué lugar? Por ejemplo: eternova clima.nova \"Buenos Aires\""
     salir(1)
-  fijo clave = clave_de(buscado)
-  fijo guardada = copias[clave]
+  creemos un dato clave que vale clave_de(buscado)
+  creemos un dato guardada que vale copias[clave]
   si no hay guardada o no está_vigente(guardada.cuándo, ahora()):
-    intentar:
-      cambiar copias[clave] a averiguar(buscado)
-    si falla motivo:
-      mostrar "No se pudo saber: {motivo}."
+    intentemos:
+      cambiemos copias[clave] a averiguar(buscado)
+    si falla por un motivo:
+      mostremos "No se pudo saber: {motivo}."
       si no hay guardada:
         salir(1)
-      fijo m = momento_de(guardada.cuándo)
-      mostrar "Esto es del {fecha_larga(m.fecha)} a las {hora_a_texto(m)}."
-      mostrar ""
-  fijo copia = copias[clave]
+      creemos un dato m que vale momento_de(guardada.cuándo)
+      mostremos "Esto es del {fecha_larga(m.fecha)} a las {hora_a_texto(m)}."
+      mostremos ""
+  creemos un dato copia que vale copias[clave]
   si hay copia:
-    mostrar texto_de(copia, ahora())
+    mostremos texto_de(copia, ahora())
 
 mostrar_clima(recortar(unir(argumentos(), " ")))
 
 # ---------- pruebas ----------
 
 # Lo que contesta el servicio, recortado.
-fijo _lugares = texto:
+creemos un dato _lugares que vale texto:
   \{"results": [
     \{"id": 3860259, "name": "Córdoba", "latitude": -31.40648, "longitude": -64.18853, "elevation": 378, "timezone": "America/Argentina/Cordoba", "country": "Argentina", "admin1": "Provincia de Córdoba"},
     \{"id": 2519240, "name": "Córdoba", "latitude": 37.89155, "longitude": -4.77275, "elevation": 106, "timezone": "Europe/Madrid", "country": "España", "admin1": "Andalucía"}
   ], "generationtime_ms": 0.6}
 
-fijo _pronóstico = texto:
+creemos un dato _pronóstico que vale texto:
   \{"latitude": -31.5, "longitude": -64.25, "utc_offset_seconds": -10800, "timezone": "America/Argentina/Cordoba",
     "current_units": \{"temperature_2m": "°C"},
     "current": \{"time": "2026-12-27T13:45", "interval": 900, "temperature_2m": 30.6, "weather_code": 1},
@@ -228,7 +228,7 @@ fijo _pronóstico = texto:
       "temperature_2m_max": [33.4, 27.5], "temperature_2m_min": [18.5, 19.2], "precipitation_probability_max": [10, null]}}
 
 # 1798390500 es el 27/12/2026 a las 16:55 de Greenwich.
-fijo _guardado = texto:
+creemos un dato _guardado que vale texto:
   \{"cordoba": \{
     "cuándo": 1798390500,
     "lugar": \{"nombre": "Córdoba, Argentina", "latitud": -31.40648, "longitud": -64.18853},
@@ -238,8 +238,8 @@ fijo _guardado = texto:
     ]}
   }}
 
-prueba "pregunta, muestra y guarda" con argumentos ["Córdoba"], momento "2026-12-27 16:55", internet {LUGARES: _lugares, PRONÓSTICO: _pronóstico}:
-  comprobar pantalla() == texto:
+armemos una prueba "pregunta, muestra y guarda" con argumentos ["Córdoba"], momento "2026-12-27 16:55", internet {LUGARES: _lugares, PRONÓSTICO: _pronóstico}:
+  comprobemos que pantalla() == texto:
     Córdoba, Provincia de Córdoba, Argentina
 
     Ahora: 31°, casi despejado.
@@ -247,10 +247,10 @@ prueba "pregunta, muestra y guarda" con argumentos ["Córdoba"], momento "2026-1
     Mañana: de 19° a 28°, tormenta.
 
     Datos de Open-Meteo.com (CC BY 4.0)
-  comprobar hay copias["cordoba"]
+  comprobemos que hay copias["cordoba"]
 
-prueba "lo guardado sirve media hora: no pregunta de nuevo" con argumentos ["cordoba"], archivos {"clima.json": _guardado}, momento "2026-12-27 17:24":
-  comprobar pantalla() == texto:
+armemos una prueba "lo guardado sirve media hora: no pregunta de nuevo" con argumentos ["cordoba"], archivos {"clima.json": _guardado}, momento "2026-12-27 17:24":
+  comprobemos que pantalla() == texto:
     Córdoba, Argentina
 
     Ahora: 31°, despejado.
@@ -258,11 +258,11 @@ prueba "lo guardado sirve media hora: no pregunta de nuevo" con argumentos ["cor
     Mañana: de 19° a 27°, lluvia. Probabilidad de lluvia: 90%.
 
     Datos de Open-Meteo.com (CC BY 4.0)
-  comprobar está_vigente(1000, 2799) y no está_vigente(1000, 2800)
-  comprobar no está_vigente(1000, 999)
+  comprobemos que está_vigente(1000, 2799) y no está_vigente(1000, 2800)
+  comprobemos que no está_vigente(1000, 999)
 
-prueba "sin internet, muestra lo último y de cuándo es" con argumentos ["Córdoba"], archivos {"clima.json": _guardado}, momento "2026-12-28 12:00":
-  comprobar pantalla() == texto:
+armemos una prueba "sin internet, muestra lo último y de cuándo es" con argumentos ["Córdoba"], archivos {"clima.json": _guardado}, momento "2026-12-28 12:00":
+  comprobemos que pantalla() == texto:
     No se pudo saber: no se pudo conectar con api.open-meteo.com.
     Esto es del domingo 27 de diciembre de 2026 a las 16:55.
 
@@ -273,35 +273,35 @@ prueba "sin internet, muestra lo último y de cuándo es" con argumentos ["Córd
 
     Datos de Open-Meteo.com (CC BY 4.0)
 
-prueba "sin internet y sin nada guardado, lo dice" con argumentos ["Córdoba"]:
-  comprobar pantalla() == "No se pudo saber: no se pudo conectar con geocoding-api.open-meteo.com."
-  comprobar largo(copias) == 0
+armemos una prueba "sin internet y sin nada guardado, lo dice" con argumentos ["Córdoba"]:
+  comprobemos que pantalla() == "No se pudo saber: no se pudo conectar con geocoding-api.open-meteo.com."
+  comprobemos que largo(copias) == 0
 
-prueba "un lugar que no existe" con argumentos ["Xyzzy"], internet {LUGARES: "\{\"generationtime_ms\": 0.08}"}:
-  comprobar pantalla() == "No se pudo saber: no encontré \"Xyzzy\"."
+armemos una prueba "un lugar que no existe" con argumentos ["Xyzzy"], internet {LUGARES: "\{\"generationtime_ms\": 0.08}"}:
+  comprobemos que pantalla() == "No se pudo saber: no encontré \"Xyzzy\"."
 
-prueba "sin decir el lugar, explica cómo se usa":
-  comprobar pantalla() == "¿De qué lugar? Por ejemplo: eternova clima.nova \"Buenos Aires\""
+armemos una prueba "sin decir el lugar, explica cómo se usa":
+  comprobemos que pantalla() == "¿De qué lugar? Por ejemplo: eternova clima.nova \"Buenos Aires\""
 
-prueba "si el servicio contesta con un error" con argumentos ["Córdoba"], internet {LUGARES: "HTTP/1.1 429 Too Many Requests\n\n\{\"error\": true}"}:
-  comprobar pantalla() == "No se pudo saber: el servicio contestó con un error, el 429."
+armemos una prueba "si el servicio contesta con un error" con argumentos ["Córdoba"], internet {LUGARES: "HTTP/1.1 429 Too Many Requests\n\n\{\"error\": true}"}:
+  comprobemos que pantalla() == "No se pudo saber: el servicio contestó con un error, el 429."
 
-prueba "el país va después de la coma":
-  comprobar leer_lugar(_lugares, "Córdoba").longitud == -64.18853
-  comprobar leer_lugar(_lugares, "Córdoba, espana").nombre == "Córdoba, Andalucía, España"
-  comprobar falla leer_lugar(_lugares, "Córdoba, Francia") con "no encontré \"Córdoba, Francia\""
+armemos una prueba "el país va después de la coma":
+  comprobemos que leer_lugar(_lugares, "Córdoba").longitud == -64.18853
+  comprobemos que leer_lugar(_lugares, "Córdoba, espana").nombre == "Córdoba, Andalucía, España"
+  comprobemos que falla leer_lugar(_lugares, "Córdoba, Francia") con "no encontré \"Córdoba, Francia\""
 
-prueba "un pronóstico con otra forma no se acepta":
-  comprobar falla leer_pronóstico("<html>")
-  comprobar falla leer_pronóstico(_lugares) con "falta \"utc_offset_seconds\""
-  comprobar falla leer_pronóstico(reemplazar(_pronóstico, "[2, 95]", "[2]")) con "faltan datos del 2026-12-28"
+armemos una prueba "un pronóstico con otra forma no se acepta":
+  comprobemos que falla leer_pronóstico("<html>")
+  comprobemos que falla leer_pronóstico(_lugares) con "falta \"utc_offset_seconds\""
+  comprobemos que falla leer_pronóstico(reemplazar(_pronóstico, "[2, 95]", "[2]")) con "faltan datos del 2026-12-28"
 
-prueba "el día es el de allá":
-  fijo f = Fecha(año: 2026, mes: 12, día: 28)
-  fijo medianoche = 1798416000  # las 0:00 del 28 en Greenwich
-  comprobar nombre_del_día(f, medianoche - 3 * 3600) == "Mañana"
-  comprobar nombre_del_día(f, medianoche + 9 * 3600) == "Hoy"
+armemos una prueba "el día es el de allá":
+  creemos un dato f que vale Fecha(año: 2026, mes: 12, día: 28)
+  creemos un dato medianoche que vale 1798416000 y no cambia  # las 0:00 del 28 en Greenwich
+  comprobemos que nombre_del_día(f, medianoche - 3 * 3600) == "Mañana"
+  comprobemos que nombre_del_día(f, medianoche + 9 * 3600) == "Hoy"
 
-prueba "un código que no está en la lista":
-  comprobar describir(4) == "sin datos" y describir(-1) == "sin datos"
-  comprobar describir(99) == "tormenta con granizo"
+armemos una prueba "un código que no está en la lista":
+  comprobemos que describir(4) == "sin datos" y describir(-1) == "sin datos"
+  comprobemos que describir(99) == "tormenta con granizo"

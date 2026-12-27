@@ -109,7 +109,7 @@ const indentation = indentService.of((context, position) => {
   const before = text.slice(0, position - from);
   const own = before.match(/^ */)![0].length;
   if (/:\s*(#.*)?$/.test(before) && !/^\s*#/.test(before)) return own + 2;
-  return /^\s*(devolver|cortar|seguir|fallar)(?![\p{L}\p{Nd}_])/u.test(before) && !/[([{,]\s*$/.test(before) ? Math.max(own - 2, 0) : own;
+  return /^\s*(devolver|devolvamos|respondamos|cortar|cortemos|seguir|sigamos|fallar|fallemos)(?![\p{L}\p{Nd}_])/u.test(before) && !/[([{,]\s*$/.test(before) ? Math.max(own - 2, 0) : own;
 });
 
 export interface Editor {

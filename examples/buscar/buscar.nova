@@ -1,174 +1,174 @@
 # Busca un texto en todos los archivos de una carpeta: eternova buscar.nova carpeta "texto"
 programa "Buscar"
 
-usar es_archivo, es_carpeta, es_enlace, existe, leer_archivo, listar_carpeta de "archivos"
-usar convertir, posición, tramo de "listas"
-usar pantalla de "pruebas"
-usar argumentos, salir de "sistema"
-usar sin_tildes de "textos"
+traigamos es_archivo, es_carpeta, es_enlace, existe, leer_archivo y listar_carpeta de "archivos"
+traigamos convertir, posición y tramo de "listas"
+traigamos pantalla de "pruebas"
+traigamos argumentos y salir de "sistema"
+traigamos sin_tildes de "textos"
 
-fijo USO = "Se usa así: eternova buscar.nova carpeta \"texto\" [--sin-tildes]"
-fijo ANCHO = 200  # letras que se muestran de cada línea
+creemos un dato USO que vale "Se usa así: eternova buscar.nova carpeta \"texto\" [--sin-tildes]" y no cambia
+creemos un dato ANCHO que vale 200 y no cambia  # letras que se muestran de cada línea
 
-estructura Opciones:
-  carpeta: texto
-  qué: texto
-  parecido: booleano = falso  # sin mirar tildes ni mayúsculas
+armemos una estructura Opciones que tiene:
+  una carpeta (texto)
+  un qué (texto)
+  un parecido (booleano) que empieza en falso  # sin mirar tildes ni mayúsculas
 
-estructura Hallazgo:
-  línea: entero
-  contenido: texto
+armemos una estructura Hallazgo que tiene:
+  una línea (entero)
+  un contenido (texto)
 
-estructura Cuenta:
-  líneas: entero = 0
-  archivos: entero = 0
-  salteados: entero = 0
+armemos una estructura Cuenta que tiene:
+  unas líneas (entero) que empieza en 0
+  unos archivos (entero) que empieza en 0
+  unos salteados (entero) que empieza en 0
 
-dato cuenta = Cuenta()
+creemos un dato cuenta que empieza en Cuenta()
 
 # Después de "--" todo se toma tal cual: así se puede buscar algo que empieza con dos guiones.
-acción leer_opciones(escritas: lista de texto) devuelve Opciones o falla:
-  dato sueltas: lista de texto = []
-  dato parecido = falso
-  dato textual = falso
-  por cada e en escritas:
+armemos una función leer_opciones que recibe unas escritas (lista de texto) y devuelve una Opciones y puede fallar:
+  creemos una lista de textos llamada sueltas
+  creemos un dato parecido que empieza en falso
+  creemos un dato textual que empieza en falso
+  para cada e de escritas:
     si textual o no empieza_con(e, "--"):
-      agregar e a sueltas
+      agreguemos e a sueltas
     si no si e == "--":
-      cambiar textual a verdadero
+      cambiemos textual a verdadero
     si no si e == "--sin-tildes":
-      cambiar parecido a verdadero
+      cambiemos parecido a verdadero
     si no:
-      fallar "No conozco la opción {e}"
+      fallemos con "No conozco la opción {e}"
   si largo(sueltas) == 0:
-    fallar "Falta decir en qué carpeta y qué texto"
+    fallemos con "Falta decir en qué carpeta y qué texto"
   si largo(sueltas) == 1 o sueltas[1] == "":
-    fallar "Falta decir qué texto buscar"
+    fallemos con "Falta decir qué texto buscar"
   si largo(sueltas) > 2:
-    fallar "Sobra \"{sueltas[2]}\": un texto con espacios va entre comillas"
+    fallemos con "Sobra \"{sueltas[2]}\": un texto con espacios va entre comillas"
   si no existe(sueltas[0]):
-    fallar "No existe \"{sueltas[0]}\""
+    fallemos con "No existe \"{sueltas[0]}\""
   devolver Opciones(carpeta: sueltas[0], qué: sueltas[1], parecido: parecido)
 
-acción simple(t: texto) devuelve texto:
+armemos una función simple que recibe un t (texto) y devuelve un texto:
   devolver sin_tildes(minúsculas(t))
 
 # Una línea muy larga se corta alrededor de lo encontrado, para que siempre se vea.
-acción recorte(línea: texto, dónde: entero) devuelve texto:
+armemos una función recorte que recibe una línea (texto) y un dónde (entero) y devuelve un texto:
   si largo(línea) <= ANCHO:
     devolver recortar(línea)
-  fijo desde = dónde - cociente(ANCHO, 4) si dónde > cociente(ANCHO, 4) si no 0
-  fijo hasta = desde + ANCHO
+  creemos un dato desde que vale dónde - cociente(ANCHO, 4) si dónde > cociente(ANCHO, 4) si no 0
+  creemos un dato hasta que vale desde + ANCHO
   devolver ("…" si desde > 0 si no "") + recortar(tramo(línea, desde, hasta)) + ("…" si hasta < largo(línea) si no "")
 
-acción buscar_en(contenido: texto, qué: texto, parecido: booleano) devuelve lista de Hallazgo:
-  dato r: lista de Hallazgo = []
-  fijo buscado = simple(qué) si parecido si no qué
-  fijo mirado = simple(contenido) si parecido si no contenido
+armemos una función buscar_en que recibe un contenido (texto), un qué (texto) y un parecido (booleano) y devuelve una lista de Hallazgo:
+  creemos una lista de Hallazgo llamada r
+  creemos un dato buscado que vale simple(qué) si parecido si no qué
+  creemos un dato mirado que vale simple(contenido) si parecido si no contenido
   # En la mayoría de los archivos no está: mirar primero el texto entero ahorra separarlo en líneas.
   si contiene(mirado, buscado):
-    fijo líneas = separar(contenido, "\n")
-    por cada i, línea en separar(mirado, "\n"):
-      fijo dónde = posición(línea, buscado)
+    creemos un dato líneas que vale separar(contenido, "\n")
+    para cada i, línea de separar(mirado, "\n"):
+      creemos un dato dónde que vale posición(línea, buscado)
       si hay dónde:
-        agregar Hallazgo(línea: i + 1, contenido: recorte(líneas[i], dónde)) a r
+        agreguemos Hallazgo(línea: i + 1, contenido: recorte(líneas[i], dónde)) a r
   devolver r
 
-acción ruta_de(carpeta: texto, nombre: texto) devuelve texto:
+armemos una función ruta_de que recibe una carpeta (texto) y un nombre (texto) y devuelve un texto:
   si carpeta == ".":
     devolver nombre
   devolver "{carpeta}{"" si termina_con(carpeta, "/") si no "/"}{nombre}"
 
 # Lo que no se puede leer se saltea y se cuenta: una foto, un programa, una carpeta sin permiso.
-acción recorrer(ruta: texto, opciones: Opciones):
-  intentar:
+armemos una función recorrer que recibe una ruta (texto) y una opciones (Opciones):
+  intentemos:
     si es_carpeta(ruta):
-      por cada nombre en listar_carpeta(ruta):
-        fijo adentro = ruta_de(ruta, nombre)
+      para cada nombre de listar_carpeta(ruta):
+        creemos un dato adentro que vale ruta_de(ruta, nombre)
         # Los enlaces no se siguen: uno que apunta más arriba daría vueltas para siempre.
         si no empieza_con(nombre, ".") y nombre != "node_modules" y no es_enlace(adentro):
           recorrer(adentro, opciones)
       devolver
     si no es_archivo(ruta):
-      fallar "no es un archivo común"
-    fijo hallazgos = buscar_en(leer_archivo(ruta), opciones.qué, opciones.parecido)
-    por cada h en hallazgos:
-      mostrar "{ruta}:{h.línea}: {h.contenido}"
+      fallemos con "no es un archivo común"
+    creemos un dato hallazgos que vale buscar_en(leer_archivo(ruta), opciones.qué, opciones.parecido)
+    para cada h de hallazgos:
+      mostremos "{ruta}:{h.línea}: {h.contenido}"
     si largo(hallazgos) > 0:
-      cambiar cuenta.archivos a cuenta.archivos + 1
-      cambiar cuenta.líneas a cuenta.líneas + largo(hallazgos)
+      sumemos 1 a cuenta.archivos
+      sumemos largo(hallazgos) a cuenta.líneas
   si falla:
-    cambiar cuenta.salteados a cuenta.salteados + 1
+    sumemos 1 a cuenta.salteados
 
-acción cantidad(n: entero, uno: texto, varios: texto) devuelve texto:
+armemos una función cantidad que recibe un n (entero), un uno (texto) y unos varios (texto) y devuelve un texto:
   devolver "{n} {uno si n == 1 si no varios}"
 
 # Termina con 0 si encontró algo, 1 si no, y 2 si algo está mal escrito, como los otros buscadores.
-acción buscar(escritas: lista de texto) devuelve entero:
-  intentar:
-    fijo opciones = leer_opciones(escritas)
+armemos una función buscar que recibe unas escritas (lista de texto) y devuelve un entero:
+  intentemos:
+    creemos un dato opciones que vale leer_opciones(escritas)
     recorrer(opciones.carpeta, opciones)
-  si falla motivo:
-    mostrar "{motivo}."
-    mostrar USO
+  si falla por un motivo:
+    mostremos "{motivo}."
+    mostremos USO
     devolver 2
   si cuenta.líneas == 0:
-    mostrar "No está en ningún archivo."
+    mostremos "No está en ningún archivo."
   si no:
-    mostrar ""
-    mostrar "{cantidad(cuenta.líneas, "línea", "líneas")} en {cantidad(cuenta.archivos, "archivo", "archivos")}."
+    mostremos ""
+    mostremos "{cantidad(cuenta.líneas, "línea", "líneas")} en {cantidad(cuenta.archivos, "archivo", "archivos")}."
   si cuenta.salteados > 0:
-    mostrar cantidad(cuenta.salteados, "archivo salteado: no es de texto, o no se puede leer.", "archivos salteados: no son de texto, o no se pueden leer.")
+    mostremos cantidad(cuenta.salteados, "archivo salteado: no es de texto, o no se puede leer.", "archivos salteados: no son de texto, o no se pueden leer.")
   devolver 0 si cuenta.líneas > 0 si no 1
 
 salir(buscar(argumentos()))
 
 # ---------- pruebas ----------
 
-prueba "la primera línea y la última, con y sin salto al final":
-  comprobar buscar_en("pan\nleche\nmás pan", "pan", falso) == [Hallazgo(línea: 1, contenido: "pan"), Hallazgo(línea: 3, contenido: "más pan")]
-  comprobar buscar_en("leche\npan\n", "pan", falso) == [Hallazgo(línea: 2, contenido: "pan")]
-  comprobar buscar_en("", "pan", falso) == []
+armemos una prueba "la primera línea y la última, con y sin salto al final":
+  comprobemos que buscar_en("pan\nleche\nmás pan", "pan", falso) == [Hallazgo(línea: 1, contenido: "pan"), Hallazgo(línea: 3, contenido: "más pan")]
+  comprobemos que buscar_en("leche\npan\n", "pan", falso) == [Hallazgo(línea: 2, contenido: "pan")]
+  comprobemos que buscar_en("", "pan", falso) == []
 
-prueba "sin tildes ni mayúsculas":
-  comprobar largo(buscar_en("Una acción", "ACCION", verdadero)) == 1
-  comprobar largo(buscar_en("Una accion", "ACCIÓN", verdadero)) == 1
-  comprobar buscar_en("Una acción", "ACCION", falso) == []
+armemos una prueba "sin tildes ni mayúsculas":
+  comprobemos que largo(buscar_en("Una acción", "ACCION", verdadero)) == 1
+  comprobemos que largo(buscar_en("Una accion", "ACCIÓN", verdadero)) == 1
+  comprobemos que buscar_en("Una acción", "ACCION", falso) == []
 
-prueba "una línea muy larga se corta alrededor de lo encontrado":
-  fijo relleno = unir([1, 2, 3, 4, 5].convertir(con _: "relleno, y más relleno, y otra vez relleno, y ya está; "), "")
-  comprobar largo(recorte(relleno, 0)) <= ANCHO + 1
-  fijo h = buscar_en(relleno + "ACÁ" + relleno, "ACÁ", falso)[0]
-  comprobar contiene(h.contenido, "ACÁ") y empieza_con(h.contenido, "…") y termina_con(h.contenido, "…")
+armemos una prueba "una línea muy larga se corta alrededor de lo encontrado":
+  creemos un dato relleno que vale unir([1, 2, 3, 4, 5].convertir(con _: "relleno, y más relleno, y otra vez relleno, y ya está; "), "")
+  comprobemos que largo(recorte(relleno, 0)) <= ANCHO + 1
+  creemos un dato h que vale buscar_en(relleno + "ACÁ" + relleno, "ACÁ", falso)[0]
+  comprobemos que contiene(h.contenido, "ACÁ") y empieza_con(h.contenido, "…") y termina_con(h.contenido, "…")
 
-prueba "lo que se escribe en la terminal":
-  comprobar falla leer_opciones(["."]) con "Falta decir qué texto buscar"
-  comprobar falla leer_opciones([".", ""]) con "Falta decir qué texto buscar"
-  comprobar falla leer_opciones([".", "dos", "palabras"]) con "Sobra \"palabras\": un texto con espacios va entre comillas"
-  comprobar falla leer_opciones([".", "a", "--todo"]) con "No conozco la opción --todo"
-  comprobar falla leer_opciones(["no-está", "a"]) con "No existe \"no-está\""
-  comprobar leer_opciones(["--sin-tildes", ".", "a"]) == Opciones(carpeta: ".", qué: "a", parecido: verdadero)
-  comprobar leer_opciones([".", "--", "--sin-tildes"]) == Opciones(carpeta: ".", qué: "--sin-tildes")
+armemos una prueba "lo que se escribe en la terminal":
+  comprobemos que falla leer_opciones(["."]) con "Falta decir qué texto buscar"
+  comprobemos que falla leer_opciones([".", ""]) con "Falta decir qué texto buscar"
+  comprobemos que falla leer_opciones([".", "dos", "palabras"]) con "Sobra \"palabras\": un texto con espacios va entre comillas"
+  comprobemos que falla leer_opciones([".", "a", "--todo"]) con "No conozco la opción --todo"
+  comprobemos que falla leer_opciones(["no-está", "a"]) con "No existe \"no-está\""
+  comprobemos que leer_opciones(["--sin-tildes", ".", "a"]) == Opciones(carpeta: ".", qué: "a", parecido: verdadero)
+  comprobemos que leer_opciones([".", "--", "--sin-tildes"]) == Opciones(carpeta: ".", qué: "--sin-tildes")
 
-prueba "entra en las subcarpetas, siempre en el mismo orden" con argumentos ["src", "hola"], archivos {
+armemos una prueba "entra en las subcarpetas, siempre en el mismo orden" con argumentos ["src", "hola"], archivos {
   "src/b.txt": "hola",
   "src/a/z.txt": "nada\r\n\tchau, hola\r\n",
   "src/.git/config": "hola",
   "src/node_modules/x/x.js": "hola",
   "afuera.txt": "hola",
 }:
-  comprobar pantalla() == texto:
+  comprobemos que pantalla() == texto:
     src/a/z.txt:2: chau, hola
     src/b.txt:1: hola
 
     2 líneas en 2 archivos.
 
-prueba "la carpeta donde estoy, o un archivo solo" con argumentos [".", "hola"], archivos {"a.txt": "hola", "b/c.txt": "hola"}:
-  comprobar contiene(pantalla(), "\nb/c.txt:1: hola\n")
-  comprobar buscar(["b/c.txt", "hola"]) == 0
+armemos una prueba "la carpeta donde estoy, o un archivo solo" con argumentos [".", "hola"], archivos {"a.txt": "hola", "b/c.txt": "hola"}:
+  comprobemos que contiene(pantalla(), "\nb/c.txt:1: hola\n")
+  comprobemos que buscar(["b/c.txt", "hola"]) == 0
 
-prueba "si no está, lo dice" con argumentos ["a.txt", "hola"], archivos {"a.txt": "chau"}:
-  comprobar pantalla() == "No está en ningún archivo."
+armemos una prueba "si no está, lo dice" con argumentos ["a.txt", "hola"], archivos {"a.txt": "chau"}:
+  comprobemos que pantalla() == "No está en ningún archivo."
 
-prueba "si falta algo, explica cómo se usa":
-  comprobar pantalla() == "Falta decir en qué carpeta y qué texto.\n" + USO
+armemos una prueba "si falta algo, explica cómo se usa":
+  comprobemos que pantalla() == "Falta decir en qué carpeta y qué texto.\n" + USO

@@ -1,70 +1,70 @@
 # Las cuentas y las sesiones abiertas. Quedan guardadas: cerrar el programa no saca a nadie.
 # Quien robe esos archivos no puede entrar con lo que encuentre: no tienen las claves ni los códigos.
 
-usar Pedido de "web"
-usar cifrar_clave, clave_coincide, código_secreto, huella de "seguridad"
-usar ahora de "tiempo"
-usar Intentos, está_bloqueado, decidir_ingreso de "reglas.nova"
+traigamos Pedido de "web"
+traigamos cifrar_clave, clave_coincide, código_secreto y huella de "seguridad"
+traigamos ahora de "tiempo"
+traigamos Intentos, está_bloqueado y decidir_ingreso de "reglas.nova"
 
-fijo duración = 3600
+creemos un dato duración que vale 3600 y no cambia
 
-estructura Sesión:
-  correo: texto
-  vence: entero
+armemos una estructura Sesión que tiene:
+  un correo (texto)
+  un vence (entero)
 
 # De cada correo, su clave cifrada. De cada sesión, la huella de su código.
-dato claves: diccionario de texto a texto = {} guardado en "cuentas.json"
-dato sesiones: diccionario de texto a Sesión = {} guardado en "sesiones.json"
-dato intentos: diccionario de texto a Intentos = {}
+creemos un diccionario de texto a texto llamado claves, guardado en "cuentas.json"
+creemos un diccionario de texto a Sesión llamado sesiones, guardado en "sesiones.json"
+creemos un diccionario de texto a Intentos llamado intentos
 
 # Se compara contra esta cuando el correo no existe. Si no, responder más rápido
 # delataría qué correos tienen cuenta.
-fijo clave_de_nadie = cifrar_clave(código_secreto())
+creemos un dato clave_de_nadie que vale cifrar_clave(código_secreto())
 
 # Las dos devuelven el código de la sesión nueva, o fallan con el motivo.
-acción crear_cuenta(correo: texto, clave: texto) devuelve texto o falla:
+armemos una función crear_cuenta que recibe un correo (texto) y una clave (texto) y devuelve un texto y puede fallar:
   si largo(clave) < 10:
-    fallar "La contraseña tiene que tener al menos 10 caracteres"
+    fallemos con "La contraseña tiene que tener al menos 10 caracteres"
   si contiene(claves, correo):
-    fallar "Ya hay una cuenta con ese correo"
-  cambiar claves[correo] a cifrar_clave(clave)
+    fallemos con "Ya hay una cuenta con ese correo"
+  cambiemos claves[correo] a cifrar_clave(clave)
   devolver abrir_sesión(correo)
 
-acción ingresar(correo: texto, clave: texto, ip: texto) devuelve texto o falla:
+armemos una función ingresar que recibe un correo (texto), una clave (texto) y un ip (texto) y devuelve un texto y puede fallar:
   limpiar()
-  fijo persona = "{ip} {correo}"
-  fijo previos = intentos[persona] si falta Intentos(fallos: 0, hasta: 0)
-  dato correcta = falso
+  creemos un dato persona que vale "{ip} {correo}" y no cambia
+  creemos un dato previos que vale intentos[persona] si falta Intentos(fallos: 0, hasta: 0)
+  creemos un dato correcta que empieza en falso
   si no está_bloqueado(previos, ahora()):
-    cambiar correcta a clave_coincide(clave, claves[correo] si falta clave_de_nadie) y contiene(claves, correo)
-  fijo decisión = decidir_ingreso(previos, correcta, ahora())
+    cambiemos correcta a clave_coincide(clave, claves[correo] si falta clave_de_nadie) y contiene(claves, correo)
+  creemos un dato decisión que vale decidir_ingreso(previos, correcta, ahora())
   si no decisión.permitido:
-    cambiar intentos[persona] a decisión.intentos
-    fallar decisión.mensaje
-  quitar intentos[persona]
+    cambiemos intentos[persona] a decisión.intentos
+    fallemos con decisión.mensaje
+  quitemos intentos[persona]
   devolver abrir_sesión(correo)
 
-acción abrir_sesión(correo: texto) devuelve texto:
-  fijo código = código_secreto()
-  cambiar sesiones[huella(código)] a Sesión(correo: correo, vence: ahora() + duración)
+armemos una función abrir_sesión que recibe un correo (texto) y devuelve un texto:
+  creemos un dato código que vale código_secreto()
+  cambiemos sesiones[huella(código)] a Sesión(correo: correo, vence: ahora() + duración)
   devolver código
 
 # El correo de quien hizo el pedido, o nada si no ingresó.
-acción usuario_de(pedido: Pedido) devuelve opcional texto:
-  fijo código = pedido.cookies["sesion"]
+armemos una función usuario_de que recibe un pedido (Pedido) y devuelve un opcional texto:
+  creemos un dato código que vale pedido.cookies["sesion"]
   si no hay código:
     devolver nada
-  fijo sesión = sesiones[huella(código)]
+  creemos un dato sesión que vale sesiones[huella(código)]
   devolver sesión.correo si hay sesión y ahora() < sesión.vence si no nada
 
-acción cerrar_sesión(pedido: Pedido):
+armemos una función cerrar_sesión que recibe un pedido (Pedido):
   si hay código = pedido.cookies["sesion"]:
-    quitar sesiones[huella(código)]
+    quitemos sesiones[huella(código)]
 
-acción limpiar():
-  por cada marca, sesión en sesiones:
+armemos una función limpiar:
+  para cada marca, sesión de sesiones:
     si ahora() >= sesión.vence:
-      quitar sesiones[marca]
-  por cada persona, previos en intentos:
+      quitemos sesiones[marca]
+  para cada persona, previos de intentos:
     si ahora() >= previos.hasta:
-      quitar intentos[persona]
+      quitemos intentos[persona]

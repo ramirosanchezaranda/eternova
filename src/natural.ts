@@ -8,7 +8,7 @@ import { lexLine, type Token } from "./lexer/lexer.js";
  * Son frases fijas: las palabras que se pueden cambiar son los verbos ("creemos", "armar") y poco más.
  */
 
-const VERBS: Record<string, string> = {};
+export const VERBS: Record<string, string> = {};
 const verb = (name: string, forms: string) => { for (const form of forms.split(" ")) VERBS[form] = name; };
 verb("crear", "creemos armemos crear armar");
 verb("usar", "traigamos usemos traer");
@@ -60,7 +60,7 @@ export const isNaturalVerb = (word: string): boolean => Object.hasOwn(VERBS, key
 const key = (word: string): string => fold(word).toLowerCase();
 
 /** ¿Está escrito en la forma natural? */
-const speaks = (source: string): boolean => [...source.matchAll(/^[ \t]*(\p{L}+)[ \t]/gmu)].some(([, word]) => /mos$/i.test(word) && isNaturalVerb(word));
+export const speaks = (source: string): boolean => [...source.matchAll(/^[ \t]*(\p{L}+)[ \t]/gmu)].some(([, word]) => /mos$/i.test(word) && isNaturalVerb(word));
 
 /** Las ayudas están en la forma corta: a quien escribe en la natural se le contesta en la natural. */
 export function answer(problem: Diagnostic, source = ""): Diagnostic {
@@ -584,8 +584,8 @@ export function toNatural(source: string, tokens: Token[]): Change[] {
     opener = line[0].kind === "WORD" ? key(line[0].value) : "";
     if (opener === "usar") uses.push(line);
     const out: string[] = [];
-    const natural = new Reverse(line, blocks, out).natural();
-    if (natural && !out.some(n => own.has(n)) && !losesNote({ from: line, to: natural }, text)) {
+    const natural = new Reverse(line, blocks, out, own).natural();
+    if (natural && !losesNote({ from: line, to: natural }, text)) {
       changes.push({ from: line, to: natural });
       for (const name of out) hidden.set(name, (hidden.get(name) ?? 0) + 1);
     }
@@ -637,8 +637,17 @@ const article = (name: string, many = false): string => {
 };
 const MANY: Record<string, string> = { texto: "textos", entero: "enteros", decimal: "decimales", booleano: "booleanos", lista: "listas", diccionario: "diccionarios" };
 
+/** nombres.filtrar(con n: ...) es filtrar(nombres, con n: ...), que tiene su frase. */
+export function undotted(value: Token[], own = new Set<string>()): Token[] {
+  const dot = outside(value).findLast(i => isPunct(value[i], ".")) ?? -1;
+  const name = value[dot + 1];
+  if (dot < 1 || !isWord(name, "filtrar", "convertir") || own.has(key(name.value)) || !isPunct(value[dot + 2], "(") || !isWord(value[dot + 3], "con")
+    || closing(value, dot + 2) !== value.length - 1 || outside(value).some(i => i < dot && LOOSE(value[i]))) return value;
+  return [name, value[dot + 2], ...value.slice(0, dot), put(",", name), ...value.slice(dot + 3)];
+}
+
 class Reverse {
-  constructor(private readonly line: Token[], private readonly blocks: string[], private readonly hidden: string[]) {}
+  constructor(private readonly line: Token[], private readonly blocks: string[], private readonly hidden: string[], private readonly own: Set<string>) {}
 
   private new(...values: string[]): Token[] { return values.map(v => put(v, this.line[0])); }
   private spot(value: string, from = 1): number { return outside(this.line, from).find(i => isPunct(this.line[i], value) || isWord(this.line[i], value)) ?? -1; }
@@ -651,7 +660,7 @@ class Reverse {
     if (first.kind !== "WORD") return undefined;
     if (this.blocks.at(-1) === "estructura" && isPunct(second, ":")) return this.parameter(line);
     const rest = line.slice(1);
-    const called = isPunct(second, "(") && closing(line, 1) === line.length - 1 ? this.args(line, 1) : undefined;
+    const called = !this.own.has(key(first.value)) && isPunct(second, "(") && closing(line, 1) === line.length - 1 ? this.args(line, 1) : undefined;
     switch (key(first.value)) {
       case "borrar_archivo":
         if (called?.length !== 1) return undefined;
@@ -724,7 +733,7 @@ class Reverse {
 
   /** Si ese valor es solo una llamada a esa acción, lo que recibe. */
   private call(value: Token[], ...names: string[]): Token[][] | undefined {
-    return isWord(value[0], ...names) && isPunct(value[1], "(") && closing(value, 1) === value.length - 1 ? this.args(value, 1) : undefined;
+    return isWord(value[0], ...names) && !this.own.has(key(value[0].value)) && isPunct(value[1], "(") && closing(value, 1) === value.length - 1 ? this.args(value, 1) : undefined;
   }
 
   private many([first, ...others]: Token[]): Token[] {
@@ -763,6 +772,7 @@ class Reverse {
         this.hide("leer_archivo");
         return [...this.new("leamos", "el", "archivo"), ...file[0], ...this.new("y", "guardemos", "el", "texto", "en"), name];
       }
+      value = undotted(value, this.own);
       const made = this.call(value, "filtrar", "convertir");
       if (made?.length === 2 && isWord(made[1][0], "con") && isPunct(made[1][2], ":")) {
         const [from, [, item, , ...body]] = made;

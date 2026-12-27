@@ -1,21 +1,21 @@
 programa "Agenda"
 
-estructura Contacto:
-  nombre: texto
-  edad: entero
+armemos una estructura Contacto que tiene:
+  un nombre (texto)
+  una edad (entero)
 
-acción describir(c: Contacto) devuelve texto:
+armemos una función describir que recibe un c (Contacto) y devuelve un texto:
   si c.edad es mayor o igual que 18:
     devolver "{c.nombre} es mayor de edad"
   devolver "{c.nombre} es menor de edad"
 
-dato contactos: lista de Contacto = []
-fijo cantidad = preguntar_entero("¿Cuántos contactos vas a cargar?")
+creemos una lista de Contacto llamada contactos
+preguntemos "¿Cuántos contactos vas a cargar?" y guardemos la respuesta en cantidad como entero
 
-repetir cantidad veces:
-  fijo nombre = preguntar("Nombre:")
-  fijo edad = preguntar_entero("Edad:")
-  agregar Contacto(nombre: nombre, edad: edad) a contactos
+repitamos cantidad veces:
+  preguntemos "Nombre:" y guardemos la respuesta en nombre
+  preguntemos "Edad:" y guardemos la respuesta en edad como entero
+  agreguemos Contacto(nombre: nombre, edad: edad) a contactos
 
-por cada contacto en contactos:
-  mostrar describir(contacto)
+para cada contacto de contactos:
+  mostremos describir(contacto)

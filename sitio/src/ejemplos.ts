@@ -2,42 +2,42 @@
 export const EXAMPLES: { name: string; source: string }[] = [
   { name: "Saludo", source: String.raw`# Cambiá lo que quieras y tocá Ejecutar
 
-fijo nombre = preguntar("¿Cómo te llamás?")
-fijo letras = largo(nombre)
+preguntemos "¿Cómo te llamás?" y guardemos la respuesta en nombre
+creemos un dato letras que vale largo(nombre)
 
-mostrar "Hola, {nombre}"
-mostrar "Tu nombre tiene {letras} letras"
+mostremos "Hola, {nombre}"
+mostremos "Tu nombre tiene {letras} letras"
 
 si letras es mayor que 6:
-  mostrar "Es largo"
+  mostremos "Es largo"
 si no:
-  mostrar "Es corto"
+  mostremos "Es corto"
 ` },
-  { name: "Tabla del siete", source: String.raw`fijo tabla = 7
+  { name: "Tabla del siete", source: String.raw`creemos un dato tabla que vale 7 y no cambia
 
-por cada i desde 1 hasta 10:
-  mostrar "{tabla} x {i} = {tabla * i}"
+para cada i desde 1 hasta 10:
+  mostremos "{tabla} x {i} = {tabla * i}"
 ` },
-  { name: "Promedio de notas", source: String.raw`usar suma, mayor, filtrar de "listas"
+  { name: "Promedio de notas", source: String.raw`traigamos suma y mayor de "listas"
 
-fijo notas = [7, 4, 9, 6, 10]
+creemos un dato notas que vale [7, 4, 9, 6, 10]
 
-acción promedio(números: lista de entero) devuelve decimal:
+armemos una función promedio que recibe unos números (lista de entero) y devuelve un decimal:
   requiere largo(números) > 0
   devolver suma(números) / largo(números)
 
-fijo aprobadas = notas.filtrar(con nota: nota >= 6)
+armemos una lista aprobadas con cada nota de notas que cumpla: nota >= 6
 
-mostrar "Promedio: {promedio(notas)}"
-mostrar "La más alta: {mayor(notas) si falta 0}"
-mostrar "Aprobaste {largo(aprobadas)} de {largo(notas)}"
+mostremos "Promedio: {promedio(notas)}"
+mostremos "La más alta: {mayor(notas) si falta 0}"
+mostremos "Aprobaste {largo(aprobadas)} de {largo(notas)}"
 ` },
-  { name: "Medios de pago", source: String.raw`opciones Pago:
+  { name: "Medios de pago", source: String.raw`armemos un tipo Pago que puede ser:
   efectivo
   transferencia
   tarjeta(cuotas: entero)
 
-acción total(precio: entero, pago: Pago) devuelve entero:
+armemos una función total que recibe un precio (entero) y un pago (Pago) y devuelve un entero:
   requiere precio > 0
   según pago:
     caso efectivo:
@@ -47,36 +47,35 @@ acción total(precio: entero, pago: Pago) devuelve entero:
     caso tarjeta(cuotas):
       devolver cociente(precio * (100 + cuotas * 5), 100)
 
-mostrar "En efectivo: \${total(12000, Pago.efectivo)}"
-mostrar "En 3 cuotas: \${total(12000, Pago.tarjeta(cuotas: 3))}"
+mostremos "En efectivo: \${total(12000, Pago.efectivo)}"
+mostremos "En 3 cuotas: \${total(12000, Pago.tarjeta(cuotas: 3))}"
 `.replaceAll("\\$", "$") },
-  { name: "Adivinar el número", source: String.raw`usar entero_al_azar de "azar"
+  { name: "Adivinar el número", source: String.raw`traigamos entero_al_azar de "azar"
 
-fijo secreto = entero_al_azar(1, 100)
-dato intentos = 0
-dato número = 0
+creemos un dato secreto que vale entero_al_azar(1, 100)
+creemos un dato intentos que empieza en 0
+creemos un dato número que empieza en 0
 
-mostrar "Pensé un número del 1 al 100"
+mostremos "Pensé un número del 1 al 100"
 
 mientras número es distinto de secreto:
-  cambiar número a preguntar_entero("¿Cuál es?")
-  cambiar intentos a intentos + 1
+  cambiemos número a preguntar_entero("¿Cuál es?")
+  sumemos 1 a intentos
   si número es menor que secreto:
-    mostrar "Es más grande"
+    mostremos "Es más grande"
   si no si número es mayor que secreto:
-    mostrar "Es más chico"
+    mostremos "Es más chico"
 
-mostrar "¡Sí! Lo encontraste en {intentos} intentos"
+mostremos "¡Sí! Lo encontraste en {intentos} intentos"
 ` },
-  { name: "Libro de visitas (una web)", source: String.raw`usar convertir de "listas"
-usar redirigir de "web"
+  { name: "Libro de visitas (una web)", source: String.raw`traigamos redirigir de "web"
 
 # Lo que se anota queda guardado
-dato nombres: lista de texto = [] guardado en "nombres.json"
+creemos una lista de textos llamada nombres, guardada en "nombres.json"
 
-atender "GET /":
-  fijo filas = nombres.convertir(con n: html "<li>{n}</li>")
-  devolver html:
+cuando alguien entre a "/":
+  armemos una lista filas con html "<li>{n}</li>" por cada n de nombres
+  respondamos con la página:
     <!doctype html>
     <title>Libro de visitas</title>
     <style>
@@ -90,20 +89,20 @@ atender "GET /":
     </form>
     <ul>{filas}</ul>
 
-atender "POST /anotar" con pedido:
-  agregar pedido.formulario["nombre"] si falta "Alguien" a nombres
-  devolver redirigir("/")
+cuando alguien mande un formulario a "/anotar" con pedido:
+  agreguemos pedido.formulario["nombre"] si falta "Alguien" a nombres
+  respondamos con redirigir("/")
 
-escuchar 3000
+escuchemos en el puerto 3000
 ` },
   { name: "Con errores, para corregir", source: String.raw`# Tocá Ejecutar: las correcciones aparecen en rojo
 
-fijo precios = [1500, 800, 2300]
-dato total = 0
+creemos un dato precios que vale [1500, 800, 2300]
+creemos un dato total que empieza en 0
 
-por cada precio en precios:
-  cambiar totl a total + precio
+para cada precio de precios:
+  cambiemos totl a total + precio
 
-mostrar "Son " + total
+mostremos "Son " + total
 ` }
 ];

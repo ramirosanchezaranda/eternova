@@ -1,129 +1,129 @@
 # Un juego de preguntas, en la terminal. Se abre con: eternova juego.nova
 programa "Preguntas"
 
-usar leer_archivo de "archivos"
-usar mezclar de "azar"
-usar fecha_a_texto, hoy de "fechas"
-usar de_json de "json"
-usar convertir, filtrar, mayor, tramo de "listas"
-usar pantalla de "pruebas"
-usar salir de "sistema"
-usar completar, completar_al_final de "textos"
-usar ahora de "tiempo"
-usar Nivel, Pregunta, Puntaje, entrar_en_la_tabla, puntos, revisar de "reglas.nova"
+traigamos leer_archivo de "archivos"
+traigamos mezclar de "azar"
+traigamos fecha_a_texto y hoy de "fechas"
+traigamos de_json de "json"
+traigamos convertir, filtrar, mayor y tramo de "listas"
+traigamos pantalla de "pruebas"
+traigamos salir de "sistema"
+traigamos completar y completar_al_final de "textos"
+traigamos ahora de "tiempo"
+traigamos Nivel, Pregunta, Puntaje, entrar_en_la_tabla, puntos y revisar de "reglas.nova"
 
-fijo POR_PARTIDA = 10
+creemos un dato POR_PARTIDA que vale 10 y no cambia
 
-dato mejores: lista de Puntaje = [] guardado en "mejores.json"
+creemos una lista de Puntaje llamada mejores, guardada en "mejores.json"
 
 # Muestra las posibilidades numeradas desde 1, y devuelve la posición de la elegida.
-acción elegir_una(posibles: lista de texto, pregunta: texto) devuelve entero:
-  por cada i, posible en posibles:
-    mostrar "  {i + 1}  {posible}"
+armemos una función elegir_una que recibe unos posibles (lista de texto) y una pregunta (texto) y devuelve un entero:
+  para cada i, posible de posibles:
+    mostremos "  {i + 1}  {posible}"
   mientras verdadero:
-    fijo n = preguntar_entero(pregunta)
+    preguntemos pregunta y guardemos la respuesta en n como entero
     si n >= 1 y n <= largo(posibles):
       devolver n - 1
-    mostrar "Escribí un número del 1 al {largo(posibles)}."
+    mostremos "Escribí un número del 1 al {largo(posibles)}."
 
-acción en_puntos(n: entero) devuelve texto:
+armemos una función en_puntos que recibe un n (entero) y devuelve un texto:
   devolver "{n} {"punto" si n == 1 si no "puntos"}"
 
-acción cargar() devuelve lista de Pregunta o falla:
-  fijo todas = de_json(leer_archivo("preguntas.json")) como lista de Pregunta
+armemos una función cargar que devuelve una lista de Pregunta y puede fallar:
+  creemos un dato todas que vale de_json(leer_archivo("preguntas.json")) como lista de Pregunta
   si largo(todas) == 0:
-    fallar "no hay ninguna"
-  fijo problemas = revisar(todas)
+    fallemos con "no hay ninguna"
+  creemos un dato problemas que vale revisar(todas)
   si largo(problemas) > 0:
-    fallar unir(problemas, "\n")
+    fallemos con unir(problemas, "\n")
   devolver todas
 
 # Hace una pregunta y devuelve los puntos que se ganaron.
-acción hacer(p: Pregunta) devuelve entero:
-  fijo posibles = mezclar([p.correcta] + p.otras)
-  fijo empezó = ahora()
+armemos una función hacer que recibe un p (Pregunta) y devuelve un entero:
+  creemos un dato posibles que vale mezclar([p.correcta] + p.otras)
+  creemos un dato empezó que vale ahora()
   si posibles[elegir_una(posibles, "¿Cuál es?")] != p.correcta:
-    mostrar "No. Era: {p.correcta}."
+    mostremos "No. Era: {p.correcta}."
     devolver 0
-  fijo ganados = puntos(p.nivel, ahora() - empezó)
-  mostrar "¡Bien! {en_puntos(ganados)}."
+  creemos un dato ganados que vale puntos(p.nivel, ahora() - empezó)
+  mostremos "¡Bien! {en_puntos(ganados)}."
   devolver ganados
 
-acción jugar(posibles: lista de Pregunta):
-  fijo elegidas = mezclar(posibles).tramo(0, POR_PARTIDA)
-  dato total = 0
-  dato bien = 0
-  por cada i, p en elegidas:
-    mostrar ""
-    mostrar "{i + 1} de {largo(elegidas)}. {p.pregunta}"
-    fijo ganados = hacer(p)
-    cambiar total a total + ganados
+armemos una función jugar que recibe unos posibles (lista de Pregunta):
+  creemos un dato elegidas que vale mezclar(posibles).tramo(0, POR_PARTIDA)
+  creemos un dato total que empieza en 0
+  creemos un dato bien que empieza en 0
+  para cada i, p de elegidas:
+    mostremos ""
+    mostremos "{i + 1} de {largo(elegidas)}. {p.pregunta}"
+    creemos un dato ganados que vale hacer(p)
+    sumemos ganados a total
     si ganados > 0:
-      cambiar bien a bien + 1
-  mostrar ""
-  mostrar "Terminaste: {bien} de {largo(elegidas)} bien, {en_puntos(total)}."
+      sumemos 1 a bien
+  mostremos ""
+  mostremos "Terminaste: {bien} de {largo(elegidas)} bien, {en_puntos(total)}."
   anotar(total)
 
 # Si alcanza para entrar en la tabla, pregunta el nombre y lo guarda.
-acción anotar(total: entero):
-  fijo sin_nombre = Puntaje(nombre: "Alguien", puntos: total, fecha: fecha_a_texto(hoy()))
+armemos una función anotar que recibe un total (entero):
+  creemos un dato sin_nombre que vale Puntaje(nombre: "Alguien", puntos: total, fecha: fecha_a_texto(hoy()))
   si total == 0 o entrar_en_la_tabla(mejores, sin_nombre) == mejores:
     devolver
-  dato nuevo = sin_nombre
-  fijo escrito = recortar(preguntar("Entraste en la tabla. ¿Cómo te llamás?"))
+  creemos un dato nuevo que empieza en sin_nombre
+  creemos un dato escrito que vale recortar(preguntar("Entraste en la tabla. ¿Cómo te llamás?"))
   si escrito != "":
-    cambiar nuevo.nombre a escrito
-  cambiar mejores a entrar_en_la_tabla(mejores, nuevo)
-  mostrar ""
-  mostrar tabla_de(mejores)
+    cambiemos nuevo.nombre a escrito
+  cambiemos mejores a entrar_en_la_tabla(mejores, nuevo)
+  mostremos ""
+  mostremos tabla_de(mejores)
 
-acción tabla_de(puntajes: lista de Puntaje) devuelve texto:
+armemos una función tabla_de que recibe unos puntajes (lista de Puntaje) y devuelve un texto:
   si largo(puntajes) == 0:
     devolver "Todavía no jugó nadie."
-  fijo ancho = mayor(puntajes.convertir(con p: largo(p.nombre))) si falta 0
-  dato líneas = ["Los mejores"]
-  por cada i, p en puntajes:
-    agregar "{completar("{i + 1}", 4, " ")}  {completar_al_final(p.nombre, ancho, " ")}  {completar("{p.puntos}", 3, " ")}  {p.fecha}" a líneas
+  creemos un dato ancho que vale mayor(puntajes.convertir(con p: largo(p.nombre))) si falta 0
+  creemos un dato líneas que empieza en ["Los mejores"]
+  para cada i, p de puntajes:
+    agreguemos "{completar("{i + 1}", 4, " ")}  {completar_al_final(p.nombre, ancho, " ")}  {completar("{p.puntos}", 3, " ")}  {p.fecha}" a líneas
   devolver unir(líneas, "\n")
 
-acción menú(todas: lista de Pregunta):
-  fijo niveles = [Nivel.fácil, Nivel.medio, Nivel.difícil]
+armemos una función menú que recibe unas todas (lista de Pregunta):
+  creemos un dato niveles que vale [Nivel.fácil, Nivel.medio, Nivel.difícil]
   mientras verdadero:
-    mostrar ""
-    fijo elegido = elegir_una(["Fácil", "Medio", "Difícil", "De todo", "Ver la tabla", "Salir"], "¿Qué hacemos?")
+    mostremos ""
+    creemos un dato elegido que vale elegir_una(["Fácil", "Medio", "Difícil", "De todo", "Ver la tabla", "Salir"], "¿Qué hacemos?")
     según elegido:
       caso 0, 1, 2:
-        fijo de_ese = todas.filtrar(con p: p.nivel == niveles[elegido])
+        creemos un dato de_ese que vale todas.filtrar(con p: p.nivel == niveles[elegido])
         si largo(de_ese) > 0:
           jugar(de_ese)
         si no:
-          mostrar "No hay preguntas de ese nivel."
+          mostremos "No hay preguntas de ese nivel."
       caso 3:
         jugar(todas)
       caso 4:
-        mostrar ""
-        mostrar tabla_de(mejores)
+        mostremos ""
+        mostremos tabla_de(mejores)
       si no:
-        mostrar "Hasta luego."
+        mostremos "Hasta luego."
         devolver
 
-intentar:
+intentemos:
   menú(cargar())
-si falla motivo:
-  mostrar "No se pudieron leer las preguntas: {motivo}"
+si falla por un motivo:
+  mostremos "No se pudieron leer las preguntas: {motivo}"
   salir(1)
 
 # ---------- pruebas ----------
 
-fijo _dos = texto:
+creemos un dato _dos que vale texto:
   [
     \{"nivel": "fácil", "pregunta": "¿Dos y dos?", "correcta": "4", "otras": ["3"]},
     \{"nivel": "fácil", "pregunta": "¿Tres y tres?", "correcta": "6", "otras": ["7"]}
   ]
 
 # En una prueba el azar sale siempre igual, así que se sabe en qué orden aparecen las opciones.
-prueba "una partida entera" con archivos {"preguntas.json": _dos}, respuestas ["1", "2", "hola", "9", "1", "Ana", "6"], momento "2026-12-27 20:00":
-  comprobar pantalla() == texto:
+armemos una prueba "una partida entera" con archivos {"preguntas.json": _dos}, respuestas ["1", "2", "hola", "9", "1", "Ana", "6"], momento "2026-12-27 20:00":
+  comprobemos que pantalla() == texto:
 
       1  Fácil
       2  Medio
@@ -164,24 +164,24 @@ prueba "una partida entera" con archivos {"preguntas.json": _dos}, respuestas ["
     ¿Qué hacemos? 6
     Hasta luego.
 
-prueba "si no acierta ninguna, no entra en la tabla" con archivos {"preguntas.json": _dos}, respuestas ["1", "2", "2", "5", "6"]:
-  comprobar contiene(pantalla(), "Terminaste: 0 de 2 bien, 0 puntos.")
-  comprobar contiene(pantalla(), "Todavía no jugó nadie.")
+armemos una prueba "si no acierta ninguna, no entra en la tabla" con archivos {"preguntas.json": _dos}, respuestas ["1", "2", "2", "5", "6"]:
+  comprobemos que contiene(pantalla(), "Terminaste: 0 de 2 bien, 0 puntos.")
+  comprobemos que contiene(pantalla(), "Todavía no jugó nadie.")
 
-prueba "con la tabla llena, solo entra quien la supera":
-  repetir 10 veces:
-    agregar Puntaje(nombre: "Zoe", puntos: 50, fecha: "01/01/2026") a mejores
+armemos una prueba "con la tabla llena, solo entra quien la supera":
+  repitamos 10 veces:
+    agreguemos Puntaje(nombre: "Zoe", puntos: 50, fecha: "01/01/2026") a mejores
   anotar(50)
-  comprobar mejores[9].nombre == "Zoe"
+  comprobemos que mejores[9].nombre == "Zoe"
 
-prueba "un nivel sin preguntas" con archivos {"preguntas.json": _dos}, respuestas ["3", "6"]:
-  comprobar contiene(pantalla(), "No hay preguntas de ese nivel.")
+armemos una prueba "un nivel sin preguntas" con archivos {"preguntas.json": _dos}, respuestas ["3", "6"]:
+  comprobemos que contiene(pantalla(), "No hay preguntas de ese nivel.")
 
-prueba "sin el archivo de preguntas, lo dice":
-  comprobar pantalla() == "No se pudieron leer las preguntas: no existe \"preguntas.json\""
+armemos una prueba "sin el archivo de preguntas, lo dice":
+  comprobemos que pantalla() == "No se pudieron leer las preguntas: no existe \"preguntas.json\""
 
-prueba "una pregunta mal hecha se avisa antes de empezar" con archivos {"preguntas.json": "[\{\"nivel\": \"fácil\", \"pregunta\": \"¿Dos y dos?\", \"correcta\": \"4\", \"otras\": [\"4\"]}]"}:
-  comprobar pantalla() == "No se pudieron leer las preguntas: tiene una opción repetida: ¿Dos y dos?"
+armemos una prueba "una pregunta mal hecha se avisa antes de empezar" con archivos {"preguntas.json": "[\{\"nivel\": \"fácil\", \"pregunta\": \"¿Dos y dos?\", \"correcta\": \"4\", \"otras\": [\"4\"]}]"}:
+  comprobemos que pantalla() == "No se pudieron leer las preguntas: tiene una opción repetida: ¿Dos y dos?"
 
-prueba "un nivel que no existe también":
-  comprobar falla de_json("[\{\"nivel\": \"imposible\", \"pregunta\": \"a\", \"correcta\": \"b\", \"otras\": []}]") como lista de Pregunta
+armemos una prueba "un nivel que no existe también":
+  comprobemos que falla de_json("[\{\"nivel\": \"imposible\", \"pregunta\": \"a\", \"correcta\": \"b\", \"otras\": []}]") como lista de Pregunta

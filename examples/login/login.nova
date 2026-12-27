@@ -6,79 +6,79 @@ programa "Login"
 #   cuentas.nova  las cuentas y las sesiones abiertas
 #   paginas.nova  lo que se ve
 
-usar Cookie, Respuesta, redirigir, responder de "web"
-usar visitar de "pruebas"
-usar normalizar_correo, revisar_formulario de "reglas.nova"
-usar duración, crear_cuenta, ingresar, usuario_de, cerrar_sesión de "cuentas.nova"
-usar página_de_ingreso, página_de_registro, página_privada de "paginas.nova"
+traigamos Cookie, Respuesta, redirigir y responder de "web"
+traigamos visitar de "pruebas"
+traigamos normalizar_correo y revisar_formulario de "reglas.nova"
+traigamos duración, crear_cuenta, ingresar, usuario_de y cerrar_sesión de "cuentas.nova"
+traigamos página_de_ingreso, página_de_registro y página_privada de "paginas.nova"
 
 # Guarda la sesión en una cookie: el navegador la devuelve en cada pedido.
-acción entrar(sesión: texto, segundos: entero) devuelve Respuesta:
-  dato respuesta = redirigir("/")
-  cambiar respuesta.cookies["sesion"] a Cookie(valor: sesión, segundos: segundos)
+armemos una función entrar que recibe una sesión (texto) y unos segundos (entero) y devuelve una Respuesta:
+  creemos un dato respuesta que empieza en redirigir("/")
+  cambiemos respuesta.cookies["sesion"] a Cookie(valor: sesión, segundos: segundos)
   devolver respuesta
 
-atender "GET /" con pedido:
+cuando alguien entre a "/" con pedido:
   si hay correo = usuario_de(pedido):
-    devolver página_privada(correo)
-  devolver redirigir("/ingresar")
+    respondamos con página_privada(correo)
+  respondamos con redirigir("/ingresar")
 
-atender "GET /ingresar":
-  devolver página_de_ingreso("", [])
+cuando alguien entre a "/ingresar":
+  respondamos con página_de_ingreso("", [])
 
-atender "POST /ingresar" con pedido:
-  fijo correo = normalizar_correo(pedido.formulario["correo"] si falta "")
-  fijo clave = pedido.formulario["clave"] si falta ""
-  fijo errores = revisar_formulario(correo, clave)
+cuando alguien mande un formulario a "/ingresar" con pedido:
+  creemos un dato correo que vale normalizar_correo(pedido.formulario["correo"] si falta "")
+  creemos un dato clave que vale pedido.formulario["clave"] si falta ""
+  creemos un dato errores que vale revisar_formulario(correo, clave)
   si largo(errores) > 0:
-    devolver responder(400, página_de_ingreso(correo, errores))
-  intentar:
-    devolver entrar(ingresar(correo, clave, pedido.ip), duración)
-  si falla motivo:
-    devolver responder(401, página_de_ingreso(correo, [motivo]))
+    respondamos con responder(400, página_de_ingreso(correo, errores))
+  intentemos:
+    respondamos con entrar(ingresar(correo, clave, pedido.ip), duración)
+  si falla por un motivo:
+    respondamos con responder(401, página_de_ingreso(correo, [motivo]))
 
-atender "GET /crear-cuenta":
-  devolver página_de_registro("", [])
+cuando alguien entre a "/crear-cuenta":
+  respondamos con página_de_registro("", [])
 
-atender "POST /crear-cuenta" con pedido:
-  fijo correo = normalizar_correo(pedido.formulario["correo"] si falta "")
-  fijo clave = pedido.formulario["clave"] si falta ""
-  fijo errores = revisar_formulario(correo, clave)
+cuando alguien mande un formulario a "/crear-cuenta" con pedido:
+  creemos un dato correo que vale normalizar_correo(pedido.formulario["correo"] si falta "")
+  creemos un dato clave que vale pedido.formulario["clave"] si falta ""
+  creemos un dato errores que vale revisar_formulario(correo, clave)
   si largo(errores) > 0:
-    devolver responder(400, página_de_registro(correo, errores))
-  intentar:
-    devolver entrar(crear_cuenta(correo, clave), duración)
-  si falla motivo:
-    devolver responder(400, página_de_registro(correo, [motivo]))
+    respondamos con responder(400, página_de_registro(correo, errores))
+  intentemos:
+    respondamos con entrar(crear_cuenta(correo, clave), duración)
+  si falla por un motivo:
+    respondamos con responder(400, página_de_registro(correo, [motivo]))
 
-atender "POST /salir" con pedido:
+cuando alguien mande un formulario a "/salir" con pedido:
   cerrar_sesión(pedido)
-  devolver entrar("", 0)
+  respondamos con entrar("", 0)
 
-escuchar 3000
+escuchemos en el puerto 3000
 
 # ---------- pruebas ----------
 
 # Manda el formulario y devuelve la sesión que dio, o "" si no dejó entrar.
-acción sesión_al_enviar(ruta: texto, correo: texto, clave: texto) devuelve texto:
+armemos una función sesión_al_enviar que recibe una ruta (texto), un correo (texto) y una clave (texto) y devuelve un texto:
   si hay cookie = visitar("POST /{ruta}", {"correo": correo, "clave": clave}).cookies["sesion"]:
     devolver cookie.valor
   devolver ""
 
-prueba "al crear la cuenta queda adentro":
-  fijo sesión = sesión_al_enviar("crear-cuenta", " Ana@Mail.com", "una clave larga")
-  comprobar contiene(visitar("GET /", {}, {"sesion": sesión}).cuerpo, "Ingresaste como ana@mail.com")
-  comprobar visitar("GET /").cabeceras["Location"] == "/ingresar"
+armemos una prueba "al crear la cuenta queda adentro":
+  creemos un dato sesión que vale sesión_al_enviar("crear-cuenta", " Ana@Mail.com", "una clave larga")
+  comprobemos que contiene(visitar("GET /", {}, {"sesion": sesión}).cuerpo, "Ingresaste como ana@mail.com")
+  comprobemos que visitar("GET /").cabeceras["Location"] == "/ingresar"
 
-prueba "con otra clave no se entra":
-  comprobar sesión_al_enviar("crear-cuenta", "ana@mail.com", "una clave larga") != ""
-  comprobar sesión_al_enviar("ingresar", "ana@mail.com", "otra clave larga") == ""
-  fijo r = visitar("POST /ingresar", {"correo": "ana@mail.com", "clave": "otra clave larga"})
-  comprobar r.estado == 401
-  comprobar contiene(r.cuerpo, "Correo o contraseña incorrectos")
+armemos una prueba "con otra clave no se entra":
+  comprobemos que sesión_al_enviar("crear-cuenta", "ana@mail.com", "una clave larga") != ""
+  comprobemos que sesión_al_enviar("ingresar", "ana@mail.com", "otra clave larga") == ""
+  creemos un dato r que vale visitar("POST /ingresar", {"correo": "ana@mail.com", "clave": "otra clave larga"})
+  comprobemos que r.estado == 401
+  comprobemos que contiene(r.cuerpo, "Correo o contraseña incorrectos")
 
-prueba "al salir, la sesión no sirve más":
-  fijo sesión = sesión_al_enviar("crear-cuenta", "ana@mail.com", "una clave larga")
-  comprobar visitar("GET /", {}, {"sesion": sesión}).estado == 200
-  comprobar visitar("POST /salir", {}, {"sesion": sesión}).estado == 303
-  comprobar visitar("GET /", {}, {"sesion": sesión}).estado == 303
+armemos una prueba "al salir, la sesión no sirve más":
+  creemos un dato sesión que vale sesión_al_enviar("crear-cuenta", "ana@mail.com", "una clave larga")
+  comprobemos que visitar("GET /", {}, {"sesion": sesión}).estado == 200
+  comprobemos que visitar("POST /salir", {}, {"sesion": sesión}).estado == 303
+  comprobemos que visitar("GET /", {}, {"sesion": sesión}).estado == 303

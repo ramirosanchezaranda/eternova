@@ -15,6 +15,6 @@
     "decreaseIndentPattern": "^\\s*(sino|si no|sino si .*|si no si .*|si falla( [^:]*)?)\\s*:\\s*(#.*)?$"
   },
   "onEnterRules": [
-    { "beforeText": "^\\s*(devolver|fallar) (?!.*[:(\\[{,]\\s*$).*$|^\\s*(devolver|cortar|seguir)\\s*$", "action": { "indent": "outdent" } }
+    { "beforeText": "^\\s*(devolver|devolvamos|respondamos|fallar|fallemos) (?!.*[:(\\[{,]\\s*$).*$|^\\s*(devolver|cortar|cortemos|seguir|sigamos)\\s*$", "action": { "indent": "outdent" } }
   ]
 }

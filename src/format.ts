@@ -1,7 +1,7 @@
 import { fold, linesOf, type Diagnostic } from "./diagnostics.js";
 import type { UseNode } from "./ast/nodes.js";
 import type { Token } from "./lexer/lexer.js";
-import { eachLine, isNaturalVerb, isWord, rewrite, toNatural } from "./natural.js";
+import { eachLine, isNaturalVerb, isWord, rewrite, toNatural, undotted } from "./natural.js";
 import { parse } from "./parser/parser.js";
 
 /** Una línea ya acomodada, sin su indentación. */
@@ -61,7 +61,7 @@ function bring(source: string, { uses }: { uses: UseNode[] }): string {
 const short = ({ short }: ReturnType<typeof parse>): string => {
   const lines: string[] = [];
   eachLine(short!.tokens, [], line => {
-    if (!isWord(line[0], "usar")) lines.push(meaning(line.filter((t, i) => !(isSign(t, ",") && isSign(line[i + 1], ")]}")))));
+    if (!isWord(line[0], "usar")) lines.push(meaning((isWord(line[0], "fijo") && isSign(line[2], "=") ? [...line.slice(0, 3), ...undotted(line.slice(3))] : line).filter((t, i) => !(isSign(t, ",") && isSign(line[i + 1], ")]}")))));
     return line;
   });
   return lines.join("\n");

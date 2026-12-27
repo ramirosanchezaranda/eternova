@@ -1,7 +1,7 @@
 # Las páginas. Todo valor entre llaves se protege solo: aunque un usuario
 # escriba código en su correo, el navegador lo muestra como texto.
 
-acción armar(título: texto, contenido: html) devuelve html:
+armemos una función armar que recibe un título (texto) y un contenido (html) y devuelve un html:
   devolver html:
     <!doctype html>
     <html lang="es">
@@ -38,17 +38,17 @@ acción armar(título: texto, contenido: html) devuelve html:
     </body>
     </html>
 
-acción avisos(errores: lista de texto) devuelve html:
+armemos una función avisos que recibe unos errores (lista de texto) y devuelve un html:
   si largo(errores) == 0:
     devolver html ""
-  dato líneas: lista de html = []
-  por cada error en errores:
-    agregar html "<p>{error}</p>" a líneas
+  creemos una lista de html llamada líneas
+  para cada error de errores:
+    agreguemos html "<p>{error}</p>" a líneas
   devolver html:
     <div class="error" role="alert">{líneas}</div>
 
 # "tipo" le dice al navegador si tiene que completar una contraseña guardada o proponer una nueva.
-acción formulario(ruta: texto, botón: texto, tipo: texto, correo: texto, errores: lista de texto) devuelve html:
+armemos una función formulario que recibe una ruta (texto), un botón (texto), un tipo (texto), un correo (texto) y unos errores (lista de texto) y devuelve un html:
   devolver html:
     {avisos(errores)}
     <form method="post" action="/{ruta}">
@@ -59,20 +59,20 @@ acción formulario(ruta: texto, botón: texto, tipo: texto, correo: texto, error
       <button>{botón}</button>
     </form>
 
-acción página_de_ingreso(correo: texto, errores: lista de texto) devuelve html:
-  fijo contenido = html:
+armemos una función página_de_ingreso que recibe un correo (texto) y unos errores (lista de texto) y devuelve un html:
+  creemos un dato contenido que vale html:
     {formulario("ingresar", "Ingresar", "current-password", correo, errores)}
     <p class="otro">¿No tenés cuenta? <a href="/crear-cuenta">Creá una</a></p>
   devolver armar("Ingresar", contenido)
 
-acción página_de_registro(correo: texto, errores: lista de texto) devuelve html:
-  fijo contenido = html:
+armemos una función página_de_registro que recibe un correo (texto) y unos errores (lista de texto) y devuelve un html:
+  creemos un dato contenido que vale html:
     {formulario("crear-cuenta", "Crear cuenta", "new-password", correo, errores)}
     <p class="otro">¿Ya tenés cuenta? <a href="/ingresar">Ingresá</a></p>
   devolver armar("Crear cuenta", contenido)
 
-acción página_privada(correo: texto) devuelve html:
-  fijo contenido = html:
+armemos una función página_privada que recibe un correo (texto) y devuelve un html:
+  creemos un dato contenido que vale html:
     <p class="suave">Ingresaste como {correo}</p>
     <form method="post" action="/salir"><button>Salir</button></form>
   devolver armar("Ya estás adentro", contenido)

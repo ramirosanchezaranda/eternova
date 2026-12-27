@@ -1,51 +1,51 @@
 # Las reglas del ingreso. No saben nada de páginas, cookies ni cifrado:
 # por eso son fáciles de leer, de probar y de cambiar.
 
-fijo máximo_fallos = 5
-fijo segundos_de_espera = 900
+creemos un dato máximo_fallos que vale 5 y no cambia
+creemos un dato segundos_de_espera que vale 900 y no cambia
 
 # Fallos seguidos de una persona. Se olvidan cuando llega la hora "hasta", en segundos.
-estructura Intentos:
-  fallos: entero
-  hasta: entero
+armemos una estructura Intentos que tiene:
+  unos fallos (entero)
+  una hasta (entero)
 
-estructura Decisión:
-  permitido: booleano
-  mensaje: texto
-  intentos: Intentos
+armemos una estructura Decisión que tiene:
+  un permitido (booleano)
+  un mensaje (texto)
+  unos intentos (Intentos)
 
-acción normalizar_correo(correo: texto) devuelve texto:
+armemos una función normalizar_correo que recibe un correo (texto) y devuelve un texto:
   devolver minúsculas(recortar(correo))
 
-acción revisar_formulario(correo: texto, clave: texto) devuelve lista de texto:
-  dato errores: lista de texto = []
+armemos una función revisar_formulario que recibe un correo (texto) y una clave (texto) y devuelve una lista de texto:
+  creemos una lista de textos llamada errores
   si correo == "":
-    agregar "Escribí tu correo" a errores
+    agreguemos "Escribí tu correo" a errores
   si no si no contiene(correo, "@") o largo(correo) > 254:
-    agregar "El correo no es válido" a errores
+    agreguemos "El correo no es válido" a errores
   si clave == "":
-    agregar "Escribí tu contraseña" a errores
+    agreguemos "Escribí tu contraseña" a errores
   si no si largo(clave) > 128:
-    agregar "La contraseña es demasiado larga" a errores
+    agreguemos "La contraseña es demasiado larga" a errores
   devolver errores
 
-acción está_bloqueado(intentos: Intentos, ahora: entero) devuelve booleano:
+armemos una función está_bloqueado que recibe unos intentos (Intentos) y una ahora (entero) y devuelve un booleano:
   devolver intentos.fallos >= máximo_fallos y ahora < intentos.hasta
 
-acción decidir_ingreso(intentos: Intentos, clave_correcta: booleano, ahora: entero) devuelve Decisión:
+armemos una función decidir_ingreso que recibe unos intentos (Intentos), una clave_correcta (booleano) y una ahora (entero) y devuelve una Decisión:
   # Pase lo que pase adentro, nadie entra sin la clave o estando bloqueado:
   asegura no resultado.permitido o clave_correcta
   asegura no resultado.permitido o no está_bloqueado(intentos, ahora)
 
   si está_bloqueado(intentos, ahora):
-    fijo minutos = cociente(intentos.hasta - ahora + 59, 60)
+    creemos un dato minutos que vale cociente(intentos.hasta - ahora + 59, 60)
     devolver Decisión(permitido: falso, mensaje: "Demasiados intentos. Probá de nuevo en {minutos} min", intentos: intentos)
 
   si clave_correcta:
     devolver Decisión(permitido: verdadero, mensaje: "", intentos: Intentos(fallos: 0, hasta: 0))
 
-  dato fallos = 1
+  creemos un dato fallos que empieza en 1
   si ahora < intentos.hasta:
-    cambiar fallos a intentos.fallos + 1
+    cambiemos fallos a intentos.fallos + 1
   # El mismo mensaje si falla el correo o la clave: no revela qué cuentas existen.
   devolver Decisión(permitido: falso, mensaje: "Correo o contraseña incorrectos", intentos: Intentos(fallos: fallos, hasta: ahora + segundos_de_espera))

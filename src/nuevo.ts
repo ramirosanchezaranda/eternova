@@ -1,36 +1,35 @@
 const PLAIN = String.raw`# Un saludo distinto según la hora.
 
-usar momento_actual de "fechas"
+traigamos momento_actual de "fechas"
 
-acción saludo(nombre: texto, hora: entero) devuelve texto:
+armemos una función saludo que recibe un nombre (texto) y una hora (entero) y devuelve un texto:
   si hora < 6 o hora >= 20:
     devolver "Buenas noches, {nombre}"
   si hora < 13:
     devolver "Buen día, {nombre}"
   devolver "Buenas tardes, {nombre}"
 
-prueba "saluda según la hora":
-  comprobar saludo("Ana", 9) == "Buen día, Ana"
-  comprobar saludo("Ana", 15) == "Buenas tardes, Ana"
-  comprobar saludo("Ana", 23) == "Buenas noches, Ana"
+armemos una prueba "saluda según la hora":
+  comprobemos que saludo("Ana", 9) == "Buen día, Ana"
+  comprobemos que saludo("Ana", 15) == "Buenas tardes, Ana"
+  comprobemos que saludo("Ana", 23) == "Buenas noches, Ana"
 
-fijo nombre = preguntar("¿Cómo te llamás?")
-mostrar saludo(nombre, momento_actual().hora)
+preguntemos "¿Cómo te llamás?" y guardemos la respuesta en nombre
+mostremos saludo(nombre, momento_actual().hora)
 `;
 
 const WEB = String.raw`# Un libro de visitas. Lo que se anota queda guardado en nombres.json.
 
-usar convertir de "listas"
-usar visitar de "pruebas"
-usar redirigir de "web"
+traigamos visitar de "pruebas"
+traigamos redirigir de "web"
 
-dato nombres: lista de texto = [] guardado en "nombres.json"
+creemos una lista de textos llamada nombres, guardada en "nombres.json"
 
-publicar "publico"
+publiquemos la carpeta "publico"
 
-atender "GET /":
-  fijo filas = nombres.convertir(con n: html "<li>{n}</li>")
-  devolver html:
+cuando alguien entre a "/":
+  armemos una lista filas con html "<li>{n}</li>" por cada n de nombres
+  respondamos con la página:
     <!doctype html>
     <html lang="es">
     <head>
@@ -50,21 +49,21 @@ atender "GET /":
     </body>
     </html>
 
-atender "POST /anotar" con pedido:
-  fijo nombre = recortar(pedido.formulario["nombre"] si falta "")
+cuando alguien mande un formulario a "/anotar" con pedido:
+  creemos un dato nombre que vale recortar(pedido.formulario["nombre"] si falta "")
   si nombre != "":
-    agregar nombre a nombres
-  devolver redirigir("/")
+    agreguemos nombre a nombres
+  respondamos con redirigir("/")
 
-prueba "anota un nombre":
-  comprobar visitar("POST /anotar", {"nombre": "Ana & Leo"}).estado == 303
-  comprobar contiene(visitar("GET /").cuerpo, "<li>Ana &amp; Leo</li>")
+armemos una prueba "anota un nombre":
+  comprobemos que visitar("POST /anotar", {"nombre": "Ana & Leo"}).estado == 303
+  comprobemos que contiene(visitar("GET /").cuerpo, "<li>Ana &amp; Leo</li>")
 
-prueba "sin nombre no anota nada":
-  comprobar visitar("POST /anotar", {"nombre": "  "}).estado == 303
-  comprobar nombres == []
+armemos una prueba "sin nombre no anota nada":
+  comprobemos que visitar("POST /anotar", {"nombre": "  "}).estado == 303
+  comprobemos que nombres == []
 
-escuchar 3000
+escuchemos en el puerto 3000
 `;
 
 const STYLES = `:root {

@@ -1,101 +1,101 @@
 # Stock y ventas de un negocio, en la terminal. Se abre con: eternova principal.nova
 programa "Stock y ventas"
 
-usar fecha_iso, hoy de "fechas"
-usar pantalla de "pruebas"
-usar Pago, Producto, Renglón, Venta, ajustar, clave_de, falta_reponer, pesos, quedan_de, resumen_del_día, vender de "reglas.nova"
-usar confirmar, elegir, elegir_producto, por_reponer, preguntar_desde, preguntar_día, preguntar_pago, preguntar_pesos, tabla_de, texto_del_resumen, ticket de "pantalla.nova"
+traigamos fecha_iso y hoy de "fechas"
+traigamos pantalla de "pruebas"
+traigamos Pago, Producto, Renglón, Venta, ajustar, clave_de, falta_reponer, pesos, quedan_de, resumen_del_día y vender de "reglas.nova"
+traigamos confirmar, elegir, elegir_producto, por_reponer, preguntar_desde, preguntar_día, preguntar_pago, preguntar_pesos, tabla_de, texto_del_resumen y ticket de "pantalla.nova"
 
-estructura Negocio:
-  productos: diccionario de texto a Producto = {}
-  ventas: lista de Venta = []
+armemos una estructura Negocio que tiene:
+  unos productos (diccionario de texto a Producto) que empieza en {}
+  unas ventas (lista de Venta) que empieza en []
 
 # Va todo en un archivo: una venta y el stock que descuenta se guardan a la vez, o no se guarda ninguno de los dos.
-dato negocio: Negocio = Negocio() guardado en "negocio.json"
+creemos un dato negocio (Negocio) que empieza en Negocio(), guardado en "negocio.json"
 
-acción atender_venta():
-  fijo día = fecha_iso(hoy())
-  dato renglones: lista de Renglón = []
+armemos una función atender_venta:
+  creemos un dato día que vale fecha_iso(hoy())
+  creemos una lista de Renglón llamada renglones
   mientras verdadero:
-    fijo elegido = elegir_producto(negocio.productos, "¿Qué lleva? (Enter para terminar)")
+    creemos un dato elegido que vale elegir_producto(negocio.productos, "¿Qué lleva? (Enter para terminar)")
     si no hay elegido:
-      cortar
-    fijo con_este = renglones + [Renglón(producto: elegido.nombre, cantidad: preguntar_desde("¿Cuántos?", 1))]
-    intentar:
+      cortemos
+    creemos un dato con_este que vale renglones + [Renglón(producto: elegido.nombre, cantidad: preguntar_desde("¿Cuántos?", 1))]
+    intentemos:
       # Se prueba la venta entera, sin guardarla: si no alcanza, avisa ahora y no al cobrar.
-      mostrar "Van {pesos(vender(negocio.productos, con_este, Pago.efectivo, día).venta.total)}."
-      cambiar renglones a con_este
-    si falla motivo:
-      mostrar "{motivo}."
+      mostremos "Van {pesos(vender(negocio.productos, con_este, Pago.efectivo, día).venta.total)}."
+      cambiemos renglones a con_este
+    si falla por un motivo:
+      mostremos "{motivo}."
   si largo(renglones) == 0:
     devolver
-  fijo pago = preguntar_pago()
-  intentar:
-    fijo hecha = vender(negocio.productos, renglones, pago, día)
-    mostrar ""
-    mostrar ticket(hecha.venta, negocio.productos)
+  creemos un dato pago que vale preguntar_pago()
+  intentemos:
+    creemos un dato hecha que vale vender(negocio.productos, renglones, pago, día)
+    mostremos ""
+    mostremos ticket(hecha.venta, negocio.productos)
     si no confirmar("¿Confirmás la venta?"):
-      mostrar "No se vendió nada."
+      mostremos "No se vendió nada."
       devolver
-    cambiar negocio.productos a hecha.productos
-    agregar hecha.venta a negocio.ventas
-    mostrar "Listo."
-    por cada r en hecha.venta.renglones:
-      fijo p = hecha.productos[clave_de(r.producto)]
+    cambiemos negocio.productos a hecha.productos
+    agreguemos hecha.venta a negocio.ventas
+    mostremos "Listo."
+    para cada r de hecha.venta.renglones:
+      creemos un dato p que vale hecha.productos[clave_de(r.producto)]
       si hay p y falta_reponer(p):
-        mostrar "Ojo: {quedan_de(p)}, y el mínimo es {p.mínimo}."
-  si falla motivo:
-    mostrar "{motivo}."
+        mostremos "Ojo: {quedan_de(p)}, y el mínimo es {p.mínimo}."
+  si falla por un motivo:
+    mostremos "{motivo}."
 
-acción cargar_producto():
-  fijo nombre = recortar(preguntar("¿Cómo se llama? (Enter para volver)"))
+armemos una función cargar_producto:
+  creemos un dato nombre que vale recortar(preguntar("¿Cómo se llama? (Enter para volver)"))
   si nombre == "":
     devolver
-  fijo ya_está = negocio.productos[clave_de(nombre)]
+  creemos un dato ya_está que vale negocio.productos[clave_de(nombre)]
   si hay ya_está:
-    mostrar "Ya está: {quedan_de(ya_está)}, a {pesos(ya_está.precio)}. Cambiale el precio y el mínimo; para el stock hay otra opción."
-  fijo nuevo = Producto(
+    mostremos "Ya está: {quedan_de(ya_está)}, a {pesos(ya_está.precio)}. Cambiale el precio y el mínimo; para el stock hay otra opción."
+  creemos un dato nuevo que vale Producto(
     nombre: ya_está.nombre si hay ya_está si no nombre,
     precio: preguntar_pesos("¿A cuánto?"),
     cantidad: ya_está.cantidad si hay ya_está si no preguntar_desde("¿Cuántos hay?", 0),
     mínimo: preguntar_desde("¿Con cuántos hay que reponer?", 0),
   )
-  cambiar negocio.productos[clave_de(nombre)] a nuevo
-  mostrar "Guardado: {quedan_de(nuevo)}, a {pesos(nuevo.precio)}."
+  cambiemos negocio.productos[clave_de(nombre)] a nuevo
+  mostremos "Guardado: {quedan_de(nuevo)}, a {pesos(nuevo.precio)}."
 
-acción corregir_stock():
-  fijo p = elegir_producto(negocio.productos, "¿De qué producto? (Enter para volver)")
+armemos una función corregir_stock:
+  creemos un dato p que vale elegir_producto(negocio.productos, "¿De qué producto? (Enter para volver)")
   si no hay p:
     devolver
-  mostrar "Hoy {quedan_de(p)}."
-  intentar:
-    fijo nuevo = ajustar(p, preguntar_entero("¿Cuántos se suman? Para restar, con un menos adelante:"))
-    cambiar negocio.productos[clave_de(p.nombre)] a nuevo
-    mostrar "Ahora {quedan_de(nuevo)}."
-  si falla motivo:
-    mostrar "{motivo}."
+  mostremos "Hoy {quedan_de(p)}."
+  intentemos:
+    creemos un dato nuevo que vale ajustar(p, preguntar_entero("¿Cuántos se suman? Para restar, con un menos adelante:"))
+    cambiemos negocio.productos[clave_de(p.nombre)] a nuevo
+    mostremos "Ahora {quedan_de(nuevo)}."
+  si falla por un motivo:
+    mostremos "{motivo}."
 
-acción borrar_producto():
-  fijo p = elegir_producto(negocio.productos, "¿Cuál se borra? (Enter para volver)")
+armemos una función borrar_producto:
+  creemos un dato p que vale elegir_producto(negocio.productos, "¿Cuál se borra? (Enter para volver)")
   si hay p y confirmar("¿Borrás {p.nombre}? Las ventas que ya hiciste quedan."):
-    quitar negocio.productos[clave_de(p.nombre)]
-    mostrar "Borrado."
+    quitemos negocio.productos[clave_de(p.nombre)]
+    mostremos "Borrado."
 
-acción ver_resumen():
-  fijo día = preguntar_día("¿De qué día?")
-  mostrar ""
-  mostrar texto_del_resumen(resumen_del_día(negocio.ventas, fecha_iso(día)), día)
-  fijo faltan = por_reponer(negocio.productos)
+armemos una función ver_resumen:
+  creemos un dato día que vale preguntar_día("¿De qué día?")
+  mostremos ""
+  mostremos texto_del_resumen(resumen_del_día(negocio.ventas, fecha_iso(día)), día)
+  creemos un dato faltan que vale por_reponer(negocio.productos)
   si faltan != "":
-    mostrar "\nPara reponer\n{faltan}"
+    mostremos "\nPara reponer\n{faltan}"
 
 mientras verdadero:
-  mostrar ""
+  mostremos ""
   según elegir(["Vender", "Ver los productos", "Cargar un producto o cambiarle el precio", "Sumar o corregir stock", "Borrar un producto", "Resumen del día", "Salir"], "¿Qué hacemos?"):
     caso 0:
       atender_venta()
     caso 1:
-      mostrar tabla_de(negocio.productos)
+      mostremos tabla_de(negocio.productos)
     caso 2:
       cargar_producto()
     caso 3:
@@ -105,18 +105,18 @@ mientras verdadero:
     caso 5:
       ver_resumen()
     si no:
-      cortar
-mostrar "Hasta luego."
+      cortemos
+mostremos "Hasta luego."
 
 # ---------- pruebas: lo que contesta la persona va en "respuestas" ----------
 
-prueba "cargar, vender y ver el resumen" con respuestas ["3", "Pan", "900", "5", "3", "1", "pan", "3", "", "1", "s", "6", "", "7"]:
-  comprobar negocio.productos["pan"] == Producto(nombre: "Pan", precio: 90000, cantidad: 2, mínimo: 3)
-  comprobar largo(negocio.ventas) == 1
-  comprobar contiene(pantalla(), "Ojo: quedan 2 de Pan, y el mínimo es 3.")
-  comprobar contiene(pantalla(), "Lo más vendido\nPan  3")
+armemos una prueba "cargar, vender y ver el resumen" con respuestas ["3", "Pan", "900", "5", "3", "1", "pan", "3", "", "1", "s", "6", "", "7"]:
+  comprobemos que negocio.productos["pan"] == Producto(nombre: "Pan", precio: 90000, cantidad: 2, mínimo: 3)
+  comprobemos que largo(negocio.ventas) == 1
+  comprobemos que contiene(pantalla(), "Ojo: quedan 2 de Pan, y el mínimo es 3.")
+  comprobemos que contiene(pantalla(), "Lo más vendido\nPan  3")
 
-prueba "si al final dice que no, no se vende nada" con respuestas ["3", "Pan", "900", "5", "0", "1", "pan", "6", "pan", "5", "", "2", "n", "7"]:
-  comprobar contiene(pantalla(), "No alcanza: quedan 5 de Pan, y la venta lleva 6.")
-  comprobar contiene(pantalla(), "No se vendió nada.")
-  comprobar negocio.ventas == [] y negocio.productos["pan"] == Producto(nombre: "Pan", precio: 90000, cantidad: 5)
+armemos una prueba "si al final dice que no, no se vende nada" con respuestas ["3", "Pan", "900", "5", "0", "1", "pan", "6", "pan", "5", "", "2", "n", "7"]:
+  comprobemos que contiene(pantalla(), "No alcanza: quedan 5 de Pan, y la venta lleva 6.")
+  comprobemos que contiene(pantalla(), "No se vendió nada.")
+  comprobemos que negocio.ventas == [] y negocio.productos["pan"] == Producto(nombre: "Pan", precio: 90000, cantidad: 5)

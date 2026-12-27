@@ -1,15 +1,15 @@
 programa "Control de edad"
 
-fijo mínima = 18
-dato edad = 16
+creemos un dato mínima que vale 18 y no cambia
+creemos un dato edad que empieza en 16
 
-acción saludar(nombre: texto):
-  mostrar "Hola, {nombre}"
+armemos una función saludar que recibe un nombre (texto):
+  mostremos "Hola, {nombre}"
 
-repetir 3 veces:
-  cambiar edad a edad + 1
+repitamos 3 veces:
+  sumemos 1 a edad
 
 si edad es mayor que mínima:
   saludar("Ana")
 si no:
-  mostrar "No podés pasar"
+  mostremos "No podés pasar"

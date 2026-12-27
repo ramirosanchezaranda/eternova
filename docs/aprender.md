@@ -30,7 +30,7 @@ Ahora creá una carpeta para tus programas y abrí la terminal ahí:
 Abrí el editor, escribí esta línea y guardá el archivo en tu carpeta con el nombre `gastos.nova`:
 
 ```nova
-mostrar "Mis gastos"
+mostremos "Mis gastos"
 ```
 
 En la terminal, pedile a eterNova que lo ejecute. **Ejecutar** un programa es hacer que la computadora siga sus instrucciones:
@@ -73,10 +73,10 @@ Un **error** no rompe nada. Te dice en qué línea está, señala el lugar, expl
 Un programa que siempre hace lo mismo aburre. Que pregunte:
 
 ```nova respuestas: pan
-mostrar "Mis gastos"
+mostremos "Mis gastos"
 
-fijo nombre = preguntar("¿En qué gastaste?")
-mostrar "Anotado: {nombre}"
+preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
+mostremos "Anotado: {nombre}"
 ```
 
 ```terminal
@@ -94,13 +94,13 @@ Anotado: pan
 Falta saber cuánto. `preguntar_entero` hace lo mismo que `preguntar`, pero solo acepta números. Un **entero** es un número sin coma: 3, 1500, -20.
 
 ```nova respuestas: pan | mil quinientos | 1500
-mostrar "Mis gastos"
+mostremos "Mis gastos"
 
-fijo nombre = preguntar("¿En qué gastaste?")
-fijo pesos = preguntar_entero("¿Cuántos pesos?")
-fijo por_semana = pesos * 7
-mostrar "Anotado: {nombre}, ${pesos}"
-mostrar "Si es todos los días, son ${por_semana} por semana"
+preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
+preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
+creemos un dato por_semana que vale pesos * 7
+mostremos "Anotado: {nombre}, ${pesos}"
+mostremos "Si es todos los días, son ${por_semana} por semana"
 ```
 
 ```terminal
@@ -122,15 +122,15 @@ No hizo falta pensar qué pasa si alguien escribe "mil quinientos": `preguntar_e
 Con `si`, unas instrucciones se siguen solo cuando se cumple algo. Eso que se cumple o no es una **condición**:
 
 ```nova respuestas: zapatillas | 90000
-mostrar "Mis gastos"
+mostremos "Mis gastos"
 
-fijo nombre = preguntar("¿En qué gastaste?")
-fijo pesos = preguntar_entero("¿Cuántos pesos?")
+preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
+preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
 
 si pesos > 50000:
-  mostrar "¡Epa! ${pesos} en {nombre} es mucho."
+  mostremos "¡Epa! ${pesos} en {nombre} es mucho."
 si no:
-  mostrar "Anotado: {nombre}, ${pesos}"
+  mostremos "Anotado: {nombre}, ${pesos}"
 ```
 
 ```terminal
@@ -149,18 +149,18 @@ Las líneas de adentro empiezan con **dos espacios**, y así se sabe cuáles dep
 Uno gasta más de una vez por día. `mientras` repite lo que tiene adentro. Con `verdadero` repite siempre, hasta que `cortar` lo termina:
 
 ```nova respuestas: pan | 1500 | leche | 2200 | ↵
-mostrar "Mis gastos. Para terminar, apretá Enter sin escribir nada."
+mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 
-dato total = 0
+creemos un dato total que empieza en 0
 mientras verdadero:
-  fijo nombre = preguntar("¿En qué gastaste?")
+  preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
   si nombre == "":
-    cortar
-  fijo pesos = preguntar_entero("¿Cuántos pesos?")
-  cambiar total a total + pesos
-  mostrar "Van ${total}"
+    cortemos
+  preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
+  sumemos pesos a total
+  mostremos "Van ${total}"
 
-mostrar "En total: ${total}"
+mostremos "En total: ${total}"
 ```
 
 ```terminal
@@ -184,25 +184,25 @@ Hay dos clases de cajas. Lo que se guarda con `fijo` no cambia más. Lo que se g
 El programa sabe el total, pero ya se olvidó de en qué gastaste. Para eso hay que guardar todos los gastos, y de cada uno, dos cosas: el nombre y los pesos.
 
 ```nova respuestas: pan | 1500 | leche | 2200 | ↵
-estructura Gasto:
-  nombre: texto
-  pesos: entero
+armemos una estructura Gasto que tiene:
+  un nombre (texto)
+  unos pesos (entero)
 
-dato gastos: lista de Gasto = []
+creemos una lista de Gasto llamada gastos
 
-mostrar "Mis gastos. Para terminar, apretá Enter sin escribir nada."
+mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 mientras verdadero:
-  fijo nombre = preguntar("¿En qué gastaste?")
+  preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
   si nombre == "":
-    cortar
-  fijo pesos = preguntar_entero("¿Cuántos pesos?")
-  agregar Gasto(nombre: nombre, pesos: pesos) a gastos
+    cortemos
+  preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
+  agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
 
-dato total = 0
-por cada gasto en gastos:
-  mostrar "- {gasto.nombre}: ${gasto.pesos}"
-  cambiar total a total + gasto.pesos
-mostrar "En total: ${total}"
+creemos un dato total que empieza en 0
+para cada gasto de gastos:
+  mostremos "- {gasto.nombre}: ${gasto.pesos}"
+  sumemos gasto.pesos a total
+mostremos "En total: ${total}"
 ```
 
 ```terminal
@@ -226,25 +226,25 @@ En total: $3700
 Ejecutalo dos veces: la segunda empieza de cero. Cuando un programa termina, sus cajas se vacían. Para que un dato quede de una vez para la otra, alcanza con decir en qué archivo guardarlo:
 
 ```nova respuestas: pan | 1500 | ↵
-estructura Gasto:
-  nombre: texto
-  pesos: entero
+armemos una estructura Gasto que tiene:
+  un nombre (texto)
+  unos pesos (entero)
 
-dato gastos: lista de Gasto = [] guardado en "gastos.json"
+creemos una lista de Gasto llamada gastos, guardada en "gastos.json"
 
-mostrar "Mis gastos. Para terminar, apretá Enter sin escribir nada."
+mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 mientras verdadero:
-  fijo nombre = preguntar("¿En qué gastaste?")
+  preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
   si nombre == "":
-    cortar
-  fijo pesos = preguntar_entero("¿Cuántos pesos?")
-  agregar Gasto(nombre: nombre, pesos: pesos) a gastos
+    cortemos
+  preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
+  agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
 
-dato total = 0
-por cada gasto en gastos:
-  mostrar "- {gasto.nombre}: ${gasto.pesos}"
-  cambiar total a total + gasto.pesos
-mostrar "En total: ${total}"
+creemos un dato total que empieza en 0
+para cada gasto de gastos:
+  mostremos "- {gasto.nombre}: ${gasto.pesos}"
+  sumemos gasto.pesos a total
+mostremos "En total: ${total}"
 ```
 
 ```terminal
@@ -274,32 +274,32 @@ La próxima vez, el programa lo lee y sigue desde ahí. Para empezar de cero, bo
 El programa ya es largo, y cuesta ver qué hace. Una **acción** es un grupo de instrucciones con un nombre. Se escribe una vez y se usa las veces que haga falta:
 
 ```nova respuestas: leche | 2200 | ↵
-estructura Gasto:
-  nombre: texto
-  pesos: entero
+armemos una estructura Gasto que tiene:
+  un nombre (texto)
+  unos pesos (entero)
 
-dato gastos: lista de Gasto = [] guardado en "gastos.json"
+creemos una lista de Gasto llamada gastos, guardada en "gastos.json"
 
-acción sumar(varios: lista de Gasto) devuelve entero:
-  dato total = 0
-  por cada gasto en varios:
-    cambiar total a total + gasto.pesos
+armemos una función sumar que recibe unos varios (lista de Gasto) y devuelve un entero:
+  creemos un dato total que empieza en 0
+  para cada gasto de varios:
+    sumemos gasto.pesos a total
   devolver total
 
-acción anotar():
+armemos una función anotar:
   mientras verdadero:
-    fijo nombre = preguntar("¿En qué gastaste?")
+    preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
     si nombre == "":
       devolver
-    fijo pesos = preguntar_entero("¿Cuántos pesos?")
-    agregar Gasto(nombre: nombre, pesos: pesos) a gastos
+    preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
+    agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
 
-acción mostrar_todo():
-  por cada gasto en gastos:
-    mostrar "- {gasto.nombre}: ${gasto.pesos}"
-  mostrar "En total: ${sumar(gastos)}"
+armemos una función mostrar_todo:
+  para cada gasto de gastos:
+    mostremos "- {gasto.nombre}: ${gasto.pesos}"
+  mostremos "En total: ${sumar(gastos)}"
 
-mostrar "Mis gastos. Para terminar, apretá Enter sin escribir nada."
+mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 anotar()
 mostrar_todo()
 ```
@@ -325,41 +325,41 @@ El final se lee como un resumen: anotar y mostrar todo.
 Cada vez que cambies algo podrías romper otra cosa sin darte cuenta. Una **prueba** hace la comprobación por vos. Agregá esto al final del archivo:
 
 ```nova probar
-estructura Gasto:
-  nombre: texto
-  pesos: entero
+armemos una estructura Gasto que tiene:
+  un nombre (texto)
+  unos pesos (entero)
 
-dato gastos: lista de Gasto = [] guardado en "gastos.json"
+creemos una lista de Gasto llamada gastos, guardada en "gastos.json"
 
-acción sumar(varios: lista de Gasto) devuelve entero:
-  dato total = 0
-  por cada gasto en varios:
-    cambiar total a total + gasto.pesos
+armemos una función sumar que recibe unos varios (lista de Gasto) y devuelve un entero:
+  creemos un dato total que empieza en 0
+  para cada gasto de varios:
+    sumemos gasto.pesos a total
   devolver total
 
-acción anotar():
+armemos una función anotar:
   mientras verdadero:
-    fijo nombre = preguntar("¿En qué gastaste?")
+    preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
     si nombre == "":
       devolver
-    fijo pesos = preguntar_entero("¿Cuántos pesos?")
-    agregar Gasto(nombre: nombre, pesos: pesos) a gastos
+    preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
+    agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
 
-acción mostrar_todo():
-  por cada gasto en gastos:
-    mostrar "- {gasto.nombre}: ${gasto.pesos}"
-  mostrar "En total: ${sumar(gastos)}"
+armemos una función mostrar_todo:
+  para cada gasto de gastos:
+    mostremos "- {gasto.nombre}: ${gasto.pesos}"
+  mostremos "En total: ${sumar(gastos)}"
 
-mostrar "Mis gastos. Para terminar, apretá Enter sin escribir nada."
+mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 anotar()
 mostrar_todo()
 
-prueba "suma todos los gastos":
-  comprobar sumar([]) == 0
-  comprobar sumar([Gasto(nombre: "pan", pesos: 1500), Gasto(nombre: "leche", pesos: 2200)]) == 3700
+armemos una prueba "suma todos los gastos":
+  comprobemos que sumar([]) == 0
+  comprobemos que sumar([Gasto(nombre: "pan", pesos: 1500), Gasto(nombre: "leche", pesos: 2200)]) == 3700
 
-prueba "guarda lo que le dicen" con respuestas ["pan", "1500", ""]:
-  comprobar gastos == [Gasto(nombre: "pan", pesos: 1500)]
+armemos una prueba "guarda lo que le dicen" con respuestas ["pan", "1500", ""]:
+  comprobemos que gastos == [Gasto(nombre: "pan", pesos: 1500)]
 ```
 
 Las pruebas no se ejecutan con el programa. Tienen su propia orden:

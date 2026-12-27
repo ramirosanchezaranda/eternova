@@ -8,6 +8,7 @@ import { analyze, bring, completions, fixes, namesIn } from "../editor/vscode/sr
 import { fold } from "../src/diagnostics.js";
 import { build, format } from "../src/index.js";
 import { newProject } from "../src/nuevo.js";
+import { VERBS } from "../src/natural.js";
 import { CONTEXTUAL, parse, RESERVED } from "../src/parser/parser.js";
 import { colorLines, highlight } from "../sitio/src/colores.js";
 import { examples, from, program } from "./ayuda.js";
@@ -131,12 +132,87 @@ atender "POST /a/{de}" con con:
 
 escuchar 3000 en "0.0.0.0"`;
 
+/** Las palabras de las frases, usadas como nombres, y las frases que no aparecen en los ejemplos. */
+const PHRASES = String.raw`acción sumar(un: entero, una: entero = 1) devuelve entero:
+  devolver un + una
+
+acción crear() devuelve texto:
+  devolver "a"
+
+Creemos un dato que que vale 3 y no cambia
+crear un dato lista (diccionario de texto a entero) que empieza en {"a": 1}, guardado en "a.json"
+creemos un dato vale que empieza con sumar(1, 2)
+creemos un dato fijo pagina (texto) que vale texto:
+  hola {que}
+creemos un dato tipo que empieza en [3, que]
+creemos un diccionario de texto a entero llamado dicho que empieza con {"a": 1}, guardado en "b.json"
+creemos un diccionario de texto a lista de texto llamado otro
+sumar(1, 2)
+sumar 1 a vale
+restemos que de vale
+sumemos (vale + 1) * 2 a tipo[0]
+crear()
+cambiemos lista["a"] a que
+quitemos lista["a"]
+armemos una lista largos con cada un de tipo que cumpla: un > 1
+armemos una lista dobles con un * 2 por cada un de largos
+ordenemos tipo, de mayor a menor
+armemos una estructura Caja de A que tiene:
+  un un (A)  # uno
+  unos de (lista de A) que empieza en []
+armemos un tipo Pago que puede ser:
+  efectivo
+  tarjeta(cuotas: entero)
+creemos una lista de Caja de entero llamada cajas
+ordenemos cajas por un, de menor a mayor
+ordenemos cajas por un
+armemos una función pagar que recibe un con (texto), una de (entero) que empieza en que y un a (acción(entero) devuelve entero) y devuelve una lista de texto y puede fallar:
+  si de está vacía o con no está vacío:
+    fallemos con el motivo "x"
+  fallemos con con
+función corta(a: entero):
+  no hagamos nada
+preguntemos "a" y guardemos la respuesta en a como un número entero
+preguntemos "b {que}" y guardemos la respuesta en b como decimal
+leamos el archivo "a" + "b" y guardemos el texto en el
+escribamos el en el archivo "x{que}"
+borremos el archivo el
+intentemos:
+  mostremos (1 + 2) * 3
+si falla por una cosa:
+  mostremos cosa
+para cada un desde que hasta 10 de a 2:
+  si un es igual a 3:
+    sigamos
+  cortemos
+mostremos sumar(1) + que
+
+armemos una prueba "x" con respuestas ["1"], momento "2026-12-27 15:30":
+  comprobemos que falla pagar("a", 1, largo) con "x"
+  comprobemos 1 == 1
+
+cuando alguien mande algo a "/a/{de}" con con:
+  respondamos con la página:
+    <b>{de}</b>
+
+cuando alguien entre a "/{la}":
+  respondamos con la
+
+permitamos "http://localhost:5173"
+publiquemos la carpeta "publico" + "s"
+escuchemos en el puerto 3000 en "0.0.0.0"`;
+
 const programs: [name: string, source: string][] = [
-  ["nombres", NAMES],
+  ["nombres", NAMES], ["frases", PHRASES],
   ...["manual", "especificacion"].flatMap(doc => examples(read(`../docs/${doc}.md`)).map(e => [`${doc}, línea ${e.line}`, e.source] as [string, string])),
   ...[false, true].map(web => [`nuevo${web ? " --web" : ""}`, newProject("tienda", web)["principal.nova"]] as [string, string]),
   ...["../examples/login/cuentas.nova", "../examples/login/paginas.nova", "./programas/web/sitio.nova", "./programas/fallas.nova"].map(path => [path, read(path)] as [string, string])
 ];
+// Y todo lo que está escrito en la forma natural, también en la corta.
+for (const [name, source] of [...programs]) {
+  const { code, diagnostics } = format(source, "p.nova", "corta");
+  if (!diagnostics.length && !programs.some(([, s]) => s.trimEnd() === code.trimEnd())) programs.push([`${name}, corta`, code]);
+}
 
 /** La misma palabra con otra tilde. Para el lenguaje es igual; un nombre, en cambio, pasa a ser otro. */
 const ACCENTS: Record<string, string> = { a: "á", e: "é", i: "í", o: "ó", u: "ú", y: "ý", n: "ń", l: "ĺ", m: "ḿ", r: "ŕ", s: "ś", c: "ć", p: "ṕ", g: "ǵ", z: "ź", k: "ḱ", w: "ẃ" };
@@ -176,9 +252,11 @@ describe("los colores", () => {
     }
     expect(wrong).toEqual([]);
     // Cada palabra apareció alguna vez, y no falta ninguna en las listas.
+    const phrases = `${Object.keys(VERBS).join(" ")} alguien algo archivo cambia carpeta cuando cumpla el empieza entre esta formulario funcion guardada guardemos hagamos la llamada llamado mande motivo numero
+      pagina para puede puerto recibe respuesta ser tiene tipo todo un una unas unos vacia vacio vale textos enteros`.split(/\s+/);
     const all = new Set([...RESERVED, ...[...CONTEXTUAL].map(fold)]);
     expect([...all].filter(w => !seen.has(w) && w !== "largo")).toEqual([]);
-    expect([...seen].filter(w => !all.has(w) && !["texto", "entero", "decimal", "booleano", "lista", "diccionario", "opcional"].includes(w))).toEqual([]);
+    expect([...seen].map(w => w.toLowerCase()).filter(w => !all.has(w) && ![...phrases, "texto", "entero", "decimal", "booleano", "lista", "diccionario", "opcional"].includes(w))).toEqual([]);
   });
 
   it("da igual con o sin tildes", () => {

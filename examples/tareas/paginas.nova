@@ -1,10 +1,10 @@
 # Lo que se ve. Todo valor entre llaves se protege solo: si alguien anota "<b>pan</b>", se lee tal cual.
 # Los estilos están en publico/estilos.css.
-usar Fecha, día_de_semana, fecha_larga de "fechas"
-usar contar, convertir, tramo de "listas"
-usar Cuándo, Tarea, cuándo, del_grupo, leer_fecha de "tareas.nova"
+traigamos Fecha, día_de_semana y fecha_larga de "fechas"
+traigamos contar, convertir y tramo de "listas"
+traigamos Cuándo, Tarea, cuándo, del_grupo y leer_fecha de "tareas.nova"
 
-acción armar(título: texto, contenido: html) devuelve html:
+armemos una función armar que recibe un título (texto) y un contenido (html) y devuelve un html:
   devolver html:
     <!doctype html>
     <html lang="es">
@@ -21,8 +21,8 @@ acción armar(título: texto, contenido: html) devuelve html:
     </html>
 
 # La hoja del almanaque: el mes, el número y el día. Los domingos van en rojo.
-acción hoja(día: Fecha) devuelve html:
-  fijo partes = separar(fecha_larga(día), " ")
+armemos una función hoja que recibe un día (Fecha) y devuelve un html:
+  creemos un dato partes que vale separar(fecha_larga(día), " ")
   devolver html:
     <p class="hoja {"domingo" si día_de_semana(día) == 7 si no ""}">
       <span class="mes">{partes[3]}</span>
@@ -30,7 +30,7 @@ acción hoja(día: Fecha) devuelve html:
       <span class="semana">{partes[0]}</span>
     </p>
 
-acción avisos(errores: lista de texto) devuelve html:
+armemos una función avisos que recibe unos errores (lista de texto) y devuelve un html:
   si errores == []:
     devolver html ""
   devolver html:
@@ -39,8 +39,8 @@ acción avisos(errores: lista de texto) devuelve html:
 # ---------- entrar ----------
 
 # "tipo" le dice al navegador si tiene que completar una contraseña guardada o proponer una nueva.
-acción _acceso(título: texto, ruta: texto, tipo: texto, otra: html, correo: texto, errores: lista de texto, día: Fecha) devuelve html:
-  fijo contenido = html:
+armemos una función _acceso que recibe un título (texto), una ruta (texto), un tipo (texto), una otra (html), un correo (texto), unos errores (lista de texto) y un día (Fecha) y devuelve un html:
+  creemos un dato contenido que vale html:
     <main class="acceso">
       {hoja(día)}
       <h1>{título}</h1>
@@ -56,38 +56,38 @@ acción _acceso(título: texto, ruta: texto, tipo: texto, otra: html, correo: te
     </main>
   devolver armar(título, contenido)
 
-acción página_de_ingreso(correo: texto, errores: lista de texto, día: Fecha) devuelve html:
+armemos una función página_de_ingreso que recibe un correo (texto), unos errores (lista de texto) y un día (Fecha) y devuelve un html:
   devolver _acceso("Ingresar", "ingresar", "current-password", html "¿No tenés cuenta? <a href=\"/crear-cuenta\">Creá una</a>", correo, errores, día)
 
-acción página_de_registro(correo: texto, errores: lista de texto, día: Fecha) devuelve html:
+armemos una función página_de_registro que recibe un correo (texto), unos errores (lista de texto) y un día (Fecha) y devuelve un html:
   devolver _acceso("Crear cuenta", "crear-cuenta", "new-password", html "¿Ya tenés cuenta? <a href=\"/ingresar\">Ingresá</a>", correo, errores, día)
 
 # ---------- las tareas ----------
 
 # Lo que se estaba por anotar: si algo está mal, se muestra de nuevo para corregirlo.
-estructura Borrador:
-  título: texto = ""
-  vence: texto = ""
-  errores: lista de texto = []
+armemos una estructura Borrador que tiene:
+  un título (texto) que empieza en ""
+  un vence (texto) que empieza en ""
+  unos errores (lista de texto) que empieza en []
 
-acción resumen(para_hoy: entero, atrasadas: entero) devuelve texto:
-  fijo tarde = "{atrasadas} {"atrasada" si atrasadas == 1 si no "atrasadas"}"
+armemos una función resumen que recibe una para_hoy (entero) y unas atrasadas (entero) y devuelve un texto:
+  creemos un dato tarde que vale "{atrasadas} {"atrasada" si atrasadas == 1 si no "atrasadas"}" y no cambia
   si para_hoy == 0:
     devolver "Nada para hoy" si atrasadas == 0 si no tarde
   devolver "{para_hoy} para hoy" si atrasadas == 0 si no "{para_hoy} para hoy y {tarde}"
 
-acción página_de_tareas(correo: texto, tareas: lista de Tarea, día: Fecha, borrador: Borrador) devuelve html:
-  dato grupos: lista de html = []
-  por cada título, grupo en {"Atrasadas": Cuándo.atrasada, "Hoy": Cuándo.hoy, "En los próximos días": Cuándo.esta_semana, "Más adelante": Cuándo.más_adelante, "Sin fecha": Cuándo.sin_fecha}:
-    fijo suyas = tareas.del_grupo(grupo, día)
+armemos una función página_de_tareas que recibe un correo (texto), unas tareas (lista de Tarea), un día (Fecha) y un borrador (Borrador) y devuelve un html:
+  creemos una lista de html llamada grupos
+  para cada título, grupo de {"Atrasadas": Cuándo.atrasada, "Hoy": Cuándo.hoy, "En los próximos días": Cuándo.esta_semana, "Más adelante": Cuándo.más_adelante, "Sin fecha": Cuándo.sin_fecha}:
+    creemos un dato suyas que vale tareas.del_grupo(grupo, día)
     si suyas != []:
-      agregar html "<section class=\"{"tarde" si grupo es atrasada si no ""}\"><h2>{título}</h2><ul>{suyas.convertir(con t: _renglón(t))}</ul></section>" a grupos
-  fijo hechas = tareas.del_grupo(Cuándo.terminada, día)
+      agreguemos html "<section class=\"{"tarde" si grupo es atrasada si no ""}\"><h2>{título}</h2><ul>{suyas.convertir(con t: _renglón(t))}</ul></section>" a grupos
+  creemos un dato hechas que vale tareas.del_grupo(Cuándo.terminada, día)
   si hechas != []:
-    agregar html "<details class=\"hechas\"><summary>Hechas ({largo(hechas)})</summary><ul>{hechas.convertir(con t: _renglón(t))}</ul></details>" a grupos
+    agreguemos html "<details class=\"hechas\"><summary>Hechas ({largo(hechas)})</summary><ul>{hechas.convertir(con t: _renglón(t))}</ul></details>" a grupos
   si tareas == []:
-    agregar html "<p class=\"vacío\">Todavía no anotaste nada. Empezá por lo primero que se te venga a la cabeza.</p>" a grupos
-  fijo contenido = html:
+    agreguemos html "<p class=\"vacío\">Todavía no anotaste nada. Empezá por lo primero que se te venga a la cabeza.</p>" a grupos
+  creemos un dato contenido que vale html:
     <header>
       {hoja(día)}
       <div>
@@ -101,7 +101,7 @@ acción página_de_tareas(correo: texto, tareas: lista de Tarea, día: Fecha, bo
     </main>
   devolver armar("Tareas", contenido)
 
-acción _formulario(borrador: Borrador) devuelve html:
+armemos una función _formulario que recibe un borrador (Borrador) y devuelve un html:
   devolver html:
     <form class="nueva" method="post" action="/tareas" enctype="multipart/form-data">
       {avisos(borrador.errores)}
@@ -120,7 +120,7 @@ acción _formulario(borrador: Borrador) devuelve html:
       <button class="principal">Anotar</button>
     </form>
 
-acción _renglón(t: Tarea) devuelve html:
+armemos una función _renglón que recibe un t (Tarea) y devuelve un html:
   devolver html:
     <li>
       <div class="cuándo">{_fecha(t)}</div>
@@ -141,33 +141,33 @@ acción _renglón(t: Tarea) devuelve html:
       </div>
     </li>
 
-acción _botón(t: Tarea, estado: texto, dice: texto) devuelve html:
+armemos una función _botón que recibe un t (Tarea), un estado (texto) y un dice (texto) y devuelve un html:
   devolver html:
     <form method="post" action="/tareas/{t.id}/estado"><button name="estado" value="{estado}" aria-label="{dice}: {t.título}">{dice}</button></form>
 
-acción _fecha(t: Tarea) devuelve html:
-  fijo vence = leer_fecha(t.vence si falta "")
+armemos una función _fecha que recibe un t (Tarea) y devuelve un html:
+  creemos un dato vence que vale leer_fecha(t.vence si falta "")
   si no hay vence:
     devolver html ""
-  fijo mes = separar(fecha_larga(vence), " ")[3]
+  creemos un dato mes que vale separar(fecha_larga(vence), " ")[3]
   devolver html "<b>{vence.día}</b> <span>{tramo(mes, 0, 3)}</span>"
 
-acción _detalle(t: Tarea) devuelve html:
-  dato partes: lista de html = []
+armemos una función _detalle que recibe un t (Tarea) y devuelve un html:
+  creemos una lista de html llamada partes
   según t.estado:
     caso en_curso:
-      agregar html "<b>En curso</b>" a partes
+      agreguemos html "<b>En curso</b>" a partes
     caso hecha(cuándo: día):
       si hay cuándo_fue = leer_fecha(día):
-        agregar html "<span>Hecha el {fecha_larga(cuándo_fue)}</span>" a partes
+        agreguemos html "<span>Hecha el {fecha_larga(cuándo_fue)}</span>" a partes
     caso pendiente:
       nada
   si hay adjunto = t.adjunto:
-    agregar html "<a href=\"/tareas/{t.id}/adjunto\" download>{adjunto.nombre}</a>" a partes
+    agreguemos html "<a href=\"/tareas/{t.id}/adjunto\" download>{adjunto.nombre}</a>" a partes
   devolver html "<p class=\"detalle\">{partes}</p>"
 
-acción página_de_aviso(título: texto, dice: texto) devuelve html:
-  fijo contenido = html:
+armemos una función página_de_aviso que recibe un título (texto) y un dice (texto) y devuelve un html:
+  creemos un dato contenido que vale html:
     <main class="acceso">
       <h1>{título}</h1>
       <p>{dice}</p>
@@ -177,12 +177,12 @@ acción página_de_aviso(título: texto, dice: texto) devuelve html:
 
 # ---------- pruebas ----------
 
-prueba "el resumen de arriba":
-  comprobar resumen(0, 0) == "Nada para hoy"
-  comprobar resumen(2, 0) == "2 para hoy"
-  comprobar resumen(0, 1) == "1 atrasada"
-  comprobar resumen(1, 3) == "1 para hoy y 3 atrasadas"
+armemos una prueba "el resumen de arriba":
+  comprobemos que resumen(0, 0) == "Nada para hoy"
+  comprobemos que resumen(2, 0) == "2 para hoy"
+  comprobemos que resumen(0, 1) == "1 atrasada"
+  comprobemos que resumen(1, 3) == "1 para hoy y 3 atrasadas"
 
-prueba "los domingos van en rojo":
-  comprobar contiene("{hoja(Fecha(año: 2026, mes: 12, día: 27))}", "domingo\"")
-  comprobar no contiene("{hoja(Fecha(año: 2026, mes: 12, día: 28))}", "domingo")
+armemos una prueba "los domingos van en rojo":
+  comprobemos que contiene("{hoja(Fecha(año: 2026, mes: 12, día: 27))}", "domingo\"")
+  comprobemos que no contiene("{hoja(Fecha(año: 2026, mes: 12, día: 28))}", "domingo")

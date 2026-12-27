@@ -5,6 +5,8 @@
  * Las expresiones usan solo lo que VS Code y JavaScript entienden igual: sin \b, que en
  * JavaScript no conoce las tildes, y con largo fijo para mirar hacia atrás.
  */
+import { VERBS } from "../../src/natural.js";
+
 export interface Rule {
   name?: string;
   contentName?: string;
@@ -23,7 +25,7 @@ export interface Grammar { name: string; scopeName: string; patterns: Rule[]; re
 const LETTER = "[\\p{L}\\p{Nd}_]";
 const NAME = `[\\p{L}_]${LETTER}*`;
 /** Alguna de esas palabras, entera y con o sin tildes. */
-const word = (...all: string[]): string => `(?<!${LETTER})(?:${all.map(w => w.replace("ó", "[oó]").replace("ú", "[uú]")).join("|")})(?!${LETTER})`;
+const word = (...all: string[]): string => `(?<!${LETTER})(?:${all.map(w => w.replace("ó", "[oó]").replace("ú", "[uú]").replace("á", "[aá]").replace("í", "[ií]")).join("|")})(?!${LETTER})`;
 const END = "\\s*(?:#.*)?$";
 /** Entre dos valores: después de algo que terminó, y antes de algo que empieza. */
 const AFTER = `(?<=[\\p{L}\\p{Nd}_)\\]}"] )`;
@@ -73,8 +75,108 @@ function markup(prefix: string, quote: string, stop: string, escape: string): Re
 
 /** Un bloque: empieza con esa línea y sigue mientras haya más indentación. */
 const block = (header: string, more: Rule): Rule => ({ begin: `^(\\s*)${header}`, while: `^(?=\\1\\s+\\S|\\s*$)`, ...more });
+
+// ---------- la forma natural ----------
+
+/** Los verbos que dicen eso, al empezar la línea. Pueden ir con mayúscula. */
+const verbs = (...actions: string[]): string => `^\\s*(${word(...Object.keys(VERBS).filter(v => actions.includes(VERBS[v])).map(v => `[${v[0].toUpperCase()}${v[0]}]${v.slice(1)}`))})`;
+/** Todas esas palabras son del lenguaje: cada una entre paréntesis, para nombrarlas. */
+const said = (phrase: string): string => phrase.split(" ").map(w => `(${w.replace(/[óúáí]/g, v => ({ ó: "[oó]", ú: "[uú]", á: "[aá]", í: "[ií]" })[v]!)})`).join("\\s+") + `(?!${LETTER})`;
+const words = (n: number): string[] => Array<string>(n).fill(KEYWORD);
+const phrase = (text: string): Rule => ({ match: `(?<!${LETTER})${said(text)}`, captures: named(...words(text.split(" ").length)) });
+const ONE = "una|unos|unas|un";
+/** Después de un verbo, no es una frase si sigue como un nombre: "sumar(1, 2)", "leer = 1". */
+const FREE = "(?=\\s+[^=.\\s])";
+const STARTS = "(?:empieza\\s+(?:en|con)|vale)";
+const start: Rule = { match: `(?<!${LETTER})(que)\\s+(empieza)\\s+(en|con)(?!${LETTER})`, captures: named(...words(3)) };
+const saved: Rule = { match: `(?<!${LETTER})(guardad[oa])\\s+(en)(?=\\s*"[^"]*"${END})`, captures: named(...words(2)) };
+/** un nombre (texto) que empieza en "Ana" */
+const field = (stop: string): Rule[] => [
+  { begin: `(?:(?<!${LETTER})(${ONE})\\s+)?(?<!${LETTER})(${NAME})\\s*\\(`, end: "\\)|$", beginCaptures: named(KEYWORD, FIELD), patterns: use("tipo") },
+  { begin: `(?<!${LETTER})(que)\\s+(empieza)\\s+(en|con)(?!${LETTER})`, end: stop, beginCaptures: named(...words(3)), patterns: use("valor") }
+];
+const MANY: Rule = { name: "support.type.nova", match: word("textos", "enteros", "decimales", "booleanos", "listas", "diccionarios") };
+
+const natural: Rule[] = [
+  {
+    begin: `${verbs("crear")}\\s+(una)\\s+(funci[oó]n|acci[oó]n)\\s+(${NAME})`, end: `:(?=${END})|^(?=[^\\s)#])`, beginCaptures: named(KEYWORD, KEYWORD, STORAGE, ACTION),
+    patterns: [
+      ...use("comentario"), phrase("que no recibe nada"), phrase("que recibe"), phrase("puede fallar"),
+      { begin: `(?<!${LETTER})(devuelve)(?:\\s+(${ONE}))?(?!${LETTER})`, end: `(?=,|:${END})|(?<=\\s)(?=y\\s+puede)|$`, beginCaptures: named(...words(2)), patterns: use("tipo") },
+      ...field(`(?=[,:]|\\s+y\\s+(?:devuelve|puede|(?:${ONE})\\s|${NAME}\\s*\\())|$`),
+      { match: `(?<!${LETTER})(de|a)\\s+(${NAME})`, captures: named(KEYWORD, TYPE) }, { name: KEYWORD, match: word("y", "que") }
+    ]
+  },
+  block(`(${verbs("crear").slice(5, -1)})\\s+(una)\\s+(estructura)\\s+(${NAME})((?:\\s+(?:de|a)\\s+${NAME})*)\\s+(que)\\s+(tiene)\\s*(?=:)`, {
+    beginCaptures: named(undefined, KEYWORD, KEYWORD, STORAGE, TYPE, { patterns: use("tipo") }, KEYWORD, KEYWORD), patterns: [...use("comentario"), ...field("$"), ...use("campo", "por_defecto")]
+  }),
+  block(`(${verbs("crear").slice(5, -1)})\\s+(un)\\s+(tipo)\\s+(${NAME})((?:\\s+(?:de|a)\\s+${NAME})*)\\s+(que)\\s+(puede)\\s+(ser)\\s*(?=:)`, {
+    beginCaptures: named(undefined, KEYWORD, KEYWORD, STORAGE, TYPE, { patterns: use("tipo") }, KEYWORD, KEYWORD, KEYWORD), patterns: [...use("comentario"), { begin: "\\(", end: "\\)|$", patterns: use("comentario", "campo", "por_defecto") }, { name: "variable.other.enummember.nova", match: NAME }]
+  }),
+  {
+    begin: `${verbs("crear")}\\s+(un)\\s+(dato)(?:\\s+(fijo)(?=\\s+(?!que\\s)))?\\s+(${NAME})\\s*(\\((?:[^()]|\\([^()]*\\))*\\))?(?:\\s*(que))?(?:\\s*(empieza)\\s+(en|con)|\\s*(vale))?(?!${LETTER})`, end: "$",
+    beginCaptures: named(KEYWORD, KEYWORD, STORAGE, STORAGE, VARIABLE, { patterns: use("tipo") }, KEYWORD, KEYWORD, KEYWORD, KEYWORD),
+    patterns: [{ match: `(?<!${LETTER})(y)\\s+(no)\\s+(cambia)(?=${END})`, captures: named(...words(3)) }, saved, ...use("código")]
+  },
+  {
+    begin: `${verbs("crear")}\\s+(una?)(?=\\s+(?:lista\\s+de|diccionario)(?!${LETTER}))`, end: "$", beginCaptures: named(KEYWORD, KEYWORD),
+    patterns: [
+      { match: `(?<!${LETTER})(llamad[oa])\\s+(${NAME})`, captures: named(KEYWORD, VARIABLE) },
+      { begin: `(?<!${LETTER})(que)\\s+(empieza)\\s+(en|con)(?!${LETTER})`, end: "$", beginCaptures: named(...words(3)), patterns: [saved, ...use("código")] },
+      saved, ...use("texto"), MANY, ...use("tipo")
+    ]
+  },
+  {
+    begin: `${verbs("crear")}\\s+(una)\\s+(lista)\\s+(${NAME})\\s+(con)(?!${LETTER})`, end: "$", beginCaptures: named(KEYWORD, KEYWORD, KEYWORD, VARIABLE, KEYWORD),
+    patterns: [{ match: `(?<!${LETTER})(?:(por)\\s+)?(cada)\\s+(${NAME})\\s+(de|en)(?!${LETTER})`, captures: named(KEYWORD, KEYWORD, VARIABLE, KEYWORD) }, { match: `(?<!${LETTER})(que)\\s+(cumpl[ae])(?!${LETTER})`, captures: named(...words(2)) }, ...use("código")]
+  },
+  {
+    begin: `${verbs("crear")}\\s+(una)\\s+(prueba)(?=\\s*")`, end: `(?=:${END})|$`, beginCaptures: named(...words(3)),
+    patterns: [{ match: `(?:${AFTER}(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno|internet|momento)(?=\\s*[\\[{"])`, captures: named(KEYWORD, KEYWORD) }, ...use("código")]
+  },
+  { begin: `${verbs("usar")}(?:\\s+(todo))?${FREE}`, end: "$", beginCaptures: named(...words(2)), patterns: [{ name: KEYWORD, match: `${word("de")}(?=\\s*")` }, ...use("código")] },
+  {
+    begin: `^\\s*([Pp]ara)\\s+(cada)\\s+(${NAME})(?:\\s*,\\s*(${NAME}))?\\s+(de|en|desde)(?!${LETTER})`, end: "$", beginCaptures: named(KEYWORD, KEYWORD, VARIABLE, VARIABLE, KEYWORD),
+    patterns: [{ name: KEYWORD, match: `${AFTER}(?:hasta|de\\s+a)${BEFORE}` }, ...use("código")]
+  },
+  { begin: `${verbs("repetir")}${FREE}`, end: "$", beginCaptures: named(KEYWORD), patterns: [{ name: KEYWORD, match: `${AFTER}veces(?=\\s*:${END})` }, ...use("código")] },
+  { begin: `${verbs("cambiar")}\\s+(${NAME})`, end: `${AFTER}(a|por)(?=\\s)|$`, beginCaptures: named(KEYWORD, VARIABLE), endCaptures: named(KEYWORD), patterns: use("posición", "código") },
+  { begin: `${verbs("agregar", "sumar")}${FREE}`, end: "$", beginCaptures: named(KEYWORD), patterns: [{ name: KEYWORD, match: `${AFTER}a(?=\\s+${NAME}(?:[.\\[].*)?${END})` }, ...use("código")] },
+  { begin: `${verbs("restar")}${FREE}`, end: "$", beginCaptures: named(KEYWORD), patterns: [{ name: KEYWORD, match: `${AFTER}de(?=\\s+${NAME}(?:[.\\[].*)?${END})` }, ...use("código")] },
+  {
+    begin: `${verbs("preguntar", "leer")}${FREE}`, end: "$", beginCaptures: named(KEYWORD),
+    patterns: [
+      { match: `(?<!${LETTER})(y)\\s+(guardemos)\\s+(la)\\s+(respuesta)\\s+(en)\\s+(${NAME})(?:\\s+(como)(?:\\s+(un))?(?:\\s+(n[uú]mero))?\\s+(entero|decimal))?(?=${END})`, captures: named(...words(5), VARIABLE, ...words(4)) },
+      { match: `(?<!${LETTER})(y)\\s+(guardemos)\\s+(el)\\s+(texto)\\s+(en)\\s+(${NAME})(?=${END})`, captures: named(...words(5), VARIABLE) },
+      { match: `(?<=\\s)(el)\\s+(archivo)(?=\\s)`, captures: named(...words(2)) }, ...use("código")
+    ]
+  },
+  {
+    begin: `${verbs("ordenar")}\\s+(${NAME})`, end: "$", beginCaptures: named(KEYWORD, VARIABLE),
+    patterns: [
+      { match: `(?<!${LETTER})(de)\\s+(mayor|menor)\\s+(a)\\s+(mayor|menor)(?=${END})`, captures: named(...words(4)) },
+      { match: `(?<=\\s)(por)\\s+(${NAME})`, captures: named(KEYWORD, FIELD) }, ...use("posición", "código")
+    ]
+  },
+  { match: `^\\s*([Cc]uando)\\s+(alguien)\\s+(?:(entre)\\s+(a)|(mande)\\s+(?:(un)\\s+(formulario)|(datos|algo))\\s+(a))(?=\\s*")`, captures: named(...words(9)) },
+  { match: `${verbs("responder")}\\s+(con)(?:\\s+(la)\\s+(p[aá]gina)(?=\\s+[^\\s=.]))?(?!${LETTER})`, captures: named(...words(4)) },
+  { begin: `${verbs("escuchar")}\\s+(en)\\s+(el)\\s+(puerto)`, end: "$", beginCaptures: named(...words(4)), patterns: [{ name: KEYWORD, match: `${AFTER}en${BEFORE}` }, ...use("código")] },
+  { match: `${verbs("publicar")}\\s+(la)\\s+(carpeta)(?!${LETTER})`, captures: named(...words(3)) },
+  { match: `${verbs("borrar")}\\s+(el)\\s+(archivo)(?!${LETTER})`, captures: named(...words(3)) },
+  { begin: `${verbs("escribir")}${FREE}`, end: "$", beginCaptures: named(KEYWORD), patterns: [{ match: `(?<=\\s)(en)\\s+(el)\\s+(archivo)(?=\\s)`, captures: named(...words(3)) }, ...use("código")] },
+  { match: `^\\s*(si)\\s+(falla)\\s+(por)\\s+(una?)(?!${LETTER})`, captures: named(...words(4)) },
+  { match: `^\\s*([Nn]o)\\s+(hagamos)\\s+(nada)(?=${END})`, captures: named(...words(3)) },
+  { match: `${verbs("fallar")}\\s+(con)(?:\\s+(el)\\s+(motivo)(?=\\s+\\S))?(?!${LETTER})`, captures: named(...words(4)) },
+  { begin: `${verbs("comprobar")}\\s+(que)\\s+(falla)(?!${LETTER})`, end: "$", beginCaptures: named(...words(3)), patterns: [{ name: KEYWORD, match: `${AFTER}con(?=\\s+(?!${NAME}\\s*[,:]|nada\\s*:))` }, ...use("código")] },
+  { match: `${verbs("comprobar")}(?:\\s+(que)(?!${LETTER}))?`, captures: named(...words(2)) },
+  { match: `${verbs("mostrar", "devolver", "fallar", "quitar", "permitir", "publicar", "escuchar", "intentar", "cortar", "seguir")}(?!\\s*[=.])`, captures: named(KEYWORD) }
+];
+
 /** "fijo pie = html:" y "devolver texto:", con lo que va debajo. */
-const text = (kind: string, more: Rule): Rule => block(`(?:(${word("comprobar")})|(?=${word("dato", "fijo", "cambiar", "devolver", "mostrar")}))(.*(?<!${LETTER}))(${kind})(\\s*:${END})`, { beginCaptures: named(undefined, KEYWORD, { patterns: use("código") }, "support.type.nova", { patterns: use("comentario") }), ...more });
+const text = (kind: string, more: Rule): Rule => ({
+  begin: `^(?=(\\s*)(?:${word("dato", "fijo", "cambiar", "devolver", "mostrar", "comprobar")}|(?:${Object.keys(VERBS).map(v => `[${v[0].toUpperCase()}${v[0]}]${v.slice(1)}`).join("|")})(?!${LETTER})(?!\\s+una\\s+(?:funci|acci))))(.*(?<!${LETTER}))(${kind})(\\s*:${END})`, while: `^(?=\\1\\s+\\S|\\s*$)`,
+  beginCaptures: named(undefined, { patterns: use("con_tipo", "código") }, "support.type.nova", { patterns: use("comentario") }), ...more
+});
 /** Una definición: "estructura Caja de A:", con sus líneas debajo. */
 const definition = (kind: string, patterns: Rule[]): Rule => block(`(${kind})\\s+(${NAME})((?:\\s+(?:de|a)\\s+${NAME})*)\\s*(?=:)`, { beginCaptures: named(undefined, STORAGE, TYPE, { patterns: use("tipo") }), patterns });
 
@@ -117,22 +219,26 @@ export function grammar(): Grammar {
 
     definición: {
       patterns: [
+        // "respondamos con la página:", y debajo lo que lleva.
+        { begin: `^(?=(\\s*)\\S)(${verbs("responder").slice(1)}\\s+(con)\\s+(la)\\s+(p[aá]gina))(\\s*:${END})`, while: `^(?=\\1\\s+\\S|\\s*$)`, beginCaptures: named(undefined, undefined, ...words(4), { patterns: use("comentario") }), contentName: "text.html.nova", patterns: use("en_bloque") },
         text("html", { contentName: "text.html.nova", patterns: use("en_bloque") }),
         text("texto", { contentName: "string.unquoted.block.nova", patterns: use("escape_de_bloque", "llaves") }),
         definition("estructura", use("comentario", "campo", "por_defecto")),
         definition("opciones", [...use("comentario"), { begin: "\\(", end: "\\)|$", patterns: use("comentario", "campo", "por_defecto") }, { name: "variable.other.enummember.nova", match: NAME }]),
         {
           // Termina en los dos puntos del final. Si faltan, en la próxima línea que empiece sin indentación.
-          begin: `(${word("acción")})\\s+(${NAME})`, end: `:(?=${END})|^(?=[^\\s)#])`, beginCaptures: named(STORAGE, ACTION),
+          begin: `(${word("acción", "función")})\\s+(${NAME})`, end: `:(?=${END})|^(?=[^\\s)#])`, beginCaptures: named(STORAGE, ACTION),
           patterns: [...use("comentario"), { begin: `(${word("acción")})\\(`, end: "\\)|$", beginCaptures: named(STORAGE), patterns: use("tipo") }, { begin: "\\(", end: "\\)|^(?=[^\\s)#])", patterns: use("comentario", "campo") }, { match: `(${word("o")})\\s+(${word("falla")})`, captures: named(KEYWORD, KEYWORD) }, ...use("tipo")]
         },
-        { begin: `(${word("dato", "fijo")})\\s+(${NAME})\\s*:`, end: "(?=[=#])|$", beginCaptures: named(STORAGE, VARIABLE), patterns: use("tipo") }
+        ...use("con_tipo")
       ]
     },
+    con_tipo: { begin: `(${word("dato", "fijo")})\\s+(${NAME})\\s*:`, end: "(?=[=#])|$", beginCaptures: named(STORAGE, VARIABLE), patterns: use("tipo") },
 
     // Las palabras que valen solo en su lugar: cada instrucción conoce las suyas.
     instrucción: {
       patterns: [
+        ...natural,
         { begin: `^\\s*(${word("usar")})`, end: "$", beginCaptures: named(KEYWORD), patterns: [{ name: KEYWORD, match: `${word("de")}(?=\\s*")` }, ...use("código")] },
         {
           begin: `(${word("por")})\\s+(${word("cada")})\\s+(${NAME})(?:\\s*,\\s*(${NAME}))?`, end: "$", beginCaptures: named(KEYWORD, KEYWORD, VARIABLE, VARIABLE),
@@ -164,6 +270,7 @@ export function grammar(): Grammar {
         ...use("comentario", "html", "texto", "número", "instrucción"),
         { name: FIELD, match: `(?<=\\.)${NAME}(?!${LETTER}|\\()|(?<=\\(|, )${NAME}(?=\\s*:)` }, // un campo se puede llamar como una palabra: punto.y
         { name: "keyword.operator.expression.nova", match: `${word("es")}\\s+(?:igual\\s+a|distinto\\s+de|(?:mayor|menor)\\s+(?:que|o\\s+igual\\s+(?:que|a)))(?!${LETTER})` },
+        { name: "keyword.operator.expression.nova", match: `${word("está")}\\s+vac[ií][oa](?!${LETTER})` },
         { match: `(${word("es")})\\s+(${NAME})`, captures: named("keyword.operator.expression.nova", "variable.other.enummember.nova") },
         { name: STORAGE, match: `${word("con")}(?=\\s+${NAME}\\s*(?:,\\s*${NAME}\\s*)*:)` },
         { begin: `(?<=\\) )como(?=\\s)`, end: `(?=[^\\p{L}\\p{Nd}_\\s]|${word("si", "sino", "y", "o", "es", "como")})|$`, beginCaptures: { 0: { name: KEYWORD } }, patterns: use("tipo") },

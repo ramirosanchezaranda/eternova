@@ -3,17 +3,17 @@
 Un lenguaje de programación en español. Sirve para programas de la terminal, páginas web y APIs.
 
 ```nova
-estructura Gasto:
-  nombre: texto
-  pesos: entero
+armemos una estructura Gasto que tiene:
+  un nombre (texto)
+  unos pesos (entero)
 
-fijo gastos = [Gasto(nombre: "Pan", pesos: 1500), Gasto(nombre: "Luz", pesos: 48000)]
+creemos un dato gastos que vale [Gasto(nombre: "Pan", pesos: 1500), Gasto(nombre: "Luz", pesos: 48000)]
 
-dato total = 0
-por cada gasto en gastos:
-  mostrar "{gasto.nombre}: ${gasto.pesos}"
-  cambiar total a total + gasto.pesos
-mostrar "En total: ${total}"
+creemos un dato total que empieza en 0
+para cada gasto de gastos:
+  mostremos "{gasto.nombre}: ${gasto.pesos}"
+  sumemos gasto.pesos a total
+mostremos "En total: ${total}"
 ```
 
 ```salida
@@ -25,8 +25,8 @@ En total: $49500
 Si algo está mal, lo dice antes de ejecutar, con el problema y la solución:
 
 ```nova error N301
-dato edad = 25
-mostrar edda
+creemos un dato edad que empieza en 25
+mostremos edda
 ```
 
 ```terminal
@@ -43,10 +43,10 @@ Más detalle: eternova explicar N301
 Una web son cuatro renglones:
 
 ```nova pedido: GET /hola/Ana
-atender "GET /hola/{nombre}":
-  devolver html "<h1>Hola, {nombre}</h1>"
+cuando alguien entre a "/hola/{nombre}":
+  respondamos con la página "<h1>Hola, {nombre}</h1>"
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 ```salida

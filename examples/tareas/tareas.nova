@@ -1,36 +1,35 @@
 # Las tareas de todos, y lo que se puede hacer con ellas.
 # Cada acción recibe de quién es el pedido: lo de otro se contesta igual que lo que no existe.
-usar borrar_archivo de "archivos"
-usar Fecha, días_entre, fecha_de_texto, fecha_iso de "fechas"
-usar convertir, filtrar, ordenar_por, valores de "listas"
-usar repetir_texto de "textos"
+traigamos Fecha, días_entre, fecha_de_texto y fecha_iso de "fechas"
+traigamos convertir, filtrar, ordenar_por y valores de "listas"
+traigamos repetir_texto de "textos"
 
-opciones Estado:
+armemos un tipo Estado que puede ser:
   pendiente
   en_curso
   hecha(cuándo: texto)
 
 # "archivo" es el nombre con el que quedó guardado, que nadie puede adivinar. "nombre", el que tenía en la computadora de su dueño.
-estructura Adjunto:
-  nombre: texto
-  archivo: texto
+armemos una estructura Adjunto que tiene:
+  un nombre (texto)
+  un archivo (texto)
 
 # Las fechas van como 2026-12-31.
-estructura Tarea:
-  id: entero
-  dueño: texto
-  título: texto
-  vence: opcional texto = nada
-  estado: Estado = Estado.pendiente
-  adjunto: opcional Adjunto = nada
+armemos una estructura Tarea que tiene:
+  un id (entero)
+  un dueño (texto)
+  un título (texto)
+  un vence (opcional texto) que empieza en nada
+  un estado (Estado) que empieza en Estado.pendiente
+  un adjunto (opcional Adjunto) que empieza en nada
 
-estructura Libreta:
-  próxima: entero = 1
-  tareas: diccionario de entero a Tarea = {}
+armemos una estructura Libreta que tiene:
+  una próxima (entero) que empieza en 1
+  unas tareas (diccionario de entero a Tarea) que empieza en {}
 
-dato libreta: Libreta = Libreta() guardado en "tareas.json"
+creemos un dato libreta (Libreta) que empieza en Libreta(), guardado en "tareas.json"
 
-opciones Cuándo:
+armemos un tipo Cuándo que puede ser:
   atrasada
   hoy
   esta_semana
@@ -38,62 +37,62 @@ opciones Cuándo:
   sin_fecha
   terminada
 
-fijo carpeta_de_adjuntos = "adjuntos"
+creemos un dato carpeta_de_adjuntos que vale "adjuntos" y no cambia
 
 # Lo que hay que corregir antes de anotarla. Vacía si está bien.
-acción revisar_tarea(título: texto, vence: texto) devuelve lista de texto:
-  dato errores: lista de texto = []
+armemos una función revisar_tarea que recibe un título (texto) y un vence (texto) y devuelve una lista de texto:
+  creemos una lista de textos llamada errores
   si título == "":
-    agregar "Escribí qué hay que hacer" a errores
+    agreguemos "Escribí qué hay que hacer" a errores
   si no si largo(título) > 200:
-    agregar "Es muy largo: tiene que entrar en 200 letras" a errores
+    agreguemos "Es muy largo: tiene que entrar en 200 letras" a errores
   si vence != "" y no hay leer_fecha(vence):
-    agregar "La fecha no es válida" a errores
+    agreguemos "La fecha no es válida" a errores
   devolver errores
 
-acción leer_fecha(escrita: texto) devuelve opcional Fecha:
-  intentar:
+armemos una función leer_fecha que recibe una escrita (texto) y devuelve un opcional Fecha:
+  intentemos:
     devolver fecha_de_texto(escrita)
   si falla:
     devolver nada
 
-acción anotar(dueño: texto, título: texto, vence: texto, adjunto: opcional Adjunto = nada) devuelve Tarea:
+armemos una función anotar que recibe un dueño (texto), un título (texto), un vence (texto) y un adjunto (opcional Adjunto) que empieza en nada y devuelve una Tarea:
   requiere largo(revisar_tarea(título, vence)) == 0
-  fijo fecha = leer_fecha(vence)
-  fijo nueva = Tarea(id: libreta.próxima, dueño: dueño, título: título, vence: fecha_iso(fecha) si hay fecha si no nada, adjunto: adjunto)
-  cambiar libreta.tareas[nueva.id] a nueva
-  cambiar libreta.próxima a libreta.próxima + 1
+  creemos un dato fecha que vale leer_fecha(vence)
+  creemos un dato nueva que vale Tarea(id: libreta.próxima, dueño: dueño, título: título, vence: fecha_iso(fecha) si hay fecha si no nada, adjunto: adjunto)
+  cambiemos libreta.tareas[nueva.id] a nueva
+  sumemos 1 a libreta.próxima
   devolver nueva
 
-acción tarea_de(dueño: texto, id: texto) devuelve opcional Tarea:
-  fijo tarea = libreta.tareas[entero(id) si falla 0]
+armemos una función tarea_de que recibe un dueño (texto) y un id (texto) y devuelve un opcional Tarea:
+  creemos un dato tarea que vale libreta.tareas[entero(id) si falla 0]
   si hay tarea y tarea.dueño == dueño:
     devolver tarea
   devolver nada
 
-acción tareas_de(dueño: texto) devuelve lista de Tarea:
+armemos una función tareas_de que recibe un dueño (texto) y devuelve una lista de Tarea:
   devolver valores(libreta.tareas).filtrar(con t: t.dueño == dueño)
 
-acción cambiar_estado(tarea: Tarea, estado: Estado):
+armemos una función cambiar_estado que recibe una tarea (Tarea) y un estado (Estado):
   requiere contiene(libreta.tareas, tarea.id)
-  cambiar libreta.tareas[tarea.id].estado a estado
+  cambiemos libreta.tareas[tarea.id].estado a estado
 
 # El adjunto se borra después: si fallara, sobra un archivo que nadie puede abrir, y no una tarea con un adjunto que no está.
-acción borrar(tarea: Tarea) o falla:
-  quitar libreta.tareas[tarea.id]
+armemos una función borrar que recibe una tarea (Tarea) y puede fallar:
+  quitemos libreta.tareas[tarea.id]
   si hay adjunto = tarea.adjunto:
-    borrar_archivo(dónde_está(adjunto))
+    borremos el archivo dónde_está(adjunto)
 
-acción dónde_está(adjunto: Adjunto) devuelve texto:
+armemos una función dónde_está que recibe un adjunto (Adjunto) y devuelve un texto:
   devolver "{carpeta_de_adjuntos}/{adjunto.archivo}"
 
-acción cuándo(tarea: Tarea, día: Fecha) devuelve Cuándo:
+armemos una función cuándo que recibe una tarea (Tarea) y un día (Fecha) y devuelve un Cuándo:
   si tarea.estado es hecha:
     devolver Cuándo.terminada
-  fijo vence = leer_fecha(tarea.vence si falta "")
+  creemos un dato vence que vale leer_fecha(tarea.vence si falta "")
   si no hay vence:
     devolver Cuándo.sin_fecha
-  fijo faltan = días_entre(día, vence)
+  creemos un dato faltan que vale días_entre(día, vence)
   si faltan < 0:
     devolver Cuándo.atrasada
   si faltan == 0:
@@ -101,47 +100,47 @@ acción cuándo(tarea: Tarea, día: Fecha) devuelve Cuándo:
   devolver Cuándo.esta_semana si faltan <= 7 si no Cuándo.más_adelante
 
 # Las de un grupo, por vencimiento. Las que empatan quedan en el orden en que se anotaron.
-acción del_grupo(tareas: lista de Tarea, grupo: Cuándo, día: Fecha) devuelve lista de Tarea:
+armemos una función del_grupo que recibe unas tareas (lista de Tarea), un grupo (Cuándo) y un día (Fecha) y devuelve una lista de Tarea:
   devolver tareas.filtrar(con t: cuándo(t, día) == grupo).ordenar_por(con t: t.vence si falta "")
 
 # ---------- pruebas ----------
 
-fijo _navidad = Fecha(año: 2026, mes: 12, día: 25)
+creemos un dato _navidad que vale Fecha(año: 2026, mes: 12, día: 25)
 
-acción _que_vence(vence: texto) devuelve Tarea:
+armemos una función _que_vence que recibe un vence (texto) y devuelve una Tarea:
   devolver anotar("ana", "algo", vence)
 
-prueba "qué se puede anotar":
-  comprobar revisar_tarea("Pagar la luz", "") == []
-  comprobar revisar_tarea("Pagar la luz", "2026-12-31") == []
-  comprobar revisar_tarea("", "31/2/2026") == ["Escribí qué hay que hacer", "La fecha no es válida"]
-  comprobar revisar_tarea(repetir_texto("a", 200), "") == []
-  comprobar largo(revisar_tarea(repetir_texto("a", 201), "mañana")) == 2
+armemos una prueba "qué se puede anotar":
+  comprobemos que revisar_tarea("Pagar la luz", "") == []
+  comprobemos que revisar_tarea("Pagar la luz", "2026-12-31") == []
+  comprobemos que revisar_tarea("", "31/2/2026") == ["Escribí qué hay que hacer", "La fecha no es válida"]
+  comprobemos que revisar_tarea(repetir_texto("a", 200), "") == []
+  comprobemos que largo(revisar_tarea(repetir_texto("a", 201), "mañana")) == 2
 
-prueba "cada tarea va en su grupo":
-  fijo grupos = ["2026-12-24", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", ""].convertir(con vence: cuándo(_que_vence(vence), _navidad))
-  comprobar grupos == [Cuándo.atrasada, Cuándo.hoy, Cuándo.esta_semana, Cuándo.esta_semana, Cuándo.más_adelante, Cuándo.sin_fecha]
-  dato vieja = _que_vence("2020-01-01")
-  cambiar vieja.estado a Estado.hecha(cuándo: "2020-01-02")
-  comprobar cuándo(vieja, _navidad) == Cuándo.terminada
+armemos una prueba "cada tarea va en su grupo":
+  creemos un dato grupos que vale ["2026-12-24", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", ""].convertir(con vence: cuándo(_que_vence(vence), _navidad))
+  comprobemos que grupos == [Cuándo.atrasada, Cuándo.hoy, Cuándo.esta_semana, Cuándo.esta_semana, Cuándo.más_adelante, Cuándo.sin_fecha]
+  creemos un dato vieja que empieza en _que_vence("2020-01-01")
+  cambiemos vieja.estado a Estado.hecha(cuándo: "2020-01-02")
+  comprobemos que cuándo(vieja, _navidad) == Cuándo.terminada
 
-prueba "se ordenan por vencimiento":
-  por cada vence en ["2026-12-20", "2026-12-10", "2026-12-20"]:
+armemos una prueba "se ordenan por vencimiento":
+  para cada vence de ["2026-12-20", "2026-12-10", "2026-12-20"]:
     anotar("ana", vence, vence)
-  comprobar tareas_de("ana").del_grupo(Cuándo.atrasada, _navidad).convertir(con t: t.id) == [2, 1, 3]
+  comprobemos que tareas_de("ana").del_grupo(Cuándo.atrasada, _navidad).convertir(con t: t.id) == [2, 1, 3]
 
-prueba "cada uno ve solo lo suyo":
-  fijo de_ana = anotar("ana", "Comprar pan", "")
-  comprobar tareas_de("leo") == []
-  comprobar no hay tarea_de("leo", "{de_ana.id}")
-  comprobar tarea_de("ana", "{de_ana.id}") == de_ana
-  por cada id en ["99", "0", "-1", "uno", "", "1.0"]:
-    comprobar no hay tarea_de("ana", id)
+armemos una prueba "cada uno ve solo lo suyo":
+  creemos un dato de_ana que vale anotar("ana", "Comprar pan", "")
+  comprobemos que tareas_de("leo") == []
+  comprobemos que no hay tarea_de("leo", "{de_ana.id}")
+  comprobemos que tarea_de("ana", "{de_ana.id}") == de_ana
+  para cada id de ["99", "0", "-1", "uno", "", "1.0"]:
+    comprobemos que no hay tarea_de("ana", id)
 
-prueba "cambiar y borrar":
-  fijo t = anotar("ana", "Comprar pan", "")
+armemos una prueba "cambiar y borrar":
+  creemos un dato t que vale anotar("ana", "Comprar pan", "")
   cambiar_estado(t, Estado.en_curso)
-  comprobar tareas_de("ana")[0].estado es en_curso
+  comprobemos que tareas_de("ana")[0].estado es en_curso
   borrar(t)
-  comprobar tareas_de("ana") == []
-  comprobar anotar("ana", "Otra", "").id == 2
+  comprobemos que tareas_de("ana") == []
+  comprobemos que anotar("ana", "Otra", "").id == 2

@@ -20,7 +20,7 @@ Creá un archivo `hola.nova`:
 
 ```nova
 # Esto es un comentario: el programa lo ignora
-mostrar "Hola, mundo"
+mostremos "Hola, mundo"
 ```
 
 Y ejecutalo con `eternova hola.nova`:
@@ -44,12 +44,12 @@ Para no arrancar de cero, `eternova nuevo tienda` crea una carpeta con un progra
 Un programa guarda valores y les pone un nombre. `dato` crea algo que puede cambiar, y `fijo`, algo que no.
 
 ```nova
-dato edad = 25
-fijo mínima = 18
+creemos un dato edad que empieza en 25
+creemos un dato mínima que vale 18 y no cambia
 
-cambiar edad a edad + 1
-mostrar edad
-mostrar mínima
+sumemos 1 a edad
+mostremos edad
+mostremos mínima
 ```
 
 ```salida
@@ -60,8 +60,8 @@ mostrar mínima
 Para modificar siempre se escribe `cambiar`. Así, un nombre mal escrito da error en vez de crear otro dato sin avisar.
 
 ```nova error N304
-fijo mínima = 18
-cambiar mínima a 21
+creemos un dato mínima que vale 18 y no cambia
+cambiemos mínima a 21
 ```
 
 Usá `fijo` por defecto y pasá a `dato` solo cuando tenga que cambiar.
@@ -89,10 +89,10 @@ Cada valor es de un tipo: un texto, un número, una lista. El tipo dice qué se 
 Un entero sirve donde se espera un decimal. Al revés no, porque se perdería la parte decimal: se convierte con `redondear`.
 
 ```nova
-dato altura: decimal = 2
-dato pisos = redondear(3.7)
-mostrar altura
-mostrar pisos
+creemos un dato altura (decimal) que empieza en 2
+creemos un dato pisos que empieza en redondear(3.7)
+mostremos altura
+mostremos pisos
 ```
 
 ```salida
@@ -103,15 +103,15 @@ mostrar pisos
 eterNova deduce el tipo del valor inicial. También podés escribirlo:
 
 ```nova
-dato nombre = "Ana"
-dato edad: entero = 25
+creemos un dato nombre que empieza en "Ana"
+creemos un dato edad (entero) que empieza en 25
 ```
 
 El tipo de un dato no cambia nunca, y se revisa **antes** de ejecutar:
 
 ```nova error N303
-dato edad = 25
-cambiar edad a "veinticinco"
+creemos un dato edad que empieza en 25
+cambiemos edad a "veinticinco"
 ```
 
 Un tipo común nunca está vacío. Si un valor puede faltar, hay que decirlo con [`opcional`](#12-valores-opcionales).
@@ -123,10 +123,10 @@ Con los números se hacen cuentas. Con los textos se arman mensajes.
 ### Cuentas
 
 ```nova
-mostrar 2 + 3 * 4
-mostrar (2 + 3) * 4
-mostrar 10 / 4
-mostrar 7 % 3
+mostremos 2 + 3 * 4
+mostremos (2 + 3) * 4
+mostremos 10 / 4
+mostremos 7 % 3
 ```
 
 ```salida
@@ -139,8 +139,8 @@ mostrar 7 % 3
 Dividir siempre da un decimal, aunque los dos números sean enteros. Para la división entera está `cociente`, y `%` da el resto:
 
 ```nova
-mostrar cociente(10, 4)
-mostrar 10 % 4
+mostremos cociente(10, 4)
+mostremos 10 % 4
 ```
 
 ```salida
@@ -151,12 +151,12 @@ mostrar 10 % 4
 Lo que se usa menos seguido está en la [biblioteca](#25-biblioteca), y se trae con `usar` al principio del archivo:
 
 ```nova
-usar máximo, raíz, potencia, piso de "números"
+traigamos máximo, raíz, potencia y piso de "números"
 
-mostrar máximo(7, 12)
-mostrar raíz(81)
-mostrar potencia(2, 10)
-mostrar piso(2.7)
+mostremos máximo(7, 12)
+mostremos raíz(81)
+mostremos potencia(2, 10)
+mostremos piso(2.7)
 ```
 
 ```salida
@@ -169,10 +169,10 @@ mostrar piso(2.7)
 `con_formato` escribe un número como se lee en español. El segundo valor dice cuántos decimales van:
 
 ```nova
-usar con_formato de "números"
+traigamos con_formato de "números"
 
-dato total = 1234567.5
-mostrar "Total: ${con_formato(total, 2)}"
+creemos un dato total que empieza en 1234567.5
+mostremos "Total: ${con_formato(total, 2)}"
 ```
 
 ```salida
@@ -195,11 +195,11 @@ Los enteros son exactos hasta 9007199254740991. Si una cuenta se pasa, da error 
 Los decimales son aproximados, como en casi todos los lenguajes. Para la plata conviene usar centavos enteros, y dividir recién al mostrar:
 
 ```nova
-usar con_formato de "números"
+traigamos con_formato de "números"
 
-dato precio = 150050
-dato total = precio * 3
-mostrar "${con_formato(total / 100, 2)}"
+creemos un dato precio que empieza en 150050
+creemos un dato total que empieza en precio * 3
+mostremos "${con_formato(total / 100, 2)}"
 ```
 
 ```salida
@@ -211,11 +211,11 @@ $4.501,50
 Las llaves meten cualquier valor dentro de un texto:
 
 ```nova
-dato nombre = "Ana"
-dato precio = 1500
-mostrar "{nombre} paga {precio * 2}"
-mostrar "Hola, " + nombre
-mostrar largo(nombre)
+creemos un dato nombre que empieza en "Ana"
+creemos un dato precio que empieza en 1500
+mostremos "{nombre} paga {precio * 2}"
+mostremos "Hola, " + nombre
+mostremos largo(nombre)
 ```
 
 ```salida
@@ -231,15 +231,15 @@ Dentro de un texto, `\n` es un salto de línea, `\"` una comilla, `\\` una barra
 Con textos también se puede:
 
 ```nova
-dato correo = recortar("  Ana@Mail.com ")
-mostrar minúsculas(correo)
-mostrar contiene(correo, "@")
-mostrar empieza_con(correo, "Ana")
-mostrar termina_con(correo, ".ar")
+creemos un dato correo que empieza en recortar("  Ana@Mail.com ")
+mostremos minúsculas(correo)
+mostremos contiene(correo, "@")
+mostremos empieza_con(correo, "Ana")
+mostremos termina_con(correo, ".ar")
 
-mostrar separar("pan,queso,té", ",")
-mostrar unir(["pan", "queso"], " y ")
-mostrar reemplazar("pan, queso", "pan", "té")
+mostremos separar("pan,queso,té", ",")
+mostremos unir(["pan", "queso"], " y ")
+mostremos reemplazar("pan, queso", "pan", "té")
 ```
 
 ```salida
@@ -255,11 +255,11 @@ té, queso
 En la biblioteca hay más:
 
 ```nova
-usar mayúsculas, sin_tildes, completar de "textos"
+traigamos mayúsculas, sin_tildes y completar de "textos"
 
-mostrar mayúsculas("ñandú")
-mostrar sin_tildes("Martín Núñez")
-mostrar completar("7", 3, "0")
+mostremos mayúsculas("ñandú")
+mostremos sin_tildes("Martín Núñez")
+mostremos completar("7", 3, "0")
 ```
 
 ```salida
@@ -280,12 +280,12 @@ Martin Nunez
 Un texto de varias líneas va en un bloque `texto:`. Adentro, las comillas y las barras se escriben tal cual:
 
 ```nova
-dato nombre = "Ana"
-fijo carta = texto:
+creemos un dato nombre que empieza en "Ana"
+creemos un dato carta que vale texto:
   Hola, {nombre}:
 
   Te espera la "sala 5\6".
-mostrar carta
+mostremos carta
 ```
 
 ```salida
@@ -299,14 +299,14 @@ Te espera la "sala 5\6".
 `si` hace algo solo cuando se cumple una condición.
 
 ```nova
-dato nota = 7
+creemos un dato nota que empieza en 7
 
 si nota es mayor o igual que 9:
-  mostrar "Excelente"
+  mostremos "Excelente"
 si no si nota >= 6:
-  mostrar "Aprobado"
+  mostremos "Aprobado"
 si no:
-  mostrar "A recuperar"
+  mostremos "A recuperar"
 ```
 
 ```salida
@@ -327,13 +327,13 @@ Cada comparación se puede escribir con palabras o con símbolos:
 Las condiciones se combinan con `y`, `o` y `no`:
 
 ```nova
-dato edad = 20
-dato entrada = verdadero
+creemos un dato edad que empieza en 20
+creemos un dato entrada que empieza en verdadero
 
 si edad >= 18 y entrada:
-  mostrar "Pasá"
+  mostremos "Pasá"
 si no entrada:
-  mostrar "Falta la entrada"
+  mostremos "Falta la entrada"
 ```
 
 ```salida
@@ -345,9 +345,9 @@ Pasá
 Los textos se comparan en el orden del diccionario: no cuentan las mayúsculas ni las tildes, y la `ñ` va después de la `n`. Para que dos textos sean iguales, en cambio, cuenta todo:
 
 ```nova
-mostrar "árbol" < "azul"
-mostrar "nube" < "ñandú"
-mostrar "Ana" == "ana"
+mostremos "árbol" < "azul"
+mostremos "nube" < "ñandú"
+mostremos "Ana" == "ana"
 ```
 
 ```salida
@@ -359,10 +359,10 @@ falso
 Para elegir entre dos valores no hace falta un bloque. Se lee de corrido, y siempre lleva el `si no`:
 
 ```nova
-dato edad = 20
-dato precio = 5000 si edad >= 18 si no 2500
-mostrar precio
-mostrar "Entrada {"general" si edad >= 18 si no "reducida"}"
+creemos un dato edad que empieza en 20
+creemos un dato precio que empieza en 5000 si edad >= 18 si no 2500
+mostremos precio
+mostremos "Entrada {"general" si edad >= 18 si no "reducida"}"
 ```
 
 ```salida
@@ -377,8 +377,8 @@ Un bucle hace lo mismo muchas veces sin escribirlo muchas veces.
 Una cantidad de veces:
 
 ```nova
-repetir 3 veces:
-  mostrar "eco"
+repitamos 3 veces:
+  mostremos "eco"
 ```
 
 ```salida
@@ -390,10 +390,10 @@ eco
 Mientras se cumpla una condición:
 
 ```nova
-dato cuenta = 3
+creemos un dato cuenta que empieza en 3
 mientras cuenta > 0:
-  mostrar cuenta
-  cambiar cuenta a cuenta - 1
+  mostremos cuenta
+  restemos 1 de cuenta
 ```
 
 ```salida
@@ -405,8 +405,8 @@ mientras cuenta > 0:
 Por cada elemento de una lista:
 
 ```nova
-por cada fruta en ["pera", "uva"]:
-  mostrar fruta
+para cada fruta de ["pera", "uva"]:
+  mostremos fruta
 ```
 
 ```salida
@@ -419,8 +419,8 @@ También recorre un texto, letra por letra: `por cada letra en "hola":`.
 Con dos nombres, el primero es la posición, que empieza en 0:
 
 ```nova
-por cada i, fruta en ["pera", "uva"]:
-  mostrar "{i + 1}. {fruta}"
+para cada i, fruta de ["pera", "uva"]:
+  mostremos "{i + 1}. {fruta}"
 ```
 
 ```salida
@@ -431,8 +431,8 @@ por cada i, fruta en ["pera", "uva"]:
 Para contar, `desde` y `hasta`. Los dos extremos están incluidos:
 
 ```nova
-por cada i desde 1 hasta 3:
-  mostrar "7 x {i} = {7 * i}"
+para cada i desde 1 hasta 3:
+  mostremos "7 x {i} = {7 * i}"
 ```
 
 ```salida
@@ -444,12 +444,12 @@ por cada i desde 1 hasta 3:
 `de a` cambia el paso. Con un paso negativo cuenta hacia atrás:
 
 ```nova
-por cada hora desde 8 hasta 14 de a 3:
-  mostrar "{hora}:00"
+para cada hora desde 8 hasta 14 de a 3:
+  mostremos "{hora}:00"
 
-por cada n desde 3 hasta 1 de a -1:
-  mostrar n
-mostrar "¡Ya!"
+para cada n desde 3 hasta 1 de a -1:
+  mostremos n
+mostremos "¡Ya!"
 ```
 
 ```salida
@@ -465,12 +465,12 @@ mostrar "¡Ya!"
 `cortar` termina el bucle. `seguir` saltea lo que falta de esta vuelta y pasa a la siguiente:
 
 ```nova
-por cada número en [4, 0, 7, 99, 5]:
+para cada número de [4, 0, 7, 99, 5]:
   si número == 0:
-    seguir
+    sigamos
   si número == 99:
-    cortar
-  mostrar número
+    cortemos
+  mostremos número
 ```
 
 ```salida
@@ -481,12 +481,12 @@ por cada número en [4, 0, 7, 99, 5]:
 Si hay un bucle adentro de otro, valen para el de más adentro. Con `cortar` se puede escribir un bucle que decide en el medio cuándo termina:
 
 ```nova
-dato n = 1
+creemos un dato n que empieza en 1
 mientras verdadero:
-  cambiar n a n * 2
+  cambiemos n a n * 2
   si n > 100:
-    cortar
-mostrar n
+    cortemos
+mostremos n
 ```
 
 ```salida
@@ -498,14 +498,14 @@ mostrar n
 Una lista guarda varios valores en orden. Todos son del mismo tipo, y la primera posición es la **0**.
 
 ```nova
-dato notas = [7, 4, 9]
-agregar 10 a notas
-cambiar notas[1] a 5
+creemos un dato notas que empieza en [7, 4, 9]
+agreguemos 10 a notas
+cambiemos notas[1] a 5
 
-mostrar notas
-mostrar notas[0]
-mostrar largo(notas)
-mostrar contiene(notas, 9)
+mostremos notas
+mostremos notas[0]
+mostremos largo(notas)
+mostremos contiene(notas, 9)
 ```
 
 ```salida
@@ -518,9 +518,9 @@ verdadero
 `quitar` saca una posición y corre las siguientes:
 
 ```nova
-dato fila = ["Ana", "Leo", "Zoe"]
-quitar fila[0]
-mostrar fila
+creemos un dato fila que empieza en ["Ana", "Leo", "Zoe"]
+quitemos fila[0]
+mostremos fila
 ```
 
 ```salida
@@ -530,9 +530,9 @@ mostrar fila
 Una lista vacía necesita el tipo, porque no hay de dónde deducirlo:
 
 ```nova
-dato nombres: lista de texto = []
-agregar "Ana" a nombres
-mostrar nombres
+creemos una lista de textos llamada nombres
+agreguemos "Ana" a nombres
+mostremos nombres
 ```
 
 ```salida
@@ -542,11 +542,11 @@ mostrar nombres
 Las listas **se copian** al asignarlas. Cambiar la copia no toca la original:
 
 ```nova
-dato original = [1, 2]
-dato copia = original
-agregar 3 a copia
-mostrar original
-mostrar copia
+creemos un dato original que empieza en [1, 2]
+creemos un dato copia que empieza en original
+agreguemos 3 a copia
+mostremos original
+mostremos copia
 ```
 
 ```salida
@@ -557,19 +557,19 @@ mostrar copia
 Pedir una posición que no existe da error:
 
 ```nova error N404
-dato notas = [7, 9]
-mostrar notas[2]
+creemos un dato notas que empieza en [7, 9]
+mostremos notas[2]
 ```
 
 Una lista larga se puede escribir en varias líneas. La coma del final es opcional:
 
 ```nova
-dato compras = [
+creemos un dato compras que empieza en [
   "pan",
   "queso",  # del bueno
   "té",
 ]
-mostrar largo(compras)
+mostremos largo(compras)
 ```
 
 ```salida
@@ -581,9 +581,9 @@ Vale para cualquier cosa entre paréntesis, corchetes o llaves: mientras haya un
 `+` hace una lista nueva con los elementos de las dos:
 
 ```nova
-dato hábiles = ["lunes", "martes"]
-dato todos = hábiles + ["sábado"]
-mostrar todos
+creemos un dato hábiles que empieza en ["lunes", "martes"]
+creemos un dato todos que empieza en hábiles + ["sábado"]
+mostremos todos
 ```
 
 ```salida
@@ -593,13 +593,13 @@ mostrar todos
 En la biblioteca están las cuentas más comunes:
 
 ```nova
-usar ordenar, suma, tramo de "listas"
+traigamos ordenar, suma y tramo de "listas"
 
-dato notas = [7, 4, 9, 6]
-mostrar ordenar(notas)
-mostrar suma(notas) / largo(notas)
-mostrar tramo(notas, 0, 2)
-mostrar notas
+creemos un dato notas que empieza en [7, 4, 9, 6]
+mostremos ordenar(notas)
+mostremos suma(notas) / largo(notas)
+mostremos tramo(notas, 0, 2)
+mostremos notas
 ```
 
 ```salida
@@ -627,14 +627,14 @@ mostrar notas
 Una acción es un bloque con nombre, para usarlo todas las veces que haga falta. Declara qué recibe y qué devuelve:
 
 ```nova
-acción saludar(nombre: texto):
-  mostrar "Hola, {nombre}"
+armemos una función saludar que recibe un nombre (texto):
+  mostremos "Hola, {nombre}"
 
-acción doble(n: entero) devuelve entero:
+armemos una función doble que recibe un n (entero) y devuelve un entero:
   devolver n * 2
 
 saludar("Ana")
-mostrar doble(21)
+mostremos doble(21)
 ```
 
 ```salida
@@ -649,12 +649,12 @@ Hola, Ana
 - Pueden llamarse a sí mismas:
 
 ```nova
-acción factorial(n: entero) devuelve entero:
+armemos una función factorial que recibe un n (entero) y devuelve un entero:
   si n <= 1:
     devolver 1
   devolver n * factorial(n - 1)
 
-mostrar factorial(5)
+mostremos factorial(5)
 ```
 
 ```salida
@@ -664,8 +664,8 @@ mostrar factorial(5)
 Un parámetro puede tener un valor por defecto. Quien llama lo puede omitir:
 
 ```nova
-acción saludar(nombre: texto, saludo: texto = "Hola"):
-  mostrar "{saludo}, {nombre}"
+armemos una función saludar que recibe un nombre (texto) y un saludo (texto) que empieza en "Hola":
+  mostremos "{saludo}, {nombre}"
 
 saludar("Ana")
 saludar("Leo", "Chau")
@@ -681,13 +681,13 @@ Van al final. El valor se escribe ahí mismo o en un dato `fijo` del nivel princ
 **Con punto.** `precio.rebajar(10)` es otra forma de escribir `rebajar(precio, 10)`: lo que está a la izquierda es el primer valor. Vale para cualquier acción, tuya o del lenguaje:
 
 ```nova
-acción rebajar(precio: decimal, porcentaje: decimal) devuelve decimal:
+armemos una función rebajar que recibe un precio (decimal) y un porcentaje (decimal) y devuelve un decimal:
   devolver precio - precio * porcentaje / 100
 
-dato precio = 2000
-mostrar rebajar(precio, 10)
-mostrar precio.rebajar(10)
-mostrar precio.rebajar(10).rebajar(50)
+creemos un dato precio que empieza en 2000
+mostremos rebajar(precio, 10)
+mostremos precio.rebajar(10)
+mostremos precio.rebajar(10).rebajar(50)
 ```
 
 ```salida
@@ -699,11 +699,11 @@ mostrar precio.rebajar(10).rebajar(50)
 Sirve para leer varios pasos de corrido, en el orden en que pasan. Si no entran en una línea, se corta antes de cada punto:
 
 ```nova
-fijo limpio = "  Hola, Mundo  "
+creemos un dato limpio que vale "  Hola, Mundo  "
   .recortar()
   .minúsculas()
   .reemplazar(",", "")
-mostrar limpio
+mostremos limpio
 ```
 
 ```salida
@@ -715,12 +715,12 @@ hola mundo
 Un contrato escribe en el código lo que una acción espera y lo que promete.
 
 ```nova
-acción descontar(precio: decimal, porcentaje: decimal) devuelve decimal:
+armemos una función descontar que recibe un precio (decimal) y un porcentaje (decimal) y devuelve un decimal:
   requiere porcentaje >= 0 y porcentaje <= 100
   asegura resultado <= precio
   devolver precio - precio * porcentaje / 100
 
-mostrar descontar(5000, 20)
+mostremos descontar(5000, 20)
 ```
 
 ```salida
@@ -735,11 +735,11 @@ Van al principio de la acción, antes de cualquier otra instrucción.
 El error muestra los valores que recibió la acción, menos los textos que se llaman clave, contraseña, password, secreto o token.
 
 ```nova error N501
-acción mitad(n: entero) devuelve decimal:
+armemos una función mitad que recibe un n (entero) y devuelve un decimal:
   requiere n > 0
   devolver n / 2
 
-mostrar mitad(-4)
+mostremos mitad(-4)
 ```
 
 Se comprueban al ejecutar, cada vez que se usa la acción. No demuestran que el programa sea correcto para todos los casos.
@@ -749,15 +749,15 @@ Se comprueban al ejecutar, cada vez que se usa la acción. No demuestran que el 
 Una estructura agrupa datos relacionados:
 
 ```nova
-estructura Persona:
-  nombre: texto
-  edad: entero
+armemos una estructura Persona que tiene:
+  un nombre (texto)
+  una edad (entero)
 
-dato ana = Persona(nombre: "Ana", edad: 30)
-cambiar ana.edad a 31
+creemos un dato ana que empieza en Persona(nombre: "Ana", edad: 30)
+cambiemos ana.edad a 31
 
-mostrar ana.edad
-mostrar ana
+mostremos ana.edad
+mostremos ana
 ```
 
 ```salida
@@ -768,14 +768,14 @@ Persona(nombre: "Ana", edad: 31)
 Al crearla se completan todos los campos, por nombre y en cualquier orden. Los que tienen un valor por defecto se pueden omitir:
 
 ```nova
-estructura Producto:
-  nombre: texto
-  precio: entero
-  stock: entero = 0
-  etiquetas: lista de texto = []
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (entero)
+  un stock (entero) que empieza en 0
+  unas etiquetas (lista de texto) que empieza en []
 
-mostrar Producto(nombre: "Pan", precio: 900)
-mostrar Producto(nombre: "Té", precio: 1200, stock: 8)
+mostremos Producto(nombre: "Pan", precio: 900)
+mostremos Producto(nombre: "Té", precio: 1200, stock: 8)
 ```
 
 ```salida
@@ -786,26 +786,26 @@ Producto(nombre: "Té", precio: 1200, stock: 8, etiquetas: [])
 Se combinan con listas y con otras estructuras:
 
 ```nova
-estructura Producto:
-  nombre: texto
-  precio: entero
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (entero)
 
-estructura Pedido:
-  cliente: texto
-  productos: lista de Producto
+armemos una estructura Pedido que tiene:
+  un cliente (texto)
+  unos productos (lista de Producto)
 
-acción total(pedido: Pedido) devuelve entero:
-  dato suma = 0
-  por cada p en pedido.productos:
-    cambiar suma a suma + p.precio
+armemos una función total que recibe un pedido (Pedido) y devuelve un entero:
+  creemos un dato suma que empieza en 0
+  para cada p de pedido.productos:
+    sumemos p.precio a suma
   devolver suma
 
-dato pedido = Pedido(cliente: "Leo", productos: [])
-agregar Producto(nombre: "Pan", precio: 900) a pedido.productos
-agregar Producto(nombre: "Queso", precio: 4000) a pedido.productos
-cambiar pedido.productos[0].precio a 1000
+creemos un dato pedido que empieza en Pedido(cliente: "Leo", productos: [])
+agreguemos Producto(nombre: "Pan", precio: 900) a pedido.productos
+agreguemos Producto(nombre: "Queso", precio: 4000) a pedido.productos
+cambiemos pedido.productos[0].precio a 1000
 
-mostrar "{pedido.cliente} debe {total(pedido)}"
+mostremos "{pedido.cliente} debe {total(pedido)}"
 ```
 
 ```salida
@@ -817,12 +817,12 @@ Igual que las listas, se copian al asignarlas. Dos estructuras son iguales (`==`
 Un campo se puede llamar como quieras, incluso como una palabra del lenguaje. Un dato no: `y` ya quiere decir otra cosa.
 
 ```nova
-estructura Punto:
-  x: decimal
-  y: decimal
+armemos una estructura Punto que tiene:
+  un x (decimal)
+  un y (decimal)
 
-dato p = Punto(x: 3, y: 4)
-mostrar p.x + p.y
+creemos un dato p que empieza en Punto(x: 3, y: 4)
+mostremos p.x + p.y
 ```
 
 ```salida
@@ -834,14 +834,14 @@ mostrar p.x + p.y
 Muchas veces un dato puede ser una de pocas cosas: un pedido está pendiente, pagado o cancelado. Si se guarda como texto, un día alguien escribe `"pagdo"` y nadie se entera. `opciones` define un tipo con las posibilidades exactas:
 
 ```nova
-opciones Estado:
+armemos un tipo Estado que puede ser:
   pendiente
   pagado
   cancelado
 
-dato estado = Estado.pendiente
-cambiar estado a Estado.pagado
-mostrar estado
+creemos un dato estado que empieza en Estado.pendiente
+cambiemos estado a Estado.pagado
+mostremos estado
 ```
 
 ```salida
@@ -851,30 +851,30 @@ pagado
 Escribir una que no existe da error antes de ejecutar:
 
 ```nova error N307
-opciones Estado:
+armemos un tipo Estado que puede ser:
   pendiente
   pagado
   cancelado
 
-dato estado = Estado.pagdo
+creemos un dato estado que empieza en Estado.pagdo
 ```
 
 `según` dice qué hacer en cada caso:
 
 ```nova
-opciones Luz:
+armemos un tipo Luz que puede ser:
   roja
   amarilla
   verde
 
-acción consejo(luz: Luz) devuelve texto:
+armemos una función consejo que recibe un luz (Luz) y devuelve un texto:
   según luz:
     caso roja, amarilla:
       devolver "Frená"
     caso verde:
       devolver "Seguí"
 
-mostrar consejo(Luz.amarilla)
+mostremos consejo(Luz.amarilla)
 ```
 
 ```salida
@@ -884,16 +884,16 @@ Frená
 **Tienen que estar todas.** El día que agregues una opción, eterNova te marca cada `según` que se la olvidó:
 
 ```nova error N311
-opciones Luz:
+armemos un tipo Luz que puede ser:
   roja
   amarilla
   verde
 
 según Luz.roja:
   caso roja:
-    mostrar "Frená"
+    mostremos "Frená"
   caso verde:
-    mostrar "Seguí"
+    mostremos "Seguí"
 ```
 
 Si para las demás da lo mismo, `si no:` al final las cubre. Y si en un caso no hay nada que hacer, se escribe `nada`: un bloque no puede quedar vacío.
@@ -901,12 +901,12 @@ Si para las demás da lo mismo, `si no:` al final las cubre. Y si en un caso no 
 Cada opción puede llevar sus propios datos, y en el `caso` se nombran los que hacen falta:
 
 ```nova
-opciones Pago:
+armemos un tipo Pago que puede ser:
   efectivo
   tarjeta(banco: texto, cuotas: entero = 1)
   transferencia(alias: texto)
 
-acción describir(pago: Pago) devuelve texto:
+armemos una función describir que recibe un pago (Pago) y devuelve un texto:
   según pago:
     caso efectivo:
       devolver "en efectivo"
@@ -915,9 +915,9 @@ acción describir(pago: Pago) devuelve texto:
     caso transferencia(alias):
       devolver "por transferencia a {alias}"
 
-mostrar describir(Pago.efectivo)
-mostrar describir(Pago.tarjeta(banco: "Nación", cuotas: 3))
-mostrar Pago.tarjeta(banco: "Nación")
+mostremos describir(Pago.efectivo)
+mostremos describir(Pago.tarjeta(banco: "Nación", cuotas: 3))
+mostremos Pago.tarjeta(banco: "Nación")
 ```
 
 ```salida
@@ -931,20 +931,20 @@ Las cuotas existen solo adentro del caso `tarjeta`: no hay forma de pedírselas 
 Para preguntar por una sola está `es`:
 
 ```nova
-opciones Estado:
+armemos un tipo Estado que puede ser:
   pendiente
   pagado(medio: texto)
 
-estructura Pedido:
-  cliente: texto
-  estado: Estado = Estado.pendiente
+armemos una estructura Pedido que tiene:
+  un cliente (texto)
+  un estado (Estado) que empieza en Estado.pendiente
 
-dato pedido = Pedido(cliente: "Ana")
+creemos un dato pedido que empieza en Pedido(cliente: "Ana")
 si pedido.estado es pendiente:
-  mostrar "Falta pagar"
+  mostremos "Falta pagar"
 
-cambiar pedido.estado a Estado.pagado(medio: "efectivo")
-mostrar pedido
+cambiemos pedido.estado a Estado.pagado(medio: "efectivo")
+mostremos pedido
 ```
 
 ```salida
@@ -955,15 +955,15 @@ Pedido(cliente: "Ana", estado: pagado(medio: "efectivo"))
 `según` también sirve con textos y números. Ahí el `si no` es obligatorio, porque nunca se pueden nombrar todos:
 
 ```nova
-acción tipo_de_día(día: texto) devuelve texto:
+armemos una función tipo_de_día que recibe un día (texto) y devuelve un texto:
   según día:
     caso "sábado", "domingo":
       devolver "descanso"
     si no:
       devolver "trabajo"
 
-mostrar tipo_de_día("domingo")
-mostrar tipo_de_día("lunes")
+mostremos tipo_de_día("domingo")
+mostremos tipo_de_día("lunes")
 ```
 
 ```salida
@@ -978,17 +978,17 @@ Un `caso` es siempre un valor exacto, escrito ahí mismo o en un dato `fijo`: co
 A veces no hay un valor: una búsqueda sin resultado, un dato sin completar. Ese caso se escribe con `opcional`, y la ausencia es `nada`.
 
 ```nova
-acción buscar_edad(nombre: texto) devuelve opcional entero:
+armemos una función buscar_edad que recibe un nombre (texto) y devuelve un opcional entero:
   si nombre == "Ana":
     devolver 30
   devolver nada
 
 si hay edad = buscar_edad("Ana"):
-  mostrar "Tiene {edad}"
+  mostremos "Tiene {edad}"
 si no:
-  mostrar "No la encontré"
+  mostremos "No la encontré"
 
-mostrar buscar_edad("Leo") si falta 0
+mostremos buscar_edad("Leo") si falta 0
 ```
 
 ```salida
@@ -1004,18 +1004,18 @@ Tiene 30
 **Lo que ya se comprobó no se comprueba de nuevo.** Si en el caso contrario la acción termina, de ahí en adelante el valor está. Así, lo que puede salir mal se resuelve primero, y el resto queda sin meterse cada vez más adentro:
 
 ```nova
-acción saludo(nombres: diccionario de entero a texto, número: entero) devuelve texto:
-  fijo nombre = nombres[número]
+armemos una función saludo que recibe unos nombres (diccionario de entero a texto) y un número (entero) y devuelve un texto:
+  creemos un dato nombre que vale nombres[número]
   si no hay nombre:
     devolver "No hay nadie con el {número}"
   si largo(nombre) > 8:
     devolver "Hola"
   devolver "Hola, {nombre}"
 
-fijo socios = {1: "Ana", 2: "Maximiliano"}
-mostrar saludo(socios, 1)
-mostrar saludo(socios, 2)
-mostrar saludo(socios, 3)
+creemos un dato socios que vale {1: "Ana", 2: "Maximiliano"}
+mostremos saludo(socios, 1)
+mostremos saludo(socios, 2)
+mostremos saludo(socios, 3)
 ```
 
 ```salida
@@ -1029,11 +1029,11 @@ Terminan `devolver`, `fallar`, `salir` y, en un bucle, `cortar` y `seguir`. Un d
 En la biblioteca, lo que puede no encontrar nada devuelve un opcional:
 
 ```nova
-usar posición de "listas"
+traigamos posición de "listas"
 
-dato turnos = ["Ana", "Leo", "Zoe"]
+creemos un dato turnos que empieza en ["Ana", "Leo", "Zoe"]
 si hay lugar = posición(turnos, "Leo"):
-  mostrar "Tiene {lugar} adelante"
+  mostremos "Tiene {lugar} adelante"
 ```
 
 ```salida
@@ -1043,8 +1043,8 @@ Tiene 1 adelante
 No se puede usar un opcional sin comprobarlo. Es el error que en otros lenguajes aparece recién al ejecutar, como "undefined is not an object":
 
 ```nova error N310
-dato edad: opcional entero = nada
-mostrar edad + 1
+creemos un dato edad (opcional entero) que empieza en nada
+mostremos edad + 1
 ```
 
 ## 13. Diccionarios
@@ -1052,17 +1052,17 @@ mostrar edad + 1
 Un diccionario guarda valores por clave. Las claves son textos o enteros.
 
 ```nova
-dato edades = {"Ana": 30, "Leo": 25}
-cambiar edades["Zoe"] a 41
-cambiar edades["Ana"] a 31
-quitar edades["Leo"]
+creemos un dato edades que empieza en {"Ana": 30, "Leo": 25}
+cambiemos edades["Zoe"] a 41
+cambiemos edades["Ana"] a 31
+quitemos edades["Leo"]
 
-mostrar edades
-mostrar largo(edades)
-mostrar contiene(edades, "Leo")
+mostremos edades
+mostremos largo(edades)
+mostremos contiene(edades, "Leo")
 
-por cada nombre, edad en edades:
-  mostrar "{nombre}: {edad}"
+para cada nombre, edad de edades:
+  mostremos "{nombre}: {edad}"
 ```
 
 ```salida
@@ -1076,10 +1076,10 @@ Zoe: 41
 Leer una clave da un opcional, porque puede no estar:
 
 ```nova
-dato votos: diccionario de texto a entero = {}
-por cada voto en ["rojo", "azul", "rojo"]:
-  cambiar votos[voto] a (votos[voto] si falta 0) + 1
-mostrar votos
+creemos un diccionario de texto a entero llamado votos
+para cada voto de ["rojo", "azul", "rojo"]:
+  cambiemos votos[voto] a (votos[voto] si falta 0) + 1
+mostremos votos
 ```
 
 ```salida
@@ -1101,16 +1101,16 @@ Hay dos clases de problemas:
 Una acción que puede fallar lo declara con `o falla`, y avisa con `fallar`:
 
 ```nova
-acción extraer(saldo: entero, monto: entero) devuelve entero o falla:
+armemos una función extraer que recibe un saldo (entero) y un monto (entero) y devuelve un entero y puede fallar:
   si monto > saldo:
-    fallar "Saldo insuficiente: tenés {saldo}"
+    fallemos con "Saldo insuficiente: tenés {saldo}"
   devolver saldo - monto
 
-intentar:
-  mostrar extraer(1000, 300)
-  mostrar extraer(1000, 5000)
-si falla motivo:
-  mostrar motivo
+intentemos:
+  mostremos extraer(1000, 300)
+  mostremos extraer(1000, 5000)
+si falla por un motivo:
+  mostremos motivo
 ```
 
 ```salida
@@ -1125,10 +1125,10 @@ Quien la usa tiene tres opciones, y está obligado a elegir una:
 3. Declarar también `o falla`: la falla pasa a quien la llamó.
 
 ```nova
-dato total = 0
-por cada t en ["12", "ocho", "3"]:
-  cambiar total a total + (entero(t) si falla 0)
-mostrar total
+creemos un dato total que empieza en 0
+para cada t de ["12", "ocho", "3"]:
+  sumemos entero(t) si falla 0 a total
+mostremos total
 ```
 
 ```salida
@@ -1136,7 +1136,7 @@ mostrar total
 ```
 
 ```nova error N309
-mostrar entero("12")
+mostremos entero("12")
 ```
 
 Lo que se hizo antes de la falla queda hecho.
@@ -1146,20 +1146,20 @@ Lo que se hizo antes de la falla queda hecho.
 A veces hay que decirle a otra acción qué hacer con cada elemento: con cuáles quedarse, qué sacar de cada uno, por qué ordenar. Se le pasa una acción corta, que se escribe con `con`:
 
 ```nova
-usar filtrar, convertir de "listas"
+traigamos filtrar y convertir de "listas"
 
-estructura Persona:
-  nombre: texto
-  edad: entero
+armemos una estructura Persona que tiene:
+  un nombre (texto)
+  una edad (entero)
 
-fijo personas = [
+creemos un dato personas que vale [
   Persona(nombre: "Ana", edad: 30),
   Persona(nombre: "Leo", edad: 12),
   Persona(nombre: "Zoe", edad: 41),
 ]
 
-fijo mayores = personas.filtrar(con p: p.edad >= 18)
-mostrar mayores.convertir(con p: p.nombre)
+creemos un dato mayores que vale personas.filtrar(con p: p.edad >= 18)
+mostremos mayores.convertir(con p: p.nombre)
 ```
 
 ```salida
@@ -1180,29 +1180,29 @@ mostrar mayores.convertir(con p: p.nombre)
 | `acumular(lista, inicial, f)` | Un solo valor, que se va armando con cada elemento |
 
 ```nova
-usar buscar, ordenar_por, agrupar, acumular de "listas"
+traigamos buscar, ordenar_por, agrupar y acumular de "listas"
 
-estructura Producto:
-  nombre: texto
-  rubro: texto
-  precio: entero
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un rubro (texto)
+  un precio (entero)
 
-fijo productos = [
+creemos un dato productos que vale [
   Producto(nombre: "Queso", rubro: "fiambres", precio: 4000),
   Producto(nombre: "Pan", rubro: "panadería", precio: 900),
   Producto(nombre: "Jamón", rubro: "fiambres", precio: 5200),
 ]
 
 si hay caro = productos.buscar(con p: p.precio > 3000):
-  mostrar "El primero caro es {caro.nombre}"
+  mostremos "El primero caro es {caro.nombre}"
 
-por cada p en productos.ordenar_por(con p: p.precio):
-  mostrar "{p.nombre}: {p.precio}"
+para cada p de productos.ordenar_por(con p: p.precio):
+  mostremos "{p.nombre}: {p.precio}"
 
-por cada rubro, lista en productos.agrupar(con p: p.rubro):
-  mostrar "{rubro} tiene {largo(lista)}"
+para cada rubro, lista de productos.agrupar(con p: p.rubro):
+  mostremos "{rubro} tiene {largo(lista)}"
 
-mostrar productos.acumular(0, con total, p: total + p.precio)
+mostremos productos.acumular(0, con total, p: total + p.precio)
 ```
 
 ```salida
@@ -1220,12 +1220,12 @@ panadería tiene 1
 **Una acción con nombre** también se puede pasar, sin paréntesis:
 
 ```nova
-usar filtrar de "listas"
+traigamos filtrar de "listas"
 
-acción es_par(n: entero) devuelve booleano:
+armemos una función es_par que recibe un n (entero) y devuelve un booleano:
   devolver n % 2 == 0
 
-mostrar [1, 2, 3, 4].filtrar(es_par)
+mostremos [1, 2, 3, 4].filtrar(es_par)
 ```
 
 ```salida
@@ -1237,9 +1237,9 @@ Las que vienen con el lenguaje y las que pueden fallar no van solas, van adentro
 **Una acción tuya que recibe otra** tiene que decir qué forma tiene: qué recibe y qué devuelve.
 
 ```nova
-acción tabla(filas: entero, cuenta: acción(entero) devuelve entero):
-  por cada i desde 1 hasta filas:
-    mostrar "{i} → {cuenta(i)}"
+armemos una función tabla que recibe unas filas (entero) y una cuenta (acción(entero) devuelve entero):
+  para cada i desde 1 hasta filas:
+    mostremos "{i} → {cuenta(i)}"
 
 tabla(3, con n: n * n)
 ```
@@ -1255,13 +1255,13 @@ También se pueden guardar en un dato, en una lista o en el campo de una estruct
 Si no recibe nada, se escribe `con nada`:
 
 ```nova
-acción repetir_hasta(límite: entero, siguiente: acción() devuelve entero) devuelve entero:
-  dato total = 0
+armemos una función repetir_hasta que recibe un límite (entero) y un siguiente (acción() devuelve entero) y devuelve un entero:
+  creemos un dato total que empieza en 0
   mientras total < límite:
-    cambiar total a total + siguiente()
+    sumemos siguiente() a total
   devolver total
 
-mostrar repetir_hasta(10, con nada: 4)
+mostremos repetir_hasta(10, con nada: 4)
 ```
 
 ```salida
@@ -1271,15 +1271,15 @@ mostrar repetir_hasta(10, con nada: 4)
 **Qué valor ve una acción corta.** De los datos locales se lleva una copia. Los del nivel principal los lee en el momento:
 
 ```nova
-dato extra = 10
+creemos un dato extra que empieza en 10
 
-acción sumador(base: entero) devuelve acción(entero) devuelve entero:
+armemos una función sumador que recibe un base (entero) y devuelve una acción (entero) devuelve entero:
   devolver con n: n + base + extra
 
-fijo más_cinco = sumador(5)
-mostrar más_cinco(1)
-cambiar extra a 0
-mostrar más_cinco(1)
+creemos un dato más_cinco que vale sumador(5)
+mostremos más_cinco(1)
+cambiemos extra a 0
+mostremos más_cinco(1)
 ```
 
 ```salida
@@ -1292,13 +1292,13 @@ mostrar más_cinco(1)
 Se puede usar el lenguaje mucho tiempo sin este capítulo. Sirve para escribir una acción que ande con cualquier tipo, como las de `"listas"`:
 
 ```nova
-acción último de A(xs: lista de A) devuelve opcional A:
+armemos una función último de A que recibe un xs (lista de A) y devuelve un opcional A:
   si largo(xs) == 0:
     devolver nada
   devolver xs[largo(xs) - 1]
 
-mostrar último([4, 8]) si falta 0
-mostrar último(["pan", "té"]) si falta "vacía"
+mostremos último([4, 8]) si falta 0
+mostremos último(["pan", "té"]) si falta "vacía"
 ```
 
 ```salida
@@ -1311,24 +1311,24 @@ té
 Un valor de tipo `A` se puede guardar, pasar, devolver, mostrar y comparar con `==`. Nada más, porque puede ser cualquier cosa:
 
 ```nova error N303
-acción sumar de A(a: A, b: A) devuelve A:
+armemos una función sumar de A que recibe un a (A) y un b (A) y devuelve un A:
   devolver a + b
 
-mostrar sumar(1, 2)
+mostremos sumar(1, 2)
 ```
 
 Las estructuras y las opciones también pueden tenerlos. El tipo completo se escribe `Página de texto`:
 
 ```nova
-estructura Página de A:
-  elementos: lista de A
-  total: entero
+armemos una estructura Página de A que tiene:
+  unos elementos (lista de A)
+  un total (entero)
 
-acción resumen de A(p: Página de A) devuelve texto:
+armemos una función resumen de A que recibe un p (Página de A) y devuelve un texto:
   devolver "{largo(p.elementos)} de {p.total}"
 
-fijo nombres: Página de texto = Página(elementos: ["Ana", "Leo"], total: 40)
-mostrar resumen(nombres)
+creemos un dato nombres (Página de texto) que vale Página(elementos: ["Ana", "Leo"], total: 40)
+mostremos resumen(nombres)
 ```
 
 ```salida
@@ -1338,20 +1338,20 @@ mostrar resumen(nombres)
 Con dos tipos se escribe `de A a B`, como en `diccionario de texto a entero`:
 
 ```nova
-opciones Resultado de A a B:
+armemos un tipo Resultado de A a B que puede ser:
   bien(valor: A)
   mal(motivo: B)
 
-acción dividir(a: entero, b: entero) devuelve Resultado de decimal a texto:
+armemos una función dividir que recibe un a (entero) y un b (entero) y devuelve un Resultado de decimal a texto:
   si b == 0:
     devolver Resultado.mal(motivo: "no se divide por cero")
   devolver Resultado.bien(valor: a / b)
 
 según dividir(7, 2):
   caso bien(valor):
-    mostrar valor
+    mostremos valor
   caso mal(motivo):
-    mostrar motivo
+    mostremos motivo
 ```
 
 ```salida
@@ -1371,9 +1371,9 @@ El programa muestra una pregunta y espera a que alguien escriba la respuesta.
 | `es_entero("hola")`, `es_decimal("3,5")` | Dicen si un texto se puede convertir |
 
 ```nova respuestas: Ana | 30
-fijo nombre = preguntar("¿Cómo te llamás?")
-fijo edad = preguntar_entero("¿Cuántos años tenés?")
-mostrar "{nombre}, el año que viene cumplís {edad + 1}"
+preguntemos "¿Cómo te llamás?" y guardemos la respuesta en nombre
+preguntemos "¿Cuántos años tenés?" y guardemos la respuesta en edad como entero
+mostremos "{nombre}, el año que viene cumplís {edad + 1}"
 ```
 
 ```salida
@@ -1387,19 +1387,19 @@ En los decimales vale la coma o el punto decimal. `1.500` se rechaza, porque pue
 Un programa se puede repartir en varios archivos. Este es `precios.nova`:
 
 ```nova archivo: precios.nova
-fijo iva = 21
+creemos un dato iva que vale 21 y no cambia
 
-acción con_iva(precio: entero) devuelve decimal:
+armemos una función con_iva que recibe un precio (entero) y devuelve un decimal:
   devolver precio + precio * iva / 100
 ```
 
 Otro archivo de la misma carpeta toma lo que necesita con `usar`:
 
 ```nova
-usar con_iva, iva de "precios.nova"
+traigamos con_iva y iva de "precios.nova"
 
-mostrar "IVA: {iva}%"
-mostrar con_iva(1000)
+mostremos "IVA: {iva}%"
+mostremos con_iva(1000)
 ```
 
 ```salida
@@ -1418,21 +1418,21 @@ IVA: 21%
 Un nombre que empieza con `_` es privado: solo se usa en su archivo. Sirve para que nadie toque desde afuera lo que hay que cambiar con cuidado:
 
 ```nova archivo: caja.nova
-dato _saldo = 100
+creemos un dato _saldo que empieza en 100
 
-acción saldo() devuelve entero:
+armemos una función saldo que devuelve un entero:
   devolver _saldo
 
-acción sacar(monto: entero):
+armemos una función sacar que recibe un monto (entero):
   requiere monto <= _saldo
-  cambiar _saldo a _saldo - monto
+  restemos monto de _saldo
 ```
 
 ```nova
-usar saldo, sacar de "caja.nova"
+traigamos saldo y sacar de "caja.nova"
 
 sacar(30)
-mostrar saldo()
+mostremos saldo()
 ```
 
 ```salida
@@ -1440,7 +1440,7 @@ mostrar saldo()
 ```
 
 ```nova error N301
-usar _saldo de "caja.nova"
+traigamos _saldo de "caja.nova"
 ```
 
 ## 19. Pruebas
@@ -1448,19 +1448,19 @@ usar _saldo de "caja.nova"
 Una prueba comprueba que el programa haga lo que tiene que hacer. Se escribe una vez, y desde ahí avisa si un cambio rompió algo:
 
 ```nova probar
-acción dividir(a: entero, b: entero) devuelve decimal o falla:
+armemos una función dividir que recibe un a (entero) y un b (entero) y devuelve un decimal y puede fallar:
   si b == 0:
-    fallar "no se puede dividir por cero"
+    fallemos con "no se puede dividir por cero"
   devolver a / b
 
-prueba "divide":
-  comprobar dividir(10, 4) == 2.5
+armemos una prueba "divide":
+  comprobemos que dividir(10, 4) == 2.5
 
-prueba "no divide por cero":
-  comprobar falla dividir(1, 0)
+armemos una prueba "no divide por cero":
+  comprobemos que falla dividir(1, 0)
 
-prueba "esta está mal a propósito":
-  comprobar dividir(10, 2) == 4
+armemos una prueba "esta está mal a propósito":
+  comprobemos que dividir(10, 2) == 4
 ```
 
 `eternova probar principal.nova` las ejecuta y muestra:
@@ -1497,23 +1497,23 @@ Más detalle: eternova explicar N503
 Con `con respuestas` se le da lo que va a contestar la persona, y `pantalla()` dice todo lo que se vio:
 
 ```nova probar
-usar pantalla de "pruebas"
+traigamos pantalla de "pruebas"
 
-dato total: entero = 0 guardado en "total.json"
+creemos un dato total (entero) que empieza en 0, guardado en "total.json"
 
 mientras verdadero:
-  fijo n = preguntar_entero("¿Cuánto sumo? (0 para terminar)")
+  preguntemos "¿Cuánto sumo? (0 para terminar)" y guardemos la respuesta en n como entero
   si n == 0:
-    cortar
-  cambiar total a total + n
-mostrar "Van {total}"
+    cortemos
+  sumemos n a total
+mostremos "Van {total}"
 
-prueba "suma lo que le dicen" con respuestas ["3", "cuatro", "4", "0"]:
-  comprobar total == 7
-  comprobar contiene(pantalla(), "Eso no es un número entero")
+armemos una prueba "suma lo que le dicen" con respuestas ["3", "cuatro", "4", "0"]:
+  comprobemos que total == 7
+  comprobemos que contiene(pantalla(), "Eso no es un número entero")
 
-prueba "sigue desde lo que había" con archivos {"total.json": "10"}, respuestas ["5", "0"]:
-  comprobar pantalla() == texto:
+armemos una prueba "sigue desde lo que había" con archivos {"total.json": "10"}, respuestas ["5", "0"]:
+  comprobemos que pantalla() == texto:
     ¿Cuánto sumo? (0 para terminar) 5
     ¿Cuánto sumo? (0 para terminar) 0
     Van 15
@@ -1543,26 +1543,26 @@ Van en cualquier orden, separados con coma. Los valores se escriben ahí mismo o
 `visitar` le hace un pedido al programa, sin abrir el navegador:
 
 ```nova probar
-usar visitar de "pruebas"
-usar redirigir de "web"
+traigamos visitar de "pruebas"
+traigamos redirigir de "web"
 
-dato nombres = ["Leo"]
+creemos un dato nombres que empieza en ["Leo"]
 
-atender "GET /":
-  devolver html "<p>{unir(nombres, ", ")}</p>"
+cuando alguien entre a "/":
+  respondamos con la página "<p>{unir(nombres, ", ")}</p>"
 
-atender "POST /anotar" con pedido:
-  agregar (pedido.formulario["nombre"] si falta "?") a nombres
-  devolver redirigir("/")
+cuando alguien mande un formulario a "/anotar" con pedido:
+  agreguemos (pedido.formulario["nombre"] si falta "?") a nombres
+  respondamos con redirigir("/")
 
-escuchar 3000
+escuchemos en el puerto 3000
 
-prueba "anota un nombre":
-  comprobar visitar("POST /anotar", {"nombre": "Ana"}).estado == 303
-  comprobar visitar("GET /").cuerpo == "<p>Leo, Ana</p>"
+armemos una prueba "anota un nombre":
+  comprobemos que visitar("POST /anotar", {"nombre": "Ana"}).estado == 303
+  comprobemos que visitar("GET /").cuerpo == "<p>Leo, Ana</p>"
 
-prueba "lo que no existe da 404":
-  comprobar visitar("GET /otra").estado == 404
+armemos una prueba "lo que no existe da 404":
+  comprobemos que visitar("GET /otra").estado == 404
 ```
 
 ```salida
@@ -1580,10 +1580,10 @@ Después de la ruta van, en este orden y si hacen falta, el formulario, las cook
 Un programa se olvida de todo al terminar. Para que un dato recuerde su valor hasta la próxima vez se le agrega `guardado en`:
 
 ```nova
-dato visitas: entero = 0 guardado en "visitas.json"
+creemos un dato visitas (entero) que empieza en 0, guardado en "visitas.json"
 
-cambiar visitas a visitas + 1
-mostrar "Visita número {visitas}"
+sumemos 1 a visitas
+mostremos "Visita número {visitas}"
 ```
 
 ```salida
@@ -1595,14 +1595,14 @@ Si lo ejecutás de nuevo muestra `Visita número 2`. El `0` vale solo la primera
 Sirve también con listas, diccionarios, estructuras y opciones:
 
 ```nova
-estructura Tarea:
-  nombre: texto
-  hecha: booleano = falso
+armemos una estructura Tarea que tiene:
+  un nombre (texto)
+  una hecha (booleano) que empieza en falso
 
-dato tareas: lista de Tarea = [] guardado en "tareas.json"
+creemos una lista de Tarea llamada tareas, guardada en "tareas.json"
 
-agregar Tarea(nombre: "Comprar pan") a tareas
-cambiar tareas[0].hecha a verdadero
+agreguemos Tarea(nombre: "Comprar pan") a tareas
+cambiemos tareas[0].hecha a verdadero
 ```
 
 El archivo queda en la carpeta donde ejecutaste el programa, y se puede leer y corregir a mano:
@@ -1629,18 +1629,18 @@ El archivo queda en la carpeta donde ejecutaste el programa, y se puede leer y c
 Para leer o escribir cualquier archivo de texto está la parte `"archivos"` de la biblioteca. Un archivo puede no estar o no dejarse leer, así que hay que [atenderlo](#14-fallas):
 
 ```nova
-usar escribir_archivo, agregar_a_archivo, leer_archivo de "archivos"
-usar renglones de "textos"
+traigamos agregar_a_archivo y leer_archivo de "archivos"
+traigamos renglones de "textos"
 
-intentar:
-  escribir_archivo("compras.txt", "pan\n")
+intentemos:
+  escribamos "pan\n" en el archivo "compras.txt"
   agregar_a_archivo("compras.txt", "queso\n")
-  por cada compra en renglones(leer_archivo("compras.txt")):
-    mostrar "- {compra}"
-si falla motivo:
-  mostrar motivo
+  para cada compra de renglones(leer_archivo("compras.txt")):
+    mostremos "- {compra}"
+si falla por un motivo:
+  mostremos motivo
 
-mostrar leer_archivo("ayer.txt") si falla "Ayer no compré nada"
+mostremos leer_archivo("ayer.txt") si falla "Ayer no compré nada"
 ```
 
 ```salida
@@ -1670,24 +1670,24 @@ Las rutas se cuentan desde la carpeta donde se ejecuta el programa, y las carpet
 Excel puede guardar una planilla como CSV: un texto con una fila en cada renglón y las columnas separadas con `;`. Así se escribe una y se la vuelve a leer:
 
 ```nova
-usar escribir_archivo, leer_archivo de "archivos"
-usar renglones, letra_de de "textos"
+traigamos leer_archivo de "archivos"
+traigamos renglones y letra_de de "textos"
 
-fijo ventas = [["pan", "900"], ["queso", "4000"]]
+creemos un dato ventas que vale [["pan", "900"], ["queso", "4000"]]
 
-intentar:
-  dato planilla = "{letra_de(65279)}artículo;precio\n"
-  por cada fila en ventas:
-    cambiar planilla a planilla + unir(fila, ";") + "\n"
-  escribir_archivo("ventas.csv", planilla)
+intentemos:
+  creemos un dato planilla que empieza en "{letra_de(65279)}artículo;precio\n"
+  para cada fila de ventas:
+    cambiemos planilla a planilla + unir(fila, ";") + "\n"
+  escribamos planilla en el archivo "ventas.csv"
 
-  dato total = 0
-  por cada i, renglón en renglones(leer_archivo("ventas.csv")):
+  creemos un dato total que empieza en 0
+  para cada i, renglón de renglones(leer_archivo("ventas.csv")):
     si i > 0:
-      cambiar total a total + entero(separar(renglón, ";")[1])
-  mostrar "Total: {total}"
-si falla motivo:
-  mostrar motivo
+      sumemos entero(separar(renglón, ";")[1]) a total
+  mostremos "Total: {total}"
+si falla por un motivo:
+  mostremos motivo
 ```
 
 ```salida
@@ -1701,27 +1701,27 @@ Total: 4900
 El JSON es el formato con el que se hablan los programas. `a_json` escribe un valor. `de_json ... como` lo lee, y comprueba que tenga la forma que esperás:
 
 ```nova
-usar a_json, de_json de "json"
-usar renglones de "textos"
+traigamos a_json y de_json de "json"
+traigamos renglones de "textos"
 
-estructura Producto:
-  nombre: texto
-  precio: entero
-  stock: entero = 0
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (entero)
+  un stock (entero) que empieza en 0
 
-mostrar a_json(Producto(nombre: "Pan", precio: 900))
+mostremos a_json(Producto(nombre: "Pan", precio: 900))
 
-fijo recibidos = texto:
+creemos un dato recibidos que vale texto:
   \{"nombre": "Queso", "precio": 4000, "color": "amarillo"}
   \{"nombre": "Té", "precio": "caro"}
   \{"nombre": "Té"}
 
-por cada recibido en renglones(recibidos):
-  intentar:
-    fijo p = de_json(recibido) como Producto
-    mostrar "{p.nombre} a {p.precio}"
-  si falla motivo:
-    mostrar "No sirve: {motivo}"
+para cada recibido de renglones(recibidos):
+  intentemos:
+    creemos un dato p que vale de_json(recibido) como Producto
+    mostremos "{p.nombre} a {p.precio}"
+  si falla por un motivo:
+    mostremos "No sirve: {motivo}"
 ```
 
 ```salida
@@ -1742,16 +1742,16 @@ Tres partes de la biblioteca que se usan seguido.
 ### Fechas
 
 ```nova
-usar crear_fecha, días_entre, sumar_días, fecha_larga, fecha_a_texto de "fechas"
+traigamos crear_fecha, días_entre, sumar_días, fecha_larga y fecha_a_texto de "fechas"
 
-intentar:
-  fijo emisión = crear_fecha(2026, 12, 22)
-  fijo vencimiento = crear_fecha(2027, 1, 10)
-  mostrar "Vence el {fecha_larga(vencimiento)}"
-  mostrar "Faltan {días_entre(emisión, vencimiento)} días"
-  mostrar "El aviso sale el {fecha_a_texto(sumar_días(vencimiento, -3))}"
-si falla motivo:
-  mostrar motivo
+intentemos:
+  creemos un dato emisión que vale crear_fecha(2026, 12, 22)
+  creemos un dato vencimiento que vale crear_fecha(2027, 1, 10)
+  mostremos "Vence el {fecha_larga(vencimiento)}"
+  mostremos "Faltan {días_entre(emisión, vencimiento)} días"
+  mostremos "El aviso sale el {fecha_a_texto(sumar_días(vencimiento, -3))}"
+si falla por un motivo:
+  mostremos motivo
 ```
 
 ```salida
@@ -1763,13 +1763,13 @@ El aviso sale el 07/01/2027
 La fecha de hoy es `hoy()`. `crear_fecha` puede fallar, porque hay fechas que no existen, como el 30 de febrero. Para leer la que escribió una persona está `fecha_de_texto`:
 
 ```nova
-usar fecha_de_texto, fecha_iso de "fechas"
+traigamos fecha_de_texto y fecha_iso de "fechas"
 
-por cada t en ["5/3/2027", "2027-03-05", "30/2/2027", "mañana"]:
-  intentar:
-    mostrar fecha_iso(fecha_de_texto(t))
-  si falla motivo:
-    mostrar motivo
+para cada t de ["5/3/2027", "2027-03-05", "30/2/2027", "mañana"]:
+  intentemos:
+    mostremos fecha_iso(fecha_de_texto(t))
+  si falla por un motivo:
+    mostremos motivo
 ```
 
 ```salida
@@ -1796,14 +1796,14 @@ Una `Fecha` tiene `año`, `mes` y `día`. Un `Momento` tiene `fecha`, `hora`, `m
 ### Azar
 
 ```nova
-usar entero_al_azar, mezclar de "azar"
-usar ordenar de "listas"
+traigamos entero_al_azar y mezclar de "azar"
+traigamos ordenar de "listas"
 
-fijo dado = entero_al_azar(1, 6)
-mostrar dado >= 1 y dado <= 6
+creemos un dato dado que vale entero_al_azar(1, 6)
+mostremos dado >= 1 y dado <= 6
 
-fijo turnos = mezclar(["Zoe", "Ana", "Leo"])
-mostrar ordenar(turnos)
+creemos un dato turnos que vale mezclar(["Zoe", "Ana", "Leo"])
+mostremos ordenar(turnos)
 ```
 
 ```salida
@@ -1818,15 +1818,15 @@ verdadero
 `argumentos()` es lo que se escribió después del nombre del programa:
 
 ```nova archivo: saludar.nova
-usar argumentos, salir de "sistema"
+traigamos argumentos y salir de "sistema"
 
-fijo nombres = argumentos()
+creemos un dato nombres que vale argumentos()
 si largo(nombres) == 0:
-  mostrar "Decime a quién saludo"
+  mostremos "Decime a quién saludo"
   salir(1)
 
-por cada nombre en nombres:
-  mostrar "Hola, {nombre}"
+para cada nombre de nombres:
+  mostremos "Hola, {nombre}"
 ```
 
 Sin nada después del nombre, muestra:
@@ -1854,12 +1854,12 @@ CLAVE_CLIMA=abc123
 Ese archivo no se comparte ni se sube: `eternova nuevo` ya lo deja fuera de Git. En un servidor se definen [donde se inicia el programa](publicar.md), y esas le ganan a las de `.env`.
 
 ```nova
-usar variable de "sistema"
+traigamos variable de "sistema"
 
 si hay clave = variable("CLAVE_CLIMA"):
-  mostrar "Clave de {largo(clave)} letras"
+  mostremos "Clave de {largo(clave)} letras"
 si no:
-  mostrar "Falta la variable CLAVE_CLIMA"
+  mostremos "Falta la variable CLAVE_CLIMA"
 ```
 
 ```salida
@@ -1871,24 +1871,24 @@ Falta la variable CLAVE_CLIMA
 `pedir` trae lo que hay en una dirección. Este programa le pregunta la temperatura a [Open-Meteo](https://open-meteo.com), que no pide clave y es gratis para uso no comercial:
 
 ```nova revisar
-usar pedir de "internet"
-usar de_json de "json"
+traigamos pedir de "internet"
+traigamos de_json de "json"
 
 # Contesta mucho más: acá se nombra solo lo que hace falta.
-estructura Actual:
-  temperature_2m: decimal
+armemos una estructura Actual que tiene:
+  un temperature_2m (decimal)
 
-estructura Clima:
-  current: Actual
+armemos una estructura Clima que tiene:
+  un current (Actual)
 
-intentar:
-  fijo r = pedir("https://api.open-meteo.com/v1/forecast", {"latitude": "-34.6", "longitude": "-58.4", "current": "temperature_2m"})
+intentemos:
+  creemos un dato r que vale pedir("https://api.open-meteo.com/v1/forecast", {"latitude": "-34.6", "longitude": "-58.4", "current": "temperature_2m"})
   si r.estado != 200:
-    fallar "el servicio contestó {r.estado}"
-  fijo clima = de_json(r.cuerpo) como Clima
-  mostrar "En Buenos Aires hay {clima.current.temperature_2m} grados"
-si falla motivo:
-  mostrar "No se pudo saber: {motivo}"
+    fallemos con "el servicio contestó {r.estado}"
+  creemos un dato clima que vale de_json(r.cuerpo) como Clima
+  mostremos "En Buenos Aires hay {clima.current.temperature_2m} grados"
+si falla por un motivo:
+  mostremos "No se pudo saber: {motivo}"
 ```
 
 - El diccionario es lo que va después del `?`. Es opcional, y los espacios y las tildes se codifican solos.
@@ -1900,23 +1900,23 @@ si falla motivo:
 `consultar` permite elegir todo. Lo que no se escribe queda como en `pedir`:
 
 ```nova revisar
-usar consultar, Consulta de "internet"
-usar a_json de "json"
-usar variable de "sistema"
+traigamos consultar y Consulta de "internet"
+traigamos a_json de "json"
+traigamos variable de "sistema"
 
-fijo clave = variable("CLAVE_VENTAS") si falta ""
+creemos un dato clave que vale variable("CLAVE_VENTAS") si falta ""
 
-intentar:
-  fijo r = consultar(Consulta(
+intentemos:
+  creemos un dato r que vale consultar(Consulta(
     dirección: "https://ejemplo.com/ventas",
     método: "POST",
     cabeceras: {"Content-Type": "application/json", "Authorization": "Bearer {clave}"},
     cuerpo: a_json({"total": 1500}),
     segundos: 30,
   ))
-  mostrar r.estado
-si falla motivo:
-  mostrar motivo
+  mostremos r.estado
+si falla por un motivo:
+  mostremos motivo
 ```
 
 Si el dato va en el medio de la dirección, `codificar` lo deja listo: `"https://api.com/ciudades/{codificar(nombre)}/clima"`.
@@ -1928,8 +1928,8 @@ Usa el programa `curl`, que ya viene con Windows 10 y 11, macOS y casi todos los
 El html es un tipo aparte. Los valores entre llaves se protegen solos: si un usuario escribe código, la página lo muestra como texto.
 
 ```nova
-dato nombre = "<b>Ana</b>"
-mostrar html "<p>Hola, {nombre}</p>"
+creemos un dato nombre que empieza en "<b>Ana</b>"
+mostremos html "<p>Hola, {nombre}</p>"
 ```
 
 ```salida
@@ -1939,11 +1939,11 @@ mostrar html "<p>Hola, {nombre}</p>"
 Un html dentro de otro se inserta tal cual, y una lista de html también. Así se arma una página por partes:
 
 ```nova
-dato filas: lista de html = []
-por cada producto en ["Pan", "Queso & jamón"]:
-  agregar html "<li>{producto}</li>" a filas
+creemos una lista de html llamada filas
+para cada producto de ["Pan", "Queso & jamón"]:
+  agreguemos html "<li>{producto}</li>" a filas
 
-mostrar html:
+mostremos html:
   <h1>Productos</h1>
   <ul>
     {filas}
@@ -1973,13 +1973,13 @@ Dentro de `<style>` y `<script>` las llaves son llaves comunes: ahí no se inser
 `atender` dice qué responder en cada dirección. `escuchar` inicia el servidor y va al final.
 
 ```nova pedido: GET /hola/Ana
-atender "GET /":
-  devolver html "<h1>Inicio</h1>"
+cuando alguien entre a "/":
+  respondamos con la página "<h1>Inicio</h1>"
 
-atender "GET /hola/{nombre}":
-  devolver html "<h1>Hola, {nombre}</h1>"
+cuando alguien entre a "/hola/{nombre}":
+  respondamos con la página "<h1>Hola, {nombre}</h1>"
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 Queda atendiendo hasta que lo cortes con Ctrl+C. `http://localhost:3000/hola/Ana` responde:
@@ -1991,24 +1991,24 @@ Queda atendiendo hasta que lo cortes con Ctrl+C. `http://localhost:3000/hola/Ana
 Para leer lo que envió el visitante se agrega `con pedido`:
 
 ```nova pedido: POST /sumar a=2&b=tres
-usar responder de "web"
+traigamos responder de "web"
 
-atender "GET /":
-  devolver html:
+cuando alguien entre a "/":
+  respondamos con la página:
     <form method="post" action="/sumar">
       <input name="a"> + <input name="b">
       <button>Sumar</button>
     </form>
 
-atender "POST /sumar" con pedido:
-  intentar:
-    fijo a = entero(pedido.formulario["a"] si falta "")
-    fijo b = entero(pedido.formulario["b"] si falta "")
-    devolver html "<p>Da {a + b}</p>"
-  si falla motivo:
-    devolver responder(400, html "<p>{motivo}</p>")
+cuando alguien mande un formulario a "/sumar" con pedido:
+  intentemos:
+    creemos un dato a que vale entero(pedido.formulario["a"] si falta "")
+    creemos un dato b que vale entero(pedido.formulario["b"] si falta "")
+    respondamos con la página "<p>Da {a + b}</p>"
+  si falla por un motivo:
+    respondamos con responder(400, html "<p>{motivo}</p>")
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 Con `2` y `tres` responde:
@@ -2040,24 +2040,24 @@ Una ruta devuelve un html o una `Respuesta`, que se arma con estas acciones de `
 Para que la web recuerde algo entre un pedido y el siguiente alcanza con un dato [guardado](#20-guardar-datos):
 
 ```nova pedido: GET /
-usar convertir de "listas"
-usar redirigir de "web"
+traigamos convertir de "listas"
+traigamos redirigir de "web"
 
-dato nombres: lista de texto = ["Leo"] guardado en "nombres.json"
+creemos una lista de textos llamada nombres que empieza con ["Leo"], guardada en "nombres.json"
 
-atender "GET /":
-  fijo filas = nombres.convertir(con n: html "<li>{n}</li>")
-  devolver html:
+cuando alguien entre a "/":
+  creemos un dato filas que vale nombres.convertir(con n: html "<li>{n}</li>")
+  respondamos con la página:
     <ul>{filas}</ul>
     <form method="post" action="/anotar">
       <input name="nombre"> <button>Anotar</button>
     </form>
 
-atender "POST /anotar" con pedido:
-  agregar (pedido.formulario["nombre"] si falta "Alguien") a nombres
-  devolver redirigir("/")
+cuando alguien mande un formulario a "/anotar" con pedido:
+  agreguemos (pedido.formulario["nombre"] si falta "Alguien") a nombres
+  respondamos con redirigir("/")
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 La primera vez muestra:
@@ -2074,15 +2074,15 @@ Al anotar a alguien vuelve al inicio, y la lista ya lo tiene. Si apagás la web 
 A una `Respuesta` se le pueden agregar cookies y cabeceras antes de devolverla. Una cookie con 0 segundos se borra.
 
 ```nova
-usar Cookie, redirigir de "web"
+traigamos Cookie y redirigir de "web"
 
-atender "GET /":
-  dato respuesta = redirigir("/inicio")
-  cambiar respuesta.cookies["tema"] a Cookie(valor: "oscuro", segundos: 3600)
-  cambiar respuesta.cabeceras["Cache-Control"] a "no-cache"
-  devolver respuesta
+cuando alguien entre a "/":
+  creemos un dato respuesta que empieza en redirigir("/inicio")
+  cambiemos respuesta.cookies["tema"] a Cookie(valor: "oscuro", segundos: 3600)
+  cambiemos respuesta.cabeceras["Cache-Control"] a "no-cache"
+  respondamos con respuesta
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 ### Una API
@@ -2090,19 +2090,19 @@ escuchar 3000
 Para contestar datos en vez de páginas, por ejemplo a un front hecho en React, está `json`. El contenido sale de [`a_json`](#20-guardar-datos):
 
 ```nova pedido: GET /api/productos
-usar json de "web"
-usar a_json de "json"
+traigamos json de "web"
+traigamos a_json de "json"
 
-estructura Producto:
-  nombre: texto
-  precio: decimal
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (decimal)
 
-fijo productos = [Producto(nombre: "Yerba", precio: 3500), Producto(nombre: "Mate", precio: 12000.5)]
+creemos un dato productos que vale [Producto(nombre: "Yerba", precio: 3500), Producto(nombre: "Mate", precio: 12000.5)]
 
-atender "GET /api/productos":
-  devolver json(a_json(productos))
+cuando alguien entre a "/api/productos":
+  respondamos con json(a_json(productos))
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 ```salida
@@ -2112,24 +2112,24 @@ escuchar 3000
 Lo que llega se lee con `de_json`. Si falta algo o no es del tipo que tiene que ser, el motivo ya dice qué corregir:
 
 ```nova pedido: POST /api/productos {"nombre":"Mate"}
-usar json de "web"
-usar a_json, de_json de "json"
+traigamos json de "web"
+traigamos a_json y de_json de "json"
 
-estructura Producto:
-  nombre: texto
-  precio: decimal
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (decimal)
 
-dato productos: lista de Producto = [] guardado en "productos.json"
+creemos una lista de Producto llamada productos, guardada en "productos.json"
 
-atender "POST /api/productos" con pedido:
-  intentar:
-    fijo nuevo = de_json(pedido.cuerpo) como Producto
-    agregar nuevo a productos
-    devolver json(a_json(nuevo), 201)
-  si falla motivo:
-    devolver json(a_json({"error": motivo}), 400)
+cuando alguien mande un formulario a "/api/productos" con pedido:
+  intentemos:
+    creemos un dato nuevo que vale de_json(pedido.cuerpo) como Producto
+    agreguemos nuevo a productos
+    respondamos con json(a_json(nuevo), 201)
+  si falla por un motivo:
+    respondamos con json(a_json({"error": motivo}), 400)
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 A `{"nombre":"Mate"}` le falta el precio, así que responde esto, con el estado 400:
@@ -2151,14 +2151,14 @@ h1 { color: darkgreen }
 esta web lo entrega en `/estilos.css`:
 
 ```nova pedido: GET /estilos.css
-publicar "publico"
+publiquemos la carpeta "publico"
 
-atender "GET /":
-  devolver html:
+cuando alguien entre a "/":
+  respondamos con la página:
     <link rel="stylesheet" href="/estilos.css">
     <h1>Mi web</h1>
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 ```salida
@@ -2178,15 +2178,15 @@ día,total
 ```
 
 ```nova pedido: GET /informe
-usar enviar_archivo, responder de "web"
+traigamos enviar_archivo y responder de "web"
 
-atender "GET /informe":
-  intentar:
-    devolver enviar_archivo("ventas.csv", "ventas de diciembre.csv")
-  si falla motivo:
-    devolver responder(404, html "<p>{motivo}</p>")
+cuando alguien entre a "/informe":
+  intentemos:
+    respondamos con enviar_archivo("ventas.csv", "ventas de diciembre.csv")
+  si falla por un motivo:
+    respondamos con responder(404, html "<p>{motivo}</p>")
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 ```salida
@@ -2199,29 +2199,29 @@ día,total
 Para que un formulario mande archivos tiene que llevar `enctype="multipart/form-data"`. `archivo_de` da el que llegó en un campo, y `guardar_subido` lo guarda:
 
 ```nova pedido: POST /foto foto=<gato.png>miau
-usar archivo_de, guardar_subido, enviar_archivo, responder de "web"
+traigamos archivo_de, guardar_subido, enviar_archivo y responder de "web"
 
-atender "GET /":
-  devolver html:
+cuando alguien entre a "/":
+  respondamos con la página:
     <img src="/foto" alt="Mi foto">
     <form method="post" action="/foto" enctype="multipart/form-data">
       <input type="file" name="foto" accept="image/png">
       <button>Cambiar la foto</button>
     </form>
 
-atender "GET /foto":
-  devolver enviar_archivo("foto.png") si falla responder(404, html "")
+cuando alguien entre a "/foto":
+  respondamos con enviar_archivo("foto.png") si falla responder(404, html "")
 
-atender "POST /foto" con pedido:
+cuando alguien mande un formulario a "/foto" con pedido:
   si hay foto = archivo_de(pedido, "foto"):
-    intentar:
+    intentemos:
       guardar_subido(foto, "foto.png")
-      devolver html "<p>Guardé {foto.nombre}: {foto.tamaño} bytes</p>"
-    si falla motivo:
-      devolver responder(500, html "<p>{motivo}</p>")
-  devolver responder(400, html "<p>Falta elegir una foto</p>")
+      respondamos con la página "<p>Guardé {foto.nombre}: {foto.tamaño} bytes</p>"
+    si falla por un motivo:
+      respondamos con responder(500, html "<p>{motivo}</p>")
+  respondamos con responder(400, html "<p>Falta elegir una foto</p>")
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 ```salida
@@ -2245,21 +2245,21 @@ Los demás campos llegan en `pedido.formulario`, como siempre, y `pedido.archivo
 El navegador no deja que la página de una web lea datos de otra, salvo que esa otra lo permita. Hace falta cuando el front y la API están en direcciones distintas, por ejemplo mientras programás un front con Vite:
 
 ```nova pedido: GET /api/yo
-usar json de "web"
-usar a_json de "json"
+traigamos json de "web"
+traigamos a_json de "json"
 
-permitir "http://localhost:5173"
-permitir "https://mi-front.com"
+permitamos "http://localhost:5173"
+permitamos "https://mi-front.com"
 
-dato sesiones = {"abc123": "Ana"}
+creemos un dato sesiones que empieza en {"abc123": "Ana"}
 
-atender "GET /api/yo" con pedido:
-  fijo código = reemplazar(pedido.cabeceras["authorization"] si falta "", "Bearer ", "")
+cuando alguien entre a "/api/yo" con pedido:
+  creemos un dato código que vale reemplazar(pedido.cabeceras["authorization"] si falta "", "Bearer ", "")
   si hay nombre = sesiones[código]:
-    devolver json(a_json({"nombre": nombre}))
-  devolver json(a_json({"error": "Falta ingresar"}), 401)
+    respondamos con json(a_json({"nombre": nombre}))
+  respondamos con json(a_json({"error": "Falta ingresar"}), 401)
 
-escuchar 3000
+escuchemos en el puerto 3000
 ```
 
 Sin el código, o con otro que no está, responde:
@@ -2286,10 +2286,10 @@ const datos = await respuesta.json();
 `escuchar 3000` atiende solo a tu computadora. Para entrar desde el celular, o desde afuera de un contenedor, hay que decir que atienda a toda la red:
 
 ```nova
-atender "GET /":
-  devolver html "<h1>Hola</h1>"
+cuando alguien entre a "/":
+  respondamos con la página "<h1>Hola</h1>"
 
-escuchar 3000 en "0.0.0.0"
+escuchemos en el puerto 3000 en "0.0.0.0"
 ```
 
 En el celular se abre con la dirección de tu computadora en la red de tu casa, por ejemplo `http://192.168.0.5:3000`. En Windows la muestra el comando `ipconfig`, y en Linux, `hostname -I`.
@@ -2341,11 +2341,11 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 Una contraseña no se guarda nunca: se guarda lo que devuelve `cifrar_clave`, que no se puede volver atrás.
 
 ```nova
-usar cifrar_clave, clave_coincide de "seguridad"
+traigamos cifrar_clave y clave_coincide de "seguridad"
 
-fijo guardada = cifrar_clave("mi clave larga")
-mostrar clave_coincide("mi clave larga", guardada)
-mostrar clave_coincide("otra clave", guardada)
+creemos un dato guardada que vale cifrar_clave("mi clave larga")
+mostremos clave_coincide("mi clave larga", guardada)
+mostremos clave_coincide("otra clave", guardada)
 ```
 
 ```salida
@@ -2356,9 +2356,9 @@ falso
 `código_secreto()` devuelve un texto imposible de adivinar, para reconocer una sesión. Lo que se guarda no es ese código sino su `huella`: siempre da lo mismo para el mismo texto, y no se puede volver atrás. Así, quien robe el archivo no puede entrar con lo que encuentre. Para claves no sirve, porque es demasiado rápida: probar millones no cuesta nada.
 
 ```nova
-usar huella de "seguridad"
-mostrar huella("abc")
-mostrar huella("abc") == huella("abc ")
+traigamos huella de "seguridad"
+mostremos huella("abc")
+mostremos huella("abc") == huella("abc ")
 ```
 
 ```salida
@@ -2373,8 +2373,8 @@ falso
 Casi todos aparecen antes de ejecutar. Este programa:
 
 ```nova error N301
-dato edad = 25
-mostrar edda
+creemos un dato edad que empieza en 25
+mostremos edda
 ```
 
 muestra:
@@ -2393,11 +2393,11 @@ Más detalle: eternova explicar N301
 Para revisar sin ejecutar: `eternova revisar edad.nova`. Además de los errores, avisa de lo que anda pero parece un descuido:
 
 ```nova avisos
-usar ordenar de "listas"
+traigamos ordenar de "listas"
 
-dato notas = [7, 4, 9]
+creemos un dato notas que empieza en [7, 4, 9]
 ordenar(notas)
-mostrar notas
+mostremos notas
 ```
 
 ```salida
@@ -2459,9 +2459,9 @@ N601 línea 4: el resultado de "ordenar" no se usa
 **Dejar parejo el código.** `eternova formatear` acomoda la indentación, los espacios y las líneas en blanco. No cambia lo que hace el programa, ni lo que está adentro de un texto o de un comentario.
 
 ```nova formatear
-dato  precio=1500
-si precio>1000 :
-     mostrar   "Caro"
+creemos un dato precio que empieza en 1500
+si precio > 1000:
+  mostremos "Caro"
 ```
 
 ```salida

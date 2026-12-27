@@ -1,27 +1,27 @@
 # Lo que se ve y lo que se pregunta. Una respuesta que no sirve se explica y se vuelve a preguntar.
-usar Fecha, fecha_de_texto, fecha_larga, hoy de "fechas"
-usar convertir, filtrar de "listas"
-usar máximo de "números"
-usar completar, completar_al_final, sin_tildes de "textos"
-usar Pago, Producto, Renglón, Resumen, Venta, centavos_de, clave_de, encontrar, falta_reponer, nombre_del_pago, pesos, por_nombre, quedan_de de "reglas.nova"
+traigamos Fecha, fecha_de_texto, fecha_larga y hoy de "fechas"
+traigamos convertir y filtrar de "listas"
+traigamos máximo de "números"
+traigamos completar, completar_al_final y sin_tildes de "textos"
+traigamos Pago, Producto, Renglón, Resumen, Venta, centavos_de, clave_de, encontrar, falta_reponer, nombre_del_pago, pesos, por_nombre y quedan_de de "reglas.nova"
 
 # ---------- preguntar ----------
 
-acción preguntar_pesos(pregunta: texto) devuelve entero:
+armemos una función preguntar_pesos que recibe una pregunta (texto) y devuelve un entero:
   mientras verdadero:
-    intentar:
+    intentemos:
       devolver centavos_de(preguntar(pregunta))
-    si falla motivo:
-      mostrar motivo
+    si falla por un motivo:
+      mostremos motivo
 
-acción preguntar_desde(pregunta: texto, mínimo: entero) devuelve entero:
+armemos una función preguntar_desde que recibe una pregunta (texto) y un mínimo (entero) y devuelve un entero:
   mientras verdadero:
-    fijo n = preguntar_entero(pregunta)
+    preguntemos pregunta y guardemos la respuesta en n como entero
     si n >= mínimo:
       devolver n
-    mostrar "Tiene que ser {mínimo} o más."
+    mostremos "Tiene que ser {mínimo} o más."
 
-acción confirmar(pregunta: texto) devuelve booleano:
+armemos una función confirmar que recibe una pregunta (texto) y devuelve un booleano:
   mientras verdadero:
     según sin_tildes(minúsculas(recortar(preguntar("{pregunta} (s/n)")))):
       caso "s", "si":
@@ -29,32 +29,32 @@ acción confirmar(pregunta: texto) devuelve booleano:
       caso "n", "no":
         devolver falso
       si no:
-        mostrar "Contestá s o n."
+        mostremos "Contestá s o n."
 
 # Muestra las posibilidades numeradas desde 1, y devuelve la posición de la elegida.
-acción elegir(posibles: lista de texto, pregunta: texto) devuelve entero:
-  por cada i, posible en posibles:
-    mostrar "  {i + 1}  {posible}"
+armemos una función elegir que recibe unos posibles (lista de texto) y una pregunta (texto) y devuelve un entero:
+  para cada i, posible de posibles:
+    mostremos "  {i + 1}  {posible}"
   mientras verdadero:
-    fijo n = preguntar_entero(pregunta)
+    preguntemos pregunta y guardemos la respuesta en n como entero
     si n >= 1 y n <= largo(posibles):
       devolver n - 1
-    mostrar "Escribí un número del 1 al {largo(posibles)}."
+    mostremos "Escribí un número del 1 al {largo(posibles)}."
 
 # Alcanza con una parte del nombre. Enter, sin escribir nada, es ninguno.
-acción elegir_producto(productos: diccionario de texto a Producto, pregunta: texto) devuelve opcional Producto:
+armemos una función elegir_producto que recibe unos productos (diccionario de texto a Producto) y una pregunta (texto) y devuelve un opcional Producto:
   mientras verdadero:
-    fijo escrito = recortar(preguntar(pregunta))
+    creemos un dato escrito que vale recortar(preguntar(pregunta))
     si escrito == "":
       devolver nada
-    fijo encontrados = encontrar(productos, escrito)
+    creemos un dato encontrados que vale encontrar(productos, escrito)
     si largo(encontrados) == 1:
       devolver encontrados[0]
     si largo(encontrados) > 1:
       devolver encontrados[elegir(encontrados.convertir(con p: "{p.nombre}, {pesos(p.precio)}"), "¿Cuál?")]
-    mostrar "No hay ningún producto con \"{escrito}\"."
+    mostremos "No hay ningún producto con \"{escrito}\"."
 
-acción preguntar_pago() devuelve Pago:
+armemos una función preguntar_pago que devuelve un Pago:
   según elegir(["Efectivo", "Débito", "Crédito", "Transferencia"], "¿Cómo paga?"):
     caso 0:
       devolver Pago.efectivo
@@ -65,68 +65,68 @@ acción preguntar_pago() devuelve Pago:
     si no:
       devolver Pago.transferencia
 
-acción preguntar_día(pregunta: texto) devuelve Fecha:
+armemos una función preguntar_día que recibe una pregunta (texto) y devuelve una Fecha:
   mientras verdadero:
-    fijo escrito = recortar(preguntar("{pregunta} (Enter para hoy)"))
+    creemos un dato escrito que vale recortar(preguntar("{pregunta} (Enter para hoy)"))
     si escrito == "":
       devolver hoy()
-    intentar:
+    intentemos:
       devolver fecha_de_texto(escrito)
-    si falla motivo:
-      mostrar motivo
+    si falla por un motivo:
+      mostremos motivo
 
 # ---------- mostrar ----------
 
 # Alinea las columnas: la primera a la izquierda, y las demás, que son números, a la derecha.
-acción columnas(filas: lista de lista de texto) devuelve texto:
-  dato anchos: lista de entero = []
-  por cada fila en filas:
-    por cada i, celda en fila:
+armemos una función columnas que recibe unas filas (lista de lista de texto) y devuelve un texto:
+  creemos una lista de enteros llamada anchos
+  para cada fila de filas:
+    para cada i, celda de fila:
       si i == largo(anchos):
-        agregar 0 a anchos
-      cambiar anchos[i] a máximo(anchos[i], largo(celda))
-  dato renglones: lista de texto = []
-  por cada fila en filas:
-    dato celdas: lista de texto = []
-    por cada i, celda en fila:
-      agregar completar_al_final(celda, anchos[i], " ") si i == 0 si no completar(celda, anchos[i], " ") a celdas
-    agregar unir(celdas, "  ") a renglones
+        agreguemos 0 a anchos
+      cambiemos anchos[i] a máximo(anchos[i], largo(celda))
+  creemos una lista de textos llamada renglones
+  para cada fila de filas:
+    creemos una lista de textos llamada celdas
+    para cada i, celda de fila:
+      agreguemos completar_al_final(celda, anchos[i], " ") si i == 0 si no completar(celda, anchos[i], " ") a celdas
+    agreguemos unir(celdas, "  ") a renglones
   devolver unir(renglones, "\n")
 
-acción tabla_de(productos: diccionario de texto a Producto) devuelve texto:
-  dato filas = [["Producto", "Precio", "Stock"]]
-  por cada p en por_nombre(productos):
-    agregar [p.nombre, pesos(p.precio), "{p.cantidad}{" *" si falta_reponer(p) si no "  "}"] a filas
+armemos una función tabla_de que recibe unos productos (diccionario de texto a Producto) y devuelve un texto:
+  creemos un dato filas que empieza en [["Producto", "Precio", "Stock"]]
+  para cada p de por_nombre(productos):
+    agreguemos [p.nombre, pesos(p.precio), "{p.cantidad}{" *" si falta_reponer(p) si no "  "}"] a filas
   devolver columnas(filas)
 
-acción ticket(venta: Venta, productos: diccionario de texto a Producto) devuelve texto:
-  dato filas: lista de lista de texto = []
-  por cada r en venta.renglones:
-    fijo precio = productos[clave_de(r.producto)].precio_o_cero()
-    agregar [r.producto, "{r.cantidad} x {pesos(precio)}", pesos(precio * r.cantidad)] a filas
-  agregar ["Total", "", pesos(venta.total)] a filas
+armemos una función ticket que recibe una venta (Venta) y unos productos (diccionario de texto a Producto) y devuelve un texto:
+  creemos una lista de listas de texto llamada filas
+  para cada r de venta.renglones:
+    creemos un dato precio que vale productos[clave_de(r.producto)].precio_o_cero()
+    agreguemos [r.producto, "{r.cantidad} x {pesos(precio)}", pesos(precio * r.cantidad)] a filas
+  agreguemos ["Total", "", pesos(venta.total)] a filas
   devolver "{columnas(filas)}\n{descripción_del_pago(venta.pago)}"
 
-acción precio_o_cero(p: opcional Producto) devuelve entero:
+armemos una función precio_o_cero que recibe un p (opcional Producto) y devuelve un entero:
   devolver p.precio si hay p si no 0
 
-acción descripción_del_pago(pago: Pago) devuelve texto:
+armemos una función descripción_del_pago que recibe un pago (Pago) y devuelve un texto:
   según pago:
     caso crédito(cuotas):
       devolver "Crédito, en {cuotas} {"cuota" si cuotas == 1 si no "cuotas"}"
     si no:
       devolver nombre_del_pago(pago)
 
-acción por_reponer(productos: diccionario de texto a Producto) devuelve texto:
+armemos una función por_reponer que recibe unos productos (diccionario de texto a Producto) y devuelve un texto:
   devolver unir(por_nombre(productos).filtrar(con p: falta_reponer(p)).convertir(con p: "{quedan_de(p)}, y el mínimo es {p.mínimo}"), "\n")
 
-acción texto_del_resumen(resumen: Resumen, día: Fecha) devuelve texto:
+armemos una función texto_del_resumen que recibe un resumen (Resumen) y un día (Fecha) y devuelve un texto:
   si resumen.más_vendidos == []:
     devolver "No hay ventas del {fecha_larga(día)}."
-  dato pagos: lista de lista de texto = []
-  por cada medio, total en resumen.por_pago:
-    agregar [medio, pesos(total)] a pagos
-  agregar ["Total", pesos(resumen.total)] a pagos
+  creemos una lista de listas de texto llamada pagos
+  para cada medio, total de resumen.por_pago:
+    agreguemos [medio, pesos(total)] a pagos
+  agreguemos ["Total", pesos(resumen.total)] a pagos
   devolver texto:
     Ventas del {fecha_larga(día)}
 
@@ -137,19 +137,19 @@ acción texto_del_resumen(resumen: Resumen, día: Fecha) devuelve texto:
 
 # ---------- pruebas ----------
 
-prueba "las columnas quedan alineadas":
-  comprobar columnas([["Pan", "1", "$5"], ["Café", "10", "$500"]]) == "Pan    1    $5\nCafé  10  $500"
-  comprobar columnas([]) == ""
+armemos una prueba "las columnas quedan alineadas":
+  comprobemos que columnas([["Pan", "1", "$5"], ["Café", "10", "$500"]]) == "Pan    1    $5\nCafé  10  $500"
+  comprobemos que columnas([]) == ""
 
-prueba "el ticket":
-  fijo productos = {"pan": Producto(nombre: "Pan", precio: 90000, cantidad: 5)}
-  fijo venta = Venta(fecha: "2026-12-27", renglones: [Renglón(producto: "Pan", cantidad: 2)], total: 180000, pago: Pago.crédito(cuotas: 3))
-  comprobar ticket(venta, productos) == texto:
+armemos una prueba "el ticket":
+  creemos un dato productos que vale {"pan": Producto(nombre: "Pan", precio: 90000, cantidad: 5)}
+  creemos un dato venta que vale Venta(fecha: "2026-12-27", renglones: [Renglón(producto: "Pan", cantidad: 2)], total: 180000, pago: Pago.crédito(cuotas: 3))
+  comprobemos que ticket(venta, productos) == texto:
     Pan    2 x $900,00  $1.800,00
     Total               $1.800,00
     Crédito, en 3 cuotas
 
-prueba "la tabla marca lo que falta reponer":
-  fijo productos = {"te": Producto(nombre: "Té", precio: 5, cantidad: 1, mínimo: 3), "pan": Producto(nombre: "Pan", precio: 90000, cantidad: 12)}
-  comprobar tabla_de(productos) == "Producto   Precio  Stock\nPan       $900,00   12  \nTé          $0,05    1 *"
-  comprobar por_reponer(productos) == "queda 1 de Té, y el mínimo es 3"
+armemos una prueba "la tabla marca lo que falta reponer":
+  creemos un dato productos que vale {"te": Producto(nombre: "Té", precio: 5, cantidad: 1, mínimo: 3), "pan": Producto(nombre: "Pan", precio: 90000, cantidad: 12)}
+  comprobemos que tabla_de(productos) == "Producto   Precio  Stock\nPan       $900,00   12  \nTé          $0,05    1 *"
+  comprobemos que por_reponer(productos) == "queda 1 de Té, y el mínimo es 3"

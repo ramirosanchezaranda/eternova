@@ -331,14 +331,10 @@ address.addEventListener("submit", event => {
   void go("GET", pathOf(path.value.startsWith("/") ? path.value : `/${path.value}`) ?? "/");
 });
 
-addEventListener("message", async ({ source, data }) => {
+addEventListener("message", async ({ source, data, ports: [port] }) => {
   const notice: Notice | undefined = data?.eterNova;
   if (source !== frame.contentWindow || !notice || !browser) return;
-  if (notice.kind === "pedir") {
-    const answer = await browser.fetch(notice, path.value);
-    frame.contentWindow?.postMessage({ id: notice.id, answer }, "*");
-    return;
-  }
+  if (notice.kind === "pedir") return port.postMessage(await browser.fetch(notice));
   const target = pathOf(notice.url);
   if (target !== undefined) await go(notice.method, target, notice.sent);
   else say(`Ese enlace lleva a otra web: ${notice.url}`);

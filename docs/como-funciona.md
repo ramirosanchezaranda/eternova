@@ -117,7 +117,11 @@ pedido → leerlo → elegir la ruta → tu acción → armar la respuesta
 
 **Una web se puede visitar sin red.** La página le pasa cada pedido al programa y muestra la respuesta en un marco aislado, que no puede tocar nada de afuera.
 
-La página ya armada son archivos sueltos, así que se publica en cualquier lado. Si el servidor manda la cabecera `Content-Security-Policy`, tiene que permitir `script-src 'unsafe-eval'` y `worker-src blob:`, porque el motor arma JavaScript mientras anda.
+La página ya armada son archivos sueltos, así que se publica en cualquier lado. Si el servidor manda la cabecera `Content-Security-Policy`, tiene que permitir al menos esto, porque el motor arma JavaScript mientras anda y lo que se visita trae sus propios estilos y scripts:
+
+```
+script-src 'self' 'unsafe-inline' 'unsafe-eval'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'
+```
 
 ## Por qué Rust es más rápido
 

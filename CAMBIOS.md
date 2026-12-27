@@ -14,7 +14,7 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 - **Un programa que pregunta se puede probar entero:** `prueba "vende" con respuestas ["pan", "3"]:`, y `pantalla()` dice todo lo que se vio. También se le pueden dar archivos, argumentos, variables de entorno, lo que contesta internet y qué día es.
 - **`comprobar falla sacar(500) con "No alcanza"`** comprueba además por qué falló.
 - En una prueba, `comprobar carta("Ana") == texto:` compara con varias líneas, y `visitar` puede mandar archivos.
-- En la página para probarlo, una web también puede recibir archivos y mostrar fotos.
+- En la página para probarlo, una web también puede recibir archivos, mostrar fotos, preguntar "¿Seguro?" antes de borrar y llevar a una parte de otra página (`/lista#abajo`).
 - **`variable("CLAVE")` también mira en un archivo `.env`:** las claves quedan a mano, y fuera del código.
 - **`pedir("https://api.com/buscar", {"q": "té & mate"})`** codifica solo lo que va después del `?`. Para lo que va en el medio de la dirección está `codificar`.
 - En `"listas"`: `buscar_posición`, `insertar`, `claves` y `valores`. En `"textos"`: `completar_al_final`. En `"fechas"`: `hora_a_texto`. En `"archivos"`: `mover_archivo`, `es_archivo`, `es_carpeta`, `es_enlace` y `borrar_carpeta`.
@@ -29,6 +29,7 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 - En un programa compilado, lo que se muestra antes de `esperar` se ve en el momento, aunque la salida vaya a un archivo o al registro de un servidor.
 - Compilar `tienda.nova` cuando al lado hay una carpeta `tienda`, o con el programa anterior abierto en Windows, daba un error interno. Ahora dice qué pasa.
 - `crear_carpeta("")` fallaba al ejecutar y no hacía nada al compilar. Ahora falla en los dos.
+- En la página para probarlo, si una web hacía dos pedidos a la vez, uno podía recibir la respuesta del otro o quedarse esperando, y un enlace a una parte de la misma página la hacía desaparecer. Además, ahora anda en sitios con reglas estrictas, que no dejan fijar la dirección base ni cargar estilos y scripts desde `data:`.
 
 ## 0.11.0 · 27 de diciembre de 2026
 

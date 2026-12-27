@@ -78,6 +78,8 @@ export interface Host {
   print(line: string): void;
   /** Hace una pregunta y espera la respuesta. undefined: no hay más entrada. */
   ask?(question: string): string | undefined;
+  /** En una prueba, todo lo que se vio hasta ahora. */
+  screen?(): string;
   /** Atiende pedidos por la red. Lo necesita "escuchar". */
   serve?(server: Server): void;
   /** Deja en el disco los archivos que llegaron, mientras dura el pedido. */
@@ -247,9 +249,11 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     `el máximo es ${MAX_NUMBER} (unos 9 mil billones)`);
   const ask = (question: string, l: number): string => {
     save();
+    const answer = host.ask?.(question);
+    if (answer !== undefined) return answer;
     if (host.testing && running) throw new NovaExit(0); // no hay quien conteste: el programa llega hasta acá, y sigue la prueba
-    if (!host.ask) fail("N405", "acá no se pueden hacer preguntas", locations[l]);
-    return host.ask(question) ?? fail("N405", "se terminó la entrada y falta una respuesta", locations[l], "el programa hizo más preguntas que las respuestas que recibió");
+    if (!host.ask) fail("N405", "acá no se pueden hacer preguntas", locations[l], host.testing ? 'las respuestas se dan al empezar: prueba "saluda" con respuestas ["Ana"]:' : undefined);
+    return fail("N405", "se terminó la entrada y falta una respuesta", locations[l], "el programa hizo más preguntas que las respuestas que recibió");
   };
   const scrypt = (password: string, salt: Uint8Array, { ln, r, p }: typeof SCRYPT, l: number): string => {
     if (!host.scrypt) fail("N405", "acá no se pueden cifrar claves", locations[l]);
@@ -341,6 +345,15 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     real: (path: string, l: number) => file(l, files => files.real(path)) ?? null,
     args: (): Value[] => [...host.args ?? []],
     env: (name: string) => host.env?.(name) ?? null,
+    dotenv(l: number): string {
+      if (!host.files?.exists(".env") || host.files.isFolder(".env")) return "";
+      try {
+        return host.files.read(".env").replace(/^\uFEFF/, "");
+      } catch (error) {
+        if (!(error instanceof FileProblem)) throw error;
+        fail("N406", TROUBLES[error.trouble]('".env"'), locations[l], "de ahí salen las variables que no están en el entorno: guardalo como un archivo de texto en UTF-8");
+      }
+    },
     wait(seconds: number, l: number) {
       save();
       if (seconds > 0) (host.wait ?? (() => missing("esperar", l)))(seconds * 1000);
@@ -544,6 +557,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
 
     /** El servidor del programa, para que las pruebas le hagan pedidos. */
     attach(own: Server) { server = own; },
+    screen: (l: number): string => host.screen?.() ?? fail("N406", '"pantalla" solo funciona en una prueba', locations[l], "se ejecuta con: eternova probar"),
     visit(method: string, target: string, headers: Dict, body: string, l: number): Value[] {
       if (!host.testing) fail("N406", '"visitar" solo funciona en una prueba', locations[l], "se ejecuta con: eternova probar");
       if (!server) return fail("N406", "este programa no atiende pedidos", locations[l], 'hace falta alguna ruta, y "escuchar"');

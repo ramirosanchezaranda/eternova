@@ -26,6 +26,17 @@ describe("un error adentro de la biblioteca señala el programa", () => {
   });
 });
 
+it(".env: lo que se escribe de otras formas", () => {
+  const value = (text: string | Uint8Array, name = "A") => {
+    const { lines, diagnostics } = run(program('usar variable de "sistema"', `mostrar variable("${name}") si falta "no está"`), { disk: { ".env": text } });
+    return lines[0] ?? diagnostics.map(d => `${d.code} ${d.message}`).join();
+  };
+  expect(["A=1", "\n A = 1 \nA=2", "export A=1", "\uFEFFA=1", "B=2\r\nA=1\r\n", "A='1' # nota", "#A=2\nA=1", "A=1 # A=2"].map(t => value(t))).toEqual(Array(8).fill("1"));
+  expect([value("A= #1"), value('A="a\\nb"'), value('A="sin cerrar'), value("A=a#b"), value("A=''"), value("A=ñ 🙂 = x")]).toEqual(["", "a\\nb", '"sin cerrar', "a#b", "", "ñ 🙂 = x"]);
+  expect([value("a=1"), value("AB=1"), value("A"), value("")]).toEqual(Array(4).fill("no está"));
+  expect(value(Uint8Array.of(0xFF, 0xFE, 65, 0))).toBe('N406 ".env" no es un archivo de texto');
+});
+
 it("repetir un texto vacío muchas veces termina enseguida", () => {
   expect(run(program('usar repetir_texto de "textos"', 'mostrar largo(repetir_texto("", 9007199254740991))')).lines).toEqual(["0"]);
 }, 2000);

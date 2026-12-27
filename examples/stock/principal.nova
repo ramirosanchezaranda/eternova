@@ -2,6 +2,7 @@
 programa "Stock y ventas"
 
 usar fecha_iso, hoy de "fechas"
+usar pantalla de "pruebas"
 usar Pago, Producto, Renglón, Venta, ajustar, clave_de, falta_reponer, pesos, quedan_de, resumen_del_día, vender de "reglas.nova"
 usar confirmar, elegir, elegir_producto, por_reponer, preguntar_desde, preguntar_día, preguntar_pago, preguntar_pesos, tabla_de, texto_del_resumen, ticket de "pantalla.nova"
 
@@ -106,3 +107,16 @@ mientras verdadero:
     si no:
       cortar
 mostrar "Hasta luego."
+
+# ---------- pruebas: lo que contesta la persona va en "respuestas" ----------
+
+prueba "cargar, vender y ver el resumen" con respuestas ["3", "Pan", "900", "5", "3", "1", "pan", "3", "", "1", "s", "6", "", "7"]:
+  comprobar negocio.productos["pan"] == Producto(nombre: "Pan", precio: 90000, cantidad: 2, mínimo: 3)
+  comprobar largo(negocio.ventas) == 1
+  comprobar contiene(pantalla(), "Ojo: quedan 2 de Pan, y el mínimo es 3.")
+  comprobar contiene(pantalla(), "Lo más vendido\nPan  3")
+
+prueba "si al final dice que no, no se vende nada" con respuestas ["3", "Pan", "900", "5", "0", "1", "pan", "6", "pan", "5", "", "2", "n", "7"]:
+  comprobar contiene(pantalla(), "No alcanza: quedan 5 de Pan, y la venta lleva 6.")
+  comprobar contiene(pantalla(), "No se vendió nada.")
+  comprobar negocio.ventas == [] y negocio.productos["pan"] == Producto(nombre: "Pan", precio: 90000, cantidad: 5)

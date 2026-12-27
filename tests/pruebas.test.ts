@@ -181,6 +181,33 @@ describe("archivos de mentira", () => {
   });
 });
 
+describe("con qué empieza una prueba", () => {
+  const test = (...lines: string[]) => runTests(program(...lines), "p.nova").results.map(r => r.problem ? `${r.problem.code}@${r.problem.location.line} ${r.problem.message}` : "bien");
+  it("las respuestas que sobran las usa la prueba", () => {
+    expect(test('usar pantalla de "pruebas"', "acción pedir() devuelve entero:", '  devolver preguntar_entero("¿Cuántos?")', 'mostrar preguntar("¿A?")', 'prueba "a" con respuestas ["uno", "dos", "3"]:', "  comprobar pedir() == 3", '  comprobar pantalla() == texto:', "    ¿A? uno", "    uno", "    ¿Cuántos? dos", "    Eso no es un número entero: escribilo solo con cifras, por ejemplo 1500.", "    ¿Cuántos? 3")).toEqual(["bien"]);
+  });
+  it("si se acaban, el programa llega hasta ahí; en la prueba, es un error", () => {
+    expect(test('usar pantalla de "pruebas"', "mientras verdadero:", '  mostrar preguntar("¿A?")', 'prueba "a" con respuestas ["uno", "dos"]:', '  comprobar pantalla() == "¿A? uno\\nuno\\n¿A? dos\\ndos"')).toEqual(["bien"]);
+    expect(test('prueba "a" con respuestas ["uno"]:', '  mostrar preguntar("¿A?")', '  mostrar preguntar("¿B?")')).toEqual(["N405@3 se terminó la entrada y falta una respuesta"]);
+  });
+  it("cada una tiene lo suyo", () => {
+    expect(test('usar leer_archivo, listar_carpeta de "archivos"', 'usar argumentos, variable de "sistema"', 'prueba "a" con archivos {"a/b.txt": "ñ"}, argumentos ["x"]:', '  comprobar leer_archivo("a/b.txt") == "ñ" y argumentos() == ["x"]', 'prueba "b" con entorno {"PATH": ""}:', '  comprobar variable("PATH") == "" y argumentos() == [] y listar_carpeta(".") == []', 'prueba "c":', '  comprobar no hay variable("PATH")')).toEqual(["bien", "bien", "bien"]);
+  });
+  it("en varias líneas, y con palabras que siguen sirviendo de nombres", () => {
+    expect(test("fijo respuestas = 1", "fijo entorno = 2", 'prueba "a" con respuestas [', '  "uno",', "], entorno {", '  "A": "b",', "}:", "  comprobar respuestas + entorno == 3")).toEqual(["bien"]);
+  });
+  it("un archivo que no se puede crear", () => {
+    expect(test('prueba "a" con archivos {"a": "", "a/b": ""}:', "  comprobar 1 == 1")).toEqual(['N209@1 la prueba no puede empezar con el archivo "a/b"']);
+  });
+  it.each([
+    ["algo que no existe", 'prueba "a" con cosas ["b"]:', "N201"], ["dos veces lo mismo", 'prueba "a" con respuestas ["b"], respuestas ["c"]:', "N201"], ["una lista donde va un diccionario", 'prueba "a" con entorno ["b"]:', "N303"], ["números", 'prueba "a" con respuestas [1]:', "N303"],
+    ["un valor que se calcula", 'prueba "a" con respuestas ["{1 + 1}"]:', "N209"], ["una cuenta", 'prueba "a" con respuestas ["a"] + ["b"]:', "N209"], ["sin decir qué", 'prueba "a" con:', "N201"], ["sin valor", 'prueba "a" con respuestas:', "N201"]
+  ])("%s", (_, line, code) => expect(codes(line, "  comprobar 1 == 1")).toEqual([`${code}@1`]));
+  it("pantalla es de las pruebas", () => {
+    expect(run('usar pantalla de "pruebas"\nmostrar pantalla()').diagnostics).toMatchObject([{ code: "N406", message: '"pantalla" solo funciona en una prueba' }]);
+  });
+});
+
 describe("ejecutar las pruebas", () => {
   const test = (...lines: string[]) => runTests(program(...lines), "p.nova").results.map(r => r.problem ? `${r.name}: ${r.problem.code} ${r.problem.message}` : `${r.name}: bien`);
   it("no tocan nada de verdad, y cada una empieza sin archivos", () => {

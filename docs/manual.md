@@ -1489,6 +1489,50 @@ Más detalle: eternova explicar N503
 
 **Cada prueba empieza de cero y no toca nada de verdad.** El programa se vuelve a ejecutar para cada una. Los archivos son de mentira y empiezan vacíos, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas: si el programa hace una, llega hasta ahí y sigue la prueba.
 
+### Probar un programa que pregunta
+
+Con `con respuestas` se le da lo que va a contestar la persona, y `pantalla()` dice todo lo que se vio:
+
+```nova probar
+usar pantalla de "pruebas"
+
+dato total: entero = 0 guardado en "total.json"
+
+mientras verdadero:
+  fijo n = preguntar_entero("¿Cuánto sumo? (0 para terminar)")
+  si n == 0:
+    cortar
+  cambiar total a total + n
+mostrar "Van {total}"
+
+prueba "suma lo que le dicen" con respuestas ["3", "cuatro", "4", "0"]:
+  comprobar total == 7
+  comprobar contiene(pantalla(), "Eso no es un número entero")
+
+prueba "sigue desde lo que había" con archivos {"total.json": "10"}, respuestas ["5", "0"]:
+  comprobar pantalla() == texto:
+    ¿Cuánto sumo? (0 para terminar) 5
+    ¿Cuánto sumo? (0 para terminar) 0
+    Van 15
+```
+
+```salida
+principal.nova
+  ✓ suma lo que le dicen
+  ✓ sigue desde lo que había
+
+2 pruebas: 2 bien
+```
+
+| Con | Qué le da a la prueba |
+|---|---|
+| `respuestas ["Ana", "30"]` | Lo que contesta a cada pregunta. Las que sobran le quedan a la prueba |
+| `archivos {"notas.txt": "hola"}` | Los archivos que ya están |
+| `argumentos ["--todo"]` | Lo que se escribe después del nombre del programa |
+| `entorno {"CLAVE": "abc"}` | Las [variables de entorno](#21-fechas-azar-y-sistema) |
+
+Van en cualquier orden, separados con coma. Los valores se escriben ahí mismo, porque el programa todavía no empezó.
+
 ### Probar una web
 
 `visitar` le hace un pedido al programa, sin abrir el navegador:
@@ -1761,7 +1805,14 @@ Con `eternova saludar.nova Ana Leo` saluda a los dos.
 | `esperar(segundos)` | Se detiene ese tiempo. Acepta decimales |
 | `salir(código)` | Termina el programa. 0 quiere decir que salió bien; cualquier otro, que no |
 
-**Las claves de los servicios van en variables de entorno, nunca en el código:** el código se comparte, se sube y se copia, y las claves no. Se definen en la terminal antes de ejecutar: en PowerShell con `$env:CLAVE_CLIMA = "abc123"`, y en Linux o macOS con `export CLAVE_CLIMA="abc123"`.
+**Las claves de los servicios van en variables de entorno, nunca en el código:** el código se comparte, se sube y se copia, y las claves no. Lo más cómodo mientras programás es un archivo que se llame `.env`, en la carpeta donde ejecutás, con una por renglón:
+
+```text
+# las claves de este programa
+CLAVE_CLIMA=abc123
+```
+
+Ese archivo no se comparte ni se sube: `eternova nuevo` ya lo deja fuera de Git. En un servidor se definen [donde se inicia el programa](publicar.md), y esas le ganan a las de `.env`.
 
 ```nova
 usar variable de "sistema"
@@ -2239,7 +2290,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 | `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `copiar_archivo`, `mover_archivo`, `borrar_archivo`, `existe`, `es_carpeta`, `listar_carpeta`, `crear_carpeta`, `borrar_carpeta` | [Guardar datos](#20-guardar-datos) |
 | `"sistema"` | `argumentos`, `variable`, `esperar`, `salir` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
 | `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `hora_a_texto`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
-| `"pruebas"` | `visitar` | [Pruebas](#19-pruebas) |
+| `"pruebas"` | `visitar`, `pantalla` | [Pruebas](#19-pruebas) |
 | `"azar"` | `entero_al_azar`, `decimal_al_azar`, `elegir`, `mezclar` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
 | `"internet"` | `Consulta`, `RespuestaWeb`, `pedir`, `consultar` | [Internet](#22-internet) |
 

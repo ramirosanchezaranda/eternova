@@ -2,7 +2,7 @@ import {
   NovaError, fail, fold, linesOf, suggest, type Diagnostic, type SourceLocation
 } from "../diagnostics.js";
 import type {
-  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, ProgramNode, Statement, StructNode, TestNode, UseNode
+  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, ProgramNode, Statement, StructNode, GivenName, GivenNode, TestNode, UseNode
 } from "../ast/nodes.js";
 import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
 import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
@@ -21,14 +21,16 @@ export const RESERVED = new Set([
 ]);
 /** Las que son del lenguaje solo en su lugar: en los demás se pueden usar como nombres. */
 export const CONTEXTUAL = new Set([
-  "a", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "guardado", "hasta", "igual",
-  "mayor", "menor", "opciones", "permitir", "prueba", "publicar", "que", "seguir", "veces"
+  "a", "archivos", "argumentos", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "entorno", "guardado", "hasta", "igual",
+  "mayor", "menor", "opciones", "permitir", "prueba", "publicar", "que", "respuestas", "seguir", "veces"
 ]);
 const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "permitir", "prueba", "comprobar", "cortar", "seguir", "opciones", "según"];
 const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
 /** Palabras de otros lenguajes que van delante de un valor: el error recién se nota en lo que sigue. */
 const PREFIXES = ["not", "new", "await", "lambda"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+/** Con qué puede empezar una prueba, y cómo se escribe. */
+const GIVEN: Record<GivenName, string> = { respuestas: 'respuestas ["Ana", "30"]', argumentos: 'argumentos ["--todo"]', archivos: 'archivos {"notas.txt": "hola"}', entorno: 'entorno {"CLAVE": "abc"}' };
 
 class Parser {
   private index = 0;
@@ -384,9 +386,20 @@ class Parser {
     const { parts, location } = this.advance();
     const [name] = parts!;
     if (parts!.length > 1 || typeof name !== "string") fail("N201", "el nombre de la prueba no puede llevar valores", location);
+    const given: GivenNode[] = [];
+    if (this.word("con")) {
+      do {
+        const token = this.current();
+        const word = (Object.keys(GIVEN) as GivenName[]).find(w => this.word(w));
+        if (!word) return fail("N201", "falta decir con qué empieza la prueba", token.location, `puede ser: ${Object.values(GIVEN).join(", ")}`);
+        if (given.some(g => g.name === word)) fail("N201", `"${word}" está dos veces`, token.location, "juntalas en una");
+        if (this.isPunct(":")) fail("N201", `falta el valor de "${word}"`, token.location, `se escribe: ${GIVEN[word]}`);
+        given.push({ name: word, value: this.expression(), location: token.location });
+      } while (this.punct(","));
+    }
     this.testing = true;
     try {
-      return { kind: "Test", name, body: this.block(), location };
+      return { kind: "Test", name, given, body: this.block(), location };
     } finally {
       this.testing = false;
     }

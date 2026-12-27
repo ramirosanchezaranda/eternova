@@ -133,8 +133,12 @@ export function memoryFiles(initial: Record<string, string> = {}): MemoryFiles {
     mark: path => { const place = file(path); return `${toBytes(all.get(place)!).length}-${times.get(place) ?? 0}`; }
   };
   for (const [path, text] of Object.entries(initial)) {
-    if (path.includes("/")) files.makeFolder(path.slice(0, path.lastIndexOf("/")));
-    files.write(path, text);
+    try {
+      if (path.includes("/")) files.makeFolder(path.slice(0, path.lastIndexOf("/")));
+      files.write(path, text);
+    } catch (error) {
+      throw error instanceof FileProblem ? new FileProblem(error.trouble, path) : error;
+    }
   }
   return files;
 }

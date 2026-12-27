@@ -519,7 +519,8 @@ class Compiler {
       case "crear_carpeta": return `$.makeFolder(${all}, ${l})`;
       case "borrar_carpeta": return `$.removeFolder(${all}, ${l})`;
       case "argumentos": return "$.args()";
-      case "variable": return `$.env(${all})`;
+      case "_variable": return `$.env(${all})`;
+      case "_env": return `$.dotenv(${l})`;
       case "esperar": return `$.wait(${all}, ${l})`;
       case "salir": return `$.exit(${all})`;
       case "_desfase": return `$.zone(${all})`;
@@ -542,6 +543,7 @@ class Compiler {
       case "_cifrar": return `$.hash(${all}, ${l})`;
       case "huella": return `$.digest(${all})`;
       case "_visitar": return `$.visit(${all}, ${l})`;
+      case "pantalla": return `$.screen(${l})`;
       case "_clave_coincide": return `$.verify(${all}, ${l})`;
     }
     throw new Error(`acción desconocida: ${e.name}`);
@@ -569,16 +571,26 @@ export type NovaFunction = (...args: unknown[]) => unknown;
 export interface Program {
   code: string;
   /** Las pruebas del archivo principal. Vacío si no se pidieron al traducir. */
-  tests: { name: string; location: SourceLocation }[];
+  tests: { name: string; location: SourceLocation; given: Given }[];
   /** Ejecuta el programa desde cero y después esa prueba. Lanza NovaError si sale mal. */
   test(index: number, host: Host): void;
   /** Ejecuta el programa y devuelve las acciones del archivo principal, para llamarlas desde JavaScript. */
   run(host: Host): Record<string, NovaFunction>;
 }
 
+/** Con qué empieza una prueba, ya como valores de JavaScript. */
+export interface Given { respuestas?: string[]; argumentos?: string[]; archivos?: Record<string, string>; entorno?: Record<string, string> }
+
+/** Un valor escrito, que el revisor ya aceptó: un texto, o una lista o un diccionario de textos. */
+function plain(e: Expression): unknown {
+  if (e.kind === "List") return e.items.map(plain);
+  return e.kind === "Dict" ? Object.fromEntries(e.entries.map(x => [plain(x.key), plain(x.value)])) : (e as Expression & { kind: "Literal" }).value;
+}
+
 export function compile(modules: Module[], main: Module, options: { tests?: boolean } = {}): Program {
   const compiler = new Compiler();
-  const tests = options.tests ? main.ast.body.filter(s => s.kind === "Test").map(asAction) : [];
+  const written = options.tests ? main.ast.body.filter(s => s.kind === "Test") : [];
+  const tests = written.map(asAction);
   const code = compiler.program(modules, main, tests);
   const start = new Function("$", code) as (runtime: ReturnType<typeof createRuntime>) => Compiled;
   const actions = new Map(modules.flatMap(m => m.ast.body.flatMap(s => s.kind === "Action" ? [[s.id, s]] : [])));
@@ -682,7 +694,7 @@ export function compile(modules: Module[], main: Module, options: { tests?: bool
   return {
     code,
     run: host => begin(host).actions,
-    tests: tests.map(({ name, location }) => ({ name, location })),
+    tests: written.map(({ name, location, given }) => ({ name, location, given: Object.fromEntries(given.map(g => [g.name, plain(g.value)])) })),
     test(index, host) {
       const { tests: all, finish } = begin(host).runtime;
       finish();

@@ -42,7 +42,7 @@ export function writeAll(folder: string, files: Record<string, string | Uint8Arr
   }
 }
 
-interface Options { answers?: string[]; files?: Record<string, string>; file?: string; /** Archivos que ya están en la carpeta. */ disk?: Record<string, string> }
+interface Options { answers?: string[]; files?: Record<string, string>; file?: string; /** Archivos que ya están en la carpeta. */ disk?: Record<string, string | Uint8Array> }
 
 /** Ejecuta un programa en una carpeta vacía y sin red: si escucha, le hace un pedido a "/" y guarda los errores que dé. */
 export const run = (source: string, options: Options = {}) => inFolder(() => {

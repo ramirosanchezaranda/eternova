@@ -471,7 +471,32 @@ acción código_secreto() devuelve texto:
 
   json: "# Está hecha en cada motor.",
   archivos: "# Está hecha en cada motor.",
-  sistema: "# Está hecha en cada motor.",
+  sistema: String.raw`
+usar renglones de "textos"
+
+# Las que no están en el entorno se buscan en ".env": NOMBRE=valor, de a una por renglón.
+acción variable(nombre: texto) devuelve opcional texto:
+  fijo puesta = _variable(nombre)
+  si hay puesta:
+    devolver puesta
+  por cada renglón en renglones(_env()):
+    fijo igual = posición(renglón, "=")
+    si hay igual y _sin_export(recortar(tramo(renglón, 0, igual))) == nombre:
+      devolver _sin_comillas(recortar(tramo(renglón, igual + 1, largo(renglón))))
+  devolver nada
+
+acción _sin_export(t: texto) devuelve texto:
+  devolver recortar(tramo(t, 7, largo(t))) si empieza_con(t, "export ") si no t
+
+acción _sin_comillas(valor: texto) devuelve texto:
+  por cada comilla en ["\"", "'"]:
+    si empieza_con(valor, comilla):
+      fijo cierre = posición(tramo(valor, 1, largo(valor)), comilla)
+      si hay cierre:
+        devolver tramo(valor, 1, cierre + 1)
+  # Lo que sigue a un espacio y "#" es un comentario.
+  devolver recortar(separar(" " + valor, " #")[0])
+`,
 
   fechas: String.raw`
 usar ahora de "tiempo"

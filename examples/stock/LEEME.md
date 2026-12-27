@@ -4,7 +4,7 @@ Un programa de terminal para un negocio chico: cargar productos, vender, corregi
 
 ```bash
 eternova principal.nova             # usarlo
-eternova probar                     # ejecutar sus 15 pruebas
+eternova probar                     # ejecutar sus 17 pruebas
 eternova compilar principal.nova    # un ejecutable, para llevarlo a otra computadora
 ```
 

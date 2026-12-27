@@ -1958,7 +1958,7 @@ dato b: entero = 1 guardado en "x.json"
 | Acción | Qué hace |
 |---|---|
 | `argumentos()` | Lo que se escribió después del nombre del programa, como lista de textos |
-| `variable(nombre)` | Una variable de entorno, opcional. Es donde van las claves de servicios |
+| `variable(nombre)` | Una variable de entorno, opcional. Es donde van las claves de servicios. Si no está, se busca en `.env` |
 | `esperar(segundos)` | Se detiene ese tiempo |
 | `salir(código)` | Termina el programa. 0 quiere decir que salió bien |
 
@@ -1976,6 +1976,43 @@ mostrar "nunca"
 []
 no está
 listo
+```
+
+`.env` es un archivo de texto en la carpeta donde se ejecuta el programa, con un `NOMBRE=valor` por renglón. Es la forma más simple de tener las claves a mano sin escribirlas en el código.
+
+- Se ignoran los renglones vacíos y los que empiezan con `#`. En los demás, lo que sigue a un espacio y `#` también es un comentario.
+- Si el valor va entre comillas, simples o dobles, se toma lo de adentro tal cual.
+- Lo que ya está en el entorno le gana.
+- Como todo lo que empieza con punto, `publicar` nunca lo entrega. `eternova nuevo` lo deja fuera de Git.
+
+```nova
+usar escribir_archivo de "archivos"
+usar variable de "sistema"
+
+intentar:
+  escribir_archivo(".env", texto_de_prueba())
+si falla motivo:
+  mostrar motivo
+
+por cada nombre en ["CLAVE", "LUGAR", "FRASE", "VACÍA", "OTRA"]:
+  mostrar "{nombre}: {variable(nombre) si falta "no está"}"
+
+acción texto_de_prueba() devuelve texto:
+  devolver texto:
+    # las claves de este programa
+    CLAVE=abc=123
+      LUGAR = mi casa   # la de siempre
+
+    FRASE="con espacios # y numeral"
+    VACÍA=
+```
+
+```salida
+CLAVE: abc=123
+LUGAR: mi casa
+FRASE: con espacios # y numeral
+VACÍA: 
+OTRA: no está
 ```
 
 `salir` guarda los datos `guardado en` antes de terminar. Adentro de un pedido de una web también: guarda, corta la conexión sin contestar y termina con ese código.
@@ -2469,6 +2506,8 @@ Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
 - Para comparar con varias líneas: `comprobar carta("Ana") == texto:`, y el texto debajo.
 - **Cada prueba empieza de cero:** el programa se ejecuta de nuevo hasta el final, sin mostrar nada, y después la prueba.
 - **No tocan nada de verdad.** Los archivos son de mentira y empiezan vacíos, `escuchar` no abre ningún puerto, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas.
+- **Con qué empieza** se dice después del nombre: `prueba "vende" con respuestas ["pan", "3"]:`. Puede llevar `respuestas` y `argumentos`, que son listas, y `archivos` y `entorno`, que son diccionarios. Van separados con coma, y escritos ahí mismo (N209), porque se usan antes de que el programa empiece.
+- `pantalla()`, de `"pruebas"`, da todo lo que se vio hasta ahí: lo que se mostró, y cada pregunta con su respuesta.
 - Si el programa hace una pregunta o termina con `salir`, llega hasta ahí, y después se ejecuta la prueba.
 - Una falla que nadie atiende hace que la prueba salga mal.
 - Termina con código 1 si alguna salió mal.
@@ -2576,6 +2615,44 @@ prueba "a":
 ```nova error N309
 prueba "a":
   comprobar falla 1 + 1
+```
+
+Un programa que pregunta se prueba entero:
+
+```nova probar
+usar argumentos, variable de "sistema"
+usar pantalla de "pruebas"
+
+dato visitas: entero = 0 guardado en "visitas.json"
+
+cambiar visitas a visitas + 1
+mostrar "Visita {visitas}, {variable("LUGAR") si falta "en ningún lado"}, {argumentos()}"
+fijo nombre = preguntar("¿Quién sos?")
+mostrar "Hola, {nombre}"
+mostrar "Chau, {preguntar("¿Quién más?")}"
+
+prueba "saluda" con respuestas ["Ana"], archivos {"visitas.json": "4"}, entorno {"LUGAR": "en casa"}, argumentos ["-v"]:
+  comprobar pantalla() == texto:
+    Visita 5, en casa, ["-v"]
+    ¿Quién sos? Ana
+    Hola, Ana
+
+prueba "sin nada, llega hasta la primera pregunta":
+  comprobar pantalla() == "Visita 1, en ningún lado, []"
+```
+
+```salida
+principal.nova
+  ✓ saluda
+  ✓ sin nada, llega hasta la primera pregunta
+
+2 pruebas: 2 bien
+```
+
+```nova error N209
+fijo clave = "abc"
+prueba "a" con entorno {"CLAVE": clave}:
+  comprobar 1 == 1
 ```
 
 ### 5.2 Formato
@@ -2822,6 +2899,8 @@ Son la prueba de que alcanza para cosas de verdad. Cada uno va en su carpeta de 
 - Los estilos están en `publico`.
 
 ### 7.3 API para un front
+
+✓ Hecho
 
 `examples/api`: crear, leer, cambiar y borrar productos en JSON, para usar desde React.
 

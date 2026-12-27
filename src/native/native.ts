@@ -681,7 +681,8 @@ class NativeCompiler {
       case "crear_carpeta": return this.attended(`make_folder(${text()})`);
       case "borrar_carpeta": return this.attended(`remove_folder(${text()})`);
       case "argumentos": return "(Rc::new(std::env::args().skip(1).map(T::new).collect::<Vec<T>>()) as L<T>)";
-      case "variable": return `std::env::var(${text()}.s()).ok().map(T::new)`;
+      case "_variable": return `std::env::var(${text()}.s()).ok().map(T::new)`;
+      case "_env": return `dotenv(${l})`;
       case "esperar": return waiting(`rest(${this.value(first, scope)})`);
       case "salir": return waiting(`({ let n = ${this.value(first, scope)}; discard(); flush(); std::process::exit(n as i32); })`);
       case "_desfase": return `zone(${this.value(first, scope)})`;
@@ -735,6 +736,7 @@ class NativeCompiler {
       case "_azar": return "secret()";
       case "_cifrar": return `hash_password(${text()})`;
       case "huella": return `T::new(url_safe(&Sha::new().add(${text()}.s().as_bytes()).end()))`;
+      case "pantalla": return `fail("N406", "\\"pantalla\\" solo funciona en una prueba", ${l}, "se ejecuta con: eternova probar")`;
       case "_visitar": return `fail("N406", "\\"visitar\\" solo funciona en una prueba", ${l}, "se ejecuta con: eternova probar")`;
       case "_clave_coincide": return `verify_password(${this.held(first, second, scope)}, ${this.ref(second, scope)})`;
     }

@@ -430,6 +430,14 @@ fn move_file(from: &T, to: &T) -> Result<(), T> {
         false => Ok(()),
     }
 }
+/// Lo que dice ".env", o nada si no hay.
+fn dotenv(l: usize) -> T {
+    if !std::path::Path::new(".env").is_file() { return T::S("") }
+    match read_file(&T::S(".env")) {
+        Ok(t) => T::new(t.s().trim_start_matches('\u{feff}').to_string()),
+        Err(problem) => fail("N406", problem.s(), l, "de ahí salen las variables que no están en el entorno: guardalo como un archivo de texto en UTF-8"),
+    }
+}
 fn remove_file(path: &T) -> Result<(), T> { attempt(path, false, |p| std::fs::remove_file(p)) }
 /// Un opcional que ya se comprobó: hay un valor seguro.
 fn some<X>(x: &Option<X>) -> &X { x.as_ref().unwrap() }

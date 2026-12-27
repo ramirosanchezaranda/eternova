@@ -77,7 +77,9 @@ export const BUILTINS: Record<string, Builtin> = {
   crear_carpeta: { name: "crear_carpeta", from: "archivos", params: ["texto"], returns: "nada", fails: true },
   borrar_carpeta: { name: "borrar_carpeta", from: "archivos", params: ["texto"], returns: "nada", fails: true },
   argumentos: { name: "argumentos", from: "sistema", params: [], returns: { list: "texto" } },
-  variable: { name: "variable", from: "sistema", params: ["texto"], returns: { optional: "texto" } },
+  _variable: { name: "_variable", params: ["texto"], returns: { optional: "texto" }, internal: true },
+  // Lo que dice el archivo ".env", o nada escrito si no hay.
+  _env: { name: "_env", params: [], returns: "texto", internal: true },
   esperar: { name: "esperar", from: "sistema", params: ["decimal"], returns: "nada" },
   salir: { name: "salir", from: "sistema", params: ["entero"], returns: "nada" },
   _desfase: { name: "_desfase", params: ["entero"], returns: "entero", internal: true },
@@ -99,6 +101,7 @@ export const BUILTINS: Record<string, Builtin> = {
   _cifrar: { name: "_cifrar", params: ["texto"], returns: "texto", internal: true },
   huella: { name: "huella", from: "seguridad", params: ["texto"], returns: "texto" },
   // Método, destino, cabeceras y cuerpo. Devuelve el estado, el cuerpo y después cada cabecera con su valor.
+  pantalla: { name: "pantalla", from: "pruebas", params: [], returns: "texto" },
   _visitar: { name: "_visitar", params: ["texto", "texto", { key: "texto", value: "texto" }, "texto"], returns: { list: "texto" }, internal: true },
   _clave_coincide: { name: "_clave_coincide", params: ["texto", "texto"], returns: "booleano", internal: true }
 };

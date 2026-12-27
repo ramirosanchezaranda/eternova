@@ -86,7 +86,7 @@ function test(places: string[]): void {
   const reports = novaFiles(places).flatMap(file => {
     const source = read(file) ?? stop(`No se pudo leer el archivo: ${file}`);
     if (!/^prueba\s*"/m.test(source)) return [];
-    const report = runTests(source, file, read, () => testHost(scrypt));
+    const report = runTests(source, file, read, given => testHost(scrypt, given));
     console.log(`${showTests(report)}\n`);
     return [report];
   });

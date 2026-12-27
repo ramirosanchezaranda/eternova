@@ -8,8 +8,10 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 - **Lo que ya se comprobó no se comprueba de nuevo.** Después de `si no hay p:` con un `devolver`, `p` se usa como un valor común. También en `si hay p y p.stock > 3:`.
 - **`con nada: 1`**, para una acción corta que no recibe nada.
 - **`nada`, sola en un renglón**, para un bloque donde no hay nada que hacer.
+- **Un programa que pregunta se puede probar entero:** `prueba "vende" con respuestas ["pan", "3"]:`, y `pantalla()` dice todo lo que se vio. También se le pueden dar archivos, argumentos y variables de entorno.
 - En una prueba, `comprobar carta("Ana") == texto:` compara con varias líneas, y `visitar` puede mandar archivos.
 - En la página para probarlo, una web también puede recibir archivos y mostrar fotos.
+- **`variable("CLAVE")` también mira en un archivo `.env`:** las claves quedan a mano, y fuera del código.
 - En `"listas"`: `buscar_posición`, `insertar`, `claves` y `valores`. En `"textos"`: `completar_al_final`. En `"fechas"`: `hora_a_texto`. En `"archivos"`: `mover_archivo`, `es_carpeta` y `borrar_carpeta`.
 - Más ayuda para quien viene de otro lenguaje: `keys`, `findIndex`, `padEnd`, `readFileSync`, `fetch`, `sleep` y otras cincuenta dicen cómo se llaman acá.
 

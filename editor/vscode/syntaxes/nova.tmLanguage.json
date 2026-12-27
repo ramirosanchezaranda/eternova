@@ -427,20 +427,23 @@
   "definición": {
    "patterns": [
     {
-     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar|comprobar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(html)(\\s*:\\s*(?:#.*)?$)",
+     "begin": "^(\\s*)(?:((?<![\\p{L}\\p{Nd}_])(?:comprobar)(?![\\p{L}\\p{Nd}_]))|(?=(?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_])))(.*(?<![\\p{L}\\p{Nd}_]))(html)(\\s*:\\s*(?:#.*)?$)",
      "while": "^(?=\\1\\s+\\S|\\s*$)",
      "beginCaptures": {
       "2": {
+       "name": "keyword.control.nova"
+      },
+      "3": {
        "patterns": [
         {
          "include": "#código"
         }
        ]
       },
-      "3": {
+      "4": {
        "name": "support.type.nova"
       },
-      "4": {
+      "5": {
        "patterns": [
         {
          "include": "#comentario"
@@ -456,20 +459,23 @@
      ]
     },
     {
-     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar|comprobar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(texto)(\\s*:\\s*(?:#.*)?$)",
+     "begin": "^(\\s*)(?:((?<![\\p{L}\\p{Nd}_])(?:comprobar)(?![\\p{L}\\p{Nd}_]))|(?=(?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_])))(.*(?<![\\p{L}\\p{Nd}_]))(texto)(\\s*:\\s*(?:#.*)?$)",
      "while": "^(?=\\1\\s+\\S|\\s*$)",
      "beginCaptures": {
       "2": {
+       "name": "keyword.control.nova"
+      },
+      "3": {
        "patterns": [
         {
          "include": "#código"
         }
        ]
       },
-      "3": {
+      "4": {
        "name": "support.type.nova"
       },
-      "4": {
+      "5": {
        "patterns": [
         {
          "include": "#comentario"
@@ -771,12 +777,29 @@
      }
     },
     {
-     "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:prueba)(?![\\p{L}\\p{Nd}_]))(?=\\s*\")",
-     "captures": {
+     "begin": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:prueba)(?![\\p{L}\\p{Nd}_]))(?=\\s*\")",
+     "end": "(?=:\\s*(?:#.*)?$)|$",
+     "beginCaptures": {
       "1": {
        "name": "keyword.control.nova"
       }
-     }
+     },
+     "patterns": [
+      {
+       "match": "(?:(?<=[\\p{L}\\p{Nd}_)\\]}\"] )(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno)(?=\\s*[\\[{])",
+       "captures": {
+        "1": {
+         "name": "keyword.control.nova"
+        },
+        "2": {
+         "name": "keyword.control.nova"
+        }
+       }
+      },
+      {
+       "include": "#código"
+      }
+     ]
     },
     {
      "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:comprobar)(?![\\p{L}\\p{Nd}_]))(?![(.\\[]|\\s*=(?!=))",

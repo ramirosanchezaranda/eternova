@@ -139,8 +139,11 @@ export type Statement =
   | UnionNode
   | TestNode;
 
-/** prueba "nombre": */
-export interface TestNode extends Base { kind: "Test"; name: string; body: Statement[] }
+/** Lo que puede recibir una prueba: con "respuestas" a sus preguntas, con "archivos" ya guardados... */
+export type GivenName = "respuestas" | "argumentos" | "archivos" | "entorno";
+export interface GivenNode extends Base { name: GivenName; value: Expression }
+/** prueba "nombre" con respuestas ["Ana"]: */
+export interface TestNode extends Base { kind: "Test"; name: string; given: GivenNode[]; body: Statement[] }
 
 /** usar a, b de "archivo.nova" */
 export interface UseNode extends Base {

@@ -164,6 +164,11 @@ class Checker {
     for (const test of body.filter(s => s.kind === "Test")) {
       if (tests.has(test.name)) this.report("N302", `la prueba "${test.name}" ya existe`, test.location, RENAME);
       tests.add(test.name);
+      for (const { name, value } of test.given) {
+        const wanted: NovaType = name === "respuestas" || name === "argumentos" ? { list: "texto" } : { key: "texto", value: "texto" };
+        if (isConstant(value)) this.assign(wanted, value, new Scope(), `"${name}" lleva ${typeName(wanted)}`);
+        else this.report("N209", "con lo que empieza una prueba tiene que estar escrito ahí mismo", value.location, "se usa antes de que el programa empiece: todavía no hay ningún dato. Los textos van sin llaves");
+      }
       this.checkAction(asAction(test), this.here.globals);
     }
   }

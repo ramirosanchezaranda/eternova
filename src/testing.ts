@@ -1,8 +1,9 @@
+import type { Given } from "./compiler/compiler.js";
 import { NovaError, render, type Diagnostic } from "./diagnostics.js";
 import { build } from "./index.js";
 import type { ReadFile } from "./modules.js";
 import { memoryFiles } from "./runtime/memory.js";
-import type { Host } from "./runtime/runtime.js";
+import { FileProblem, type Host } from "./runtime/runtime.js";
 
 export interface TestReport {
   file: string;
@@ -12,24 +13,35 @@ export interface TestReport {
   sources: Map<string, string>;
 }
 
-/** Donde se ejecuta cada prueba: nada de lo que haga el programa llega afuera. */
-export function testHost(scrypt?: Host["scrypt"]): Host {
-  const files = memoryFiles();
+/** Donde se ejecuta cada prueba: nada de lo que haga el programa llega afuera. Empieza con lo que la prueba dice. */
+export function testHost(scrypt?: Host["scrypt"], { respuestas, argumentos = [], archivos, entorno = {} }: Given = {}): Host {
+  const files = memoryFiles(archivos);
+  const shown: string[] = [];
+  let next = 0;
   return {
-    testing: true, files, temporary: files.temporary, args: [], scrypt,
-    print() {}, wait() {}, exit() {}, serve() {},
+    testing: true, files, temporary: files.temporary, args: argumentos, scrypt,
+    env: name => Object.hasOwn(entorno, name) ? entorno[name] : undefined,
+    print(line) { shown.push(line); },
+    ask: respuestas && (question => {
+      const answer = respuestas[next++];
+      if (answer !== undefined) shown.push(`${question} ${answer}`);
+      return answer;
+    }),
+    screen: () => shown.join("\n"),
+    wait() {}, exit() {}, serve() {},
     curl: () => ({ problem: "7" }) // no se pudo conectar
   };
 }
 
 /** Ejecuta las pruebas de un archivo. "host" da un entorno nuevo para cada una. */
-export function runTests(source: string, file: string, read?: ReadFile, host: () => Host = testHost): TestReport {
+export function runTests(source: string, file: string, read?: ReadFile, host: (given: Given) => Host = given => testHost(undefined, given)): TestReport {
   const { program, diagnostics, sources } = build(source, file, read, { tests: true });
-  const results = program?.tests.map(({ name }, i) => {
+  const results = program?.tests.map(({ name, given, location }, i) => {
     try {
-      program.test(i, host());
+      program.test(i, host(given));
       return { name };
     } catch (error) {
+      if (error instanceof FileProblem) return { name, problem: { code: "N209", message: `la prueba no puede empezar con el archivo ${JSON.stringify(error.path)}`, location, help: "revisá la ubicación, y que ninguna de sus carpetas sea también un archivo" } };
       if (!(error instanceof NovaError)) throw error;
       return { name, problem: error.diagnostic };
     }

@@ -21,7 +21,7 @@ describe("todos los ejemplos", () => {
     const source = read(path)!;
     expect(review(source, path, read).diagnostics).toEqual([]);
     expect(format(source, path).code).toBe(source);
-    const { results } = runTests(source, path, read, () => testHost(nodeHost(() => {}).scrypt));
+    const { results } = runTests(source, path, read, given => testHost(nodeHost(() => {}).scrypt, given));
     expect(results.filter(r => r.problem)).toEqual([]);
   });
 });

@@ -165,6 +165,6 @@ Creá un ejecutable (necesita [Rust](https://rustup.rs)). ${compiled}
 eternova compilar principal.nova
 \`\`\`
 `,
-    ".gitignore": `# Los ejecutables\nprincipal\n*.exe\n${web ? "\n# Los datos que guarda la web\n*.json\n" : ""}`
+    ".gitignore": `# Las claves\n.env\n\n# Los ejecutables\nprincipal\n*.exe\n${web ? "\n# Los datos que guarda la web\n*.json\n" : ""}`
   };
 }

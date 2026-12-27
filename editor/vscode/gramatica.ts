@@ -74,7 +74,7 @@ function markup(prefix: string, quote: string, stop: string, escape: string): Re
 /** Un bloque: empieza con esa línea y sigue mientras haya más indentación. */
 const block = (header: string, more: Rule): Rule => ({ begin: `^(\\s*)${header}`, while: `^(?=\\1\\s+\\S|\\s*$)`, ...more });
 /** "fijo pie = html:" y "devolver texto:", con lo que va debajo. */
-const text = (kind: string, more: Rule): Rule => block(`(${word("dato", "fijo", "cambiar", "devolver", "mostrar", "comprobar")}.*(?<!${LETTER}))(${kind})(\\s*:${END})`, { beginCaptures: named(undefined, { patterns: use("código") }, "support.type.nova", { patterns: use("comentario") }), ...more });
+const text = (kind: string, more: Rule): Rule => block(`(?:(${word("comprobar")})|(?=${word("dato", "fijo", "cambiar", "devolver", "mostrar")}))(.*(?<!${LETTER}))(${kind})(\\s*:${END})`, { beginCaptures: named(undefined, KEYWORD, { patterns: use("código") }, "support.type.nova", { patterns: use("comentario") }), ...more });
 /** Una definición: "estructura Caja de A:", con sus líneas debajo. */
 const definition = (kind: string, patterns: Rule[]): Rule => block(`(${kind})\\s+(${NAME})((?:\\s+(?:de|a)\\s+${NAME})*)\\s*(?=:)`, { beginCaptures: named(undefined, STORAGE, TYPE, { patterns: use("tipo") }), patterns });
 
@@ -143,7 +143,10 @@ export function grammar(): Grammar {
         { begin: `^\\s*(${word("agregar")})`, end: "$", beginCaptures: named(KEYWORD), patterns: [{ name: KEYWORD, match: `${AFTER}a(?=\\s+${NAME}(?:[.\\[].*)?${END})` }, ...use("código")] },
         { begin: `^\\s*(${word("escuchar")})`, end: "$", beginCaptures: named(KEYWORD), patterns: [{ name: KEYWORD, match: `${AFTER}en${BEFORE}` }, ...use("código")] },
         { match: `^\\s*(${word("publicar", "permitir")})(?!\\s*[(.\\[=])`, captures: named(KEYWORD) },
-        { match: `^\\s*(${word("prueba")})(?=\\s*")`, captures: named(KEYWORD) },
+        {
+          begin: `^\\s*(${word("prueba")})(?=\\s*")`, end: `(?=:${END})|$`, beginCaptures: named(KEYWORD),
+          patterns: [{ match: `(?:${AFTER}(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno)(?=\\s*[\\[{])`, captures: named(KEYWORD, KEYWORD) }, ...use("código")]
+        },
         { match: `^\\s*(${word("comprobar")})(?![(.\\[]|\\s*=(?!=))`, captures: named(KEYWORD) },
         { match: `^\\s*(${word("cortar", "seguir")})(?=${END})`, captures: named(KEYWORD) },
         { match: `^\\s*(${word("caso")})(?=\\s*["\\p{L}\\p{Nd}_-])`, captures: named(KEYWORD) },

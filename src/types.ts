@@ -1,4 +1,5 @@
 import type { ActionNode, Expression, NovaType, Parameter, ProgramNode, Statement, StructNode, TestNode, UnionNode } from "./ast/nodes.js";
+import type { SourceLocation } from "./diagnostics.js";
 import { fold } from "./diagnostics.js";
 
 export const isList = (t?: NovaType): t is { list: NovaType } => typeof t === "object" && "list" in t;
@@ -160,14 +161,59 @@ export function storable(type: NovaType, find: (id: string) => UnionNode | Struc
   });
 }
 
-/** ¿Es un valor escrito, sin nombres ni cuentas? Es lo que puede ir como valor por defecto. */
-export function isConstant(e: Expression): boolean {
-  if (e.kind === "Unary") return e.op === "-" && e.operand.kind === "Literal";
-  if (e.kind === "List") return e.items.every(isConstant);
-  if (e.kind === "Dict") return e.entries.every(x => isConstant(x.key) && isConstant(x.value));
-  if (e.kind === "Create") return e.fields.every(f => isConstant(f.value));
-  if (e.kind === "Field") return e.target.kind === "Name"; // Estado.pendiente
-  return e.kind === "Literal" || e.kind === "Nothing";
+/**
+ * El valor, si está escrito sin cuentas: es lo que puede ir como valor por defecto. Si no, undefined.
+ * "find" da lo que tiene escrito un dato fijo, que queda en el lugar de su nombre.
+ */
+export function written(e: Expression, find: (name: string) => Expression | undefined): Expression | undefined {
+  const all = <T>(parts: T[], change: (part: T) => T | undefined): T[] | undefined => {
+    const changed = parts.map(change);
+    return changed.every(part => part !== undefined) ? changed as T[] : undefined;
+  };
+  switch (e.kind) {
+    case "Literal": case "Nothing": return e;
+    case "Name": return moved(find(e.name), e.location);
+    case "Field": return e.target.kind === "Name" && !find(e.target.name) ? e : undefined; // Estado.pendiente
+    case "Unary": {
+      const operand = written(e.operand, find);
+      return e.op === "-" && operand?.kind === "Literal" ? { ...e, operand } : undefined;
+    }
+    case "List": {
+      const items = all(e.items, item => written(item, find));
+      return items && { ...e, items };
+    }
+    case "Dict": {
+      const entries = all(e.entries, x => {
+        const [key, value] = [written(x.key, find), written(x.value, find)];
+        return key && value && { key, value };
+      });
+      return entries && { ...e, entries };
+    }
+    case "Create": {
+      const fields = all(e.fields, f => {
+        const value = written(f.value, find);
+        return value && { ...f, value };
+      });
+      return fields && { ...e, fields };
+    }
+  }
+}
+
+/** Una copia en otro lugar del programa: si algo está mal, se señala dónde se usa. */
+function moved<T>(node: T, location: SourceLocation): T {
+  if (Array.isArray(node)) return node.map(n => moved(n, location)) as T;
+  if (typeof node !== "object" || node === null) return node;
+  return Object.fromEntries(Object.entries(node).map(([key, child]) => [key, key === "location" ? location : moved(child, location)])) as T;
+}
+
+/** Un 2 guardado como decimal es un decimal también donde se lo copia. */
+export function asStored(type: NovaType, e: Expression): Expression {
+  if (isOptional(type)) return asStored(type.optional, e);
+  if (type === "decimal" && e.kind === "Literal") return { ...e, decimal: true };
+  if (e.kind === "Unary") return { ...e, operand: asStored(type, e.operand) };
+  if (e.kind === "List" && isList(type)) return { ...e, items: e.items.map(item => asStored(type.list, item)) };
+  if (e.kind === "Dict" && isDict(type)) return { ...e, entries: e.entries.map(x => ({ key: asStored(type.key, x.key), value: asStored(type.value, x.value) })) };
+  return e;
 }
 
 /** Los nombres que usa una expresión y no define ella misma. */
@@ -202,6 +248,15 @@ export function pathOf(target: Expression): { root: string; rootNode: Expression
   }
   if (node.kind !== "Name") throw new Error("destino no modificable");
   return { root: node.name, rootNode: node, steps };
+}
+
+/** "2026-12-27 15:30", en la hora de esta computadora, en milisegundos desde 1970. */
+export function momentOf(text: string): number | undefined {
+  const parts = text.match(/^(\d{4})-(\d\d)-(\d\d)(?: ([01]\d|2[0-3]):([0-5]\d))?$/)?.slice(1).map(n => Number(n ?? 0));
+  if (!parts) return;
+  const [year, month, day, hour, minute] = parts;
+  const date = new Date(year, month - 1, day, hour, minute);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date.getTime() : undefined;
 }
 
 /** Una prueba se revisa y se traduce como una acción que puede fallar. Ningún nombre empieza con un número: el suyo no choca con otro. */

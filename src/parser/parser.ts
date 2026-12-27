@@ -21,8 +21,8 @@ export const RESERVED = new Set([
 ]);
 /** Las que son del lenguaje solo en su lugar: en los demás se pueden usar como nombres. */
 export const CONTEXTUAL = new Set([
-  "a", "archivos", "argumentos", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "entorno", "guardado", "hasta", "igual",
-  "mayor", "menor", "opciones", "permitir", "prueba", "publicar", "que", "respuestas", "seguir", "veces"
+  "a", "archivos", "argumentos", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "entorno", "guardado", "hasta", "igual", "internet",
+  "mayor", "menor", "momento", "opciones", "permitir", "prueba", "publicar", "que", "respuestas", "seguir", "veces"
 ]);
 const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "permitir", "prueba", "comprobar", "cortar", "seguir", "opciones", "según"];
 const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
@@ -30,7 +30,7 @@ const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", deci
 const PREFIXES = ["not", "new", "await", "lambda"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /** Con qué puede empezar una prueba, y cómo se escribe. */
-const GIVEN: Record<GivenName, string> = { respuestas: 'respuestas ["Ana", "30"]', argumentos: 'argumentos ["--todo"]', archivos: 'archivos {"notas.txt": "hola"}', entorno: 'entorno {"CLAVE": "abc"}' };
+const GIVEN: Record<GivenName, string> = { respuestas: 'respuestas ["Ana", "30"]', argumentos: 'argumentos ["--todo"]', archivos: 'archivos {"notas.txt": "hola"}', entorno: 'entorno {"CLAVE": "abc"}', internet: 'internet {"https://api.com/hora": "12:30"}', momento: 'momento "2026-12-27 15:30"' };
 
 class Parser {
   private index = 0;

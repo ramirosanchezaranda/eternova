@@ -145,7 +145,7 @@ export function grammar(): Grammar {
         { match: `^\\s*(${word("publicar", "permitir")})(?!\\s*[(.\\[=])`, captures: named(KEYWORD) },
         {
           begin: `^\\s*(${word("prueba")})(?=\\s*")`, end: `(?=:${END})|$`, beginCaptures: named(KEYWORD),
-          patterns: [{ match: `(?:${AFTER}(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno)(?=\\s*[\\[{])`, captures: named(KEYWORD, KEYWORD) }, ...use("código")]
+          patterns: [{ match: `(?:${AFTER}(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno|internet|momento)(?=\\s*[\\[{"])`, captures: named(KEYWORD, KEYWORD) }, ...use("código")]
         },
         { match: `^\\s*(${word("comprobar")})(?![(.\\[]|\\s*=(?!=))`, captures: named(KEYWORD) },
         { match: `^\\s*(${word("cortar", "seguir")})(?=${END})`, captures: named(KEYWORD) },

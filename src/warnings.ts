@@ -89,11 +89,15 @@ export function warnings({ uses, body, typeRefs }: ProgramNode): Diagnostic[] {
       case "ForEach": read(s.list, scope); block(s.body, scope, [s.name, ...(s.valueName ? [s.valueName] : [])]); return;
       case "Match":
         read(s.value, scope);
-        for (const c of s.cases) { read(c.values, scope); block(c.body, scope, c.binds.map(b => b.name)); }
+        for (const c of s.cases) {
+          read(c.values, scope);
+          for (const { name } of c.options) used.add(name); // puede ser un dato fijo: caso ENTER
+          block(c.body, scope, c.binds.map(b => b.name));
+        }
         if (s.otherwise) block(s.otherwise, scope);
         return;
       case "Action": read([s.requires, s.ensures, s.params], new Scope()); block(s.body, new Scope(), s.params.map(p => p.name)); return;
-      case "Test": block(s.body, new Scope()); return;
+      case "Test": read(s.given.map(g => g.value), new Scope()); block(s.body, new Scope()); return;
       default: read(s, scope); // las demás solo tienen expresiones
     }
   };

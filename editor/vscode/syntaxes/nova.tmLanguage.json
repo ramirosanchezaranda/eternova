@@ -786,7 +786,7 @@
      },
      "patterns": [
       {
-       "match": "(?:(?<=[\\p{L}\\p{Nd}_)\\]}\"] )(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno)(?=\\s*[\\[{])",
+       "match": "(?:(?<=[\\p{L}\\p{Nd}_)\\]}\"] )(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno|internet|momento)(?=\\s*[\\[{\"])",
        "captures": {
         "1": {
          "name": "keyword.control.nova"

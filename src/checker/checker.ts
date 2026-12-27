@@ -4,7 +4,7 @@ import { foreign } from "../foreign.js";
 import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
 import type { Module } from "../modules.js";
 import { LIBRARY, libraryNames } from "../stdlib.js";
-import { alwaysLeaves, asAction, DEFINITIONS, finite, fits, involves, isComplete, isConstant, isDict, isFunction, isList, isNumber, isOptional, isStruct, isVariable, learn, replace, same, storable, typeName, unify } from "../types.js";
+import { alwaysLeaves, asAction, asStored, DEFINITIONS, finite, fits, involves, isComplete, isDict, isFunction, isList, isNumber, isOptional, isStruct, isVariable, learn, momentOf, replace, same, storable, typeName, unify, written } from "../types.js";
 
 interface Variable {
   type: NovaType;
@@ -15,6 +15,8 @@ interface Variable {
   global?: boolean;
   /** Cambia adentro de una acción: cualquier llamada lo puede cambiar. */
   shared?: boolean;
+  /** Lo que tiene escrito un dato fijo del nivel principal, si no hay que calcularlo. */
+  written?: Expression;
   id?: number;
 }
 
@@ -153,7 +155,7 @@ class Checker {
         action.returns = { struct: web.structs.get("Respuesta")!.id };
       }
       action.id = this.unique(action.route ? "ruta" : action.name);
-      for (const p of action.params) this.checkDefault(p);
+      for (const p of action.params) this.checkDefault(p, action.params);
     }
     module.routes?.forEach((action, i) => this.here.actions.set(`_ruta${i}`, action));
 
@@ -164,10 +166,17 @@ class Checker {
     for (const test of body.filter(s => s.kind === "Test")) {
       if (tests.has(test.name)) this.report("N302", `la prueba "${test.name}" ya existe`, test.location, RENAME);
       tests.add(test.name);
-      for (const { name, value } of test.given) {
-        const wanted: NovaType = name === "respuestas" || name === "argumentos" ? { list: "texto" } : { key: "texto", value: "texto" };
-        if (isConstant(value)) this.assign(wanted, value, new Scope(), `"${name}" lleva ${typeName(wanted)}`);
-        else this.report("N209", "con lo que empieza una prueba tiene que estar escrito ahí mismo", value.location, "se usa antes de que el programa empiece: todavía no hay ningún dato. Los textos van sin llaves");
+      for (const given of test.given) {
+        const { name, value } = given;
+        const wanted: NovaType = name === "momento" ? "texto" : name === "respuestas" || name === "argumentos" ? { list: "texto" } : { key: "texto", value: "texto" };
+        const known = this.settled(value);
+        if (!known) {
+          this.report("N209", "con lo que empieza una prueba tiene que estar escrito ahí mismo", value.location, "se usa antes de que el programa empiece: puede ser un valor escrito, con los textos sin llaves, o un dato fijo que lo tenga");
+          continue;
+        }
+        given.value = known;
+        this.assign(wanted, known, new Scope(), `"${name}" lleva ${typeName(wanted)}`);
+        if (name === "momento" && known.kind === "Literal" && typeof known.value === "string" && momentOf(known.value) === undefined) this.report("N209", `"${known.value}" no es un momento`, known.location, 'se escribe con el año adelante: "2026-12-27 15:30", o solo "2026-12-27"');
       }
       this.checkAction(asAction(test), this.here.globals);
     }
@@ -202,7 +211,7 @@ class Checker {
         if (struct) this.here.structs.set(name, struct);
         if (union) this.here.unions.set(name, union);
         if (action) this.here.actions.set(name, action);
-        if (variable) this.here.globals.names.set(name, { type: variable.type, mutable: false, why: `es de ${file} y solo se cambia ahí`, from: file, shared: variable.shared });
+        if (variable) this.here.globals.names.set(name, { type: variable.type, mutable: false, why: `es de ${file} y solo se cambia ahí`, from: file, shared: variable.shared, written: variable.written });
       }
     }
   }
@@ -313,15 +322,34 @@ class Checker {
     }
   }
 
-  private checkDefault({ name, type, default: value }: Parameter): void {
-    if (!value) return;
+  /** Lo que tiene escrito un dato fijo del nivel principal, de este archivo o de otro. */
+  private fixed(name: string, open: string[] = []): Expression | undefined {
+    const own = this.module.ast.body.find((s): s is Statement & { kind: "Declare" } => s.kind === "Declare" && s.name === name);
+    if (!own) return this.here.globals.names.get(name)?.written;
+    if (own.mutable || open.includes(name)) return;
+    const value = written(own.value, other => this.fixed(other, [...open, name]));
+    return value && own.type ? asStored(own.type, value) : value;
+  }
+
+  /** Un valor que tiene que estar escrito, con los datos fijos cambiados por lo que valen. */
+  private settled(e: Expression, visible: (name: string) => boolean = () => true): Expression | undefined {
+    const value = written(e, name => visible(name) ? this.fixed(name) : undefined);
+    return value && unchecked(value);
+  }
+
+  /** "others": los parámetros de la acción. Un nombre que también es el de uno de ellos no se sabe a cuál se refiere. */
+  private checkDefault(p: Parameter, others: Parameter[] = []): void {
+    const { name, type, default: given } = p;
+    if (!given) return;
     const before = this.diagnostics.length;
-    if (!isConstant(value)) this.report("N209", "el valor por defecto tiene que estar escrito ahí mismo", value.location, 'puede ser un número, un texto sin llaves, verdadero, falso, nada, una opción, una estructura con todos sus campos, o una lista o un diccionario de esos valores');
+    const value = this.settled(given, used => !others.some(o => o.name === used));
+    p.default = value ?? given;
+    if (!value) this.report("N209", "el valor por defecto tiene que estar escrito ahí mismo", given.location, 'puede ser un número, un texto sin llaves, verdadero, falso, nada, una opción, una estructura con todos sus campos, una lista o un diccionario de esos valores, o un dato fijo que valga alguno');
     else {
       this.assign(type, value, new Scope(), `"${name}" es de tipo ${typeName(type)}`);
       if (value.kind === "Create" && involves(type, isVariable)) this.report("N209", `el valor por defecto de "${name}" depende de un tipo variable`, value.location, "sacalo, y completalo al crear cada una");
     }
-    if (this.diagnostics.length > before) value.type = "desconocido"; // que no dé el mismo error en cada llamada
+    if (this.diagnostics.length > before) p.default.type = "desconocido"; // que no dé el mismo error en cada llamada
   }
 
   private contains(from: string, wanted: string, seen = new Set<string>()): boolean {
@@ -381,7 +409,7 @@ class Checker {
           this.files.add(s.saved.path);
         }
         const global = scope === this.here.globals;
-        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name) }, s.location);
+        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name), written: global ? this.fixed(s.name) : undefined }, s.location);
         break;
       }
       case "Change": {
@@ -500,6 +528,15 @@ class Checker {
     };
     for (const c of s.cases) {
       const inner = new Scope(scope);
+      const visible = (name: string): boolean => scope.find(name) !== undefined && scope.find(name) === this.here.globals.names.get(name);
+      // "caso ENTER:" con un dato fijo es lo mismo que escribir lo que vale.
+      if (!union && !c.binds.length) {
+        c.options = c.options.filter(({ name, location }) => {
+          const value = this.settled({ kind: "Name", name, location }, visible);
+          if (value) c.values.push(value);
+          return !value;
+        });
+      }
       for (const { name, location } of c.options) {
         const option = union?.options.find(o => o.name === name);
         wrong ||= !option;
@@ -512,10 +549,12 @@ class Checker {
           this.declare(inner, b.name, { type: field ? this.inside(field.type, union!, type) : "desconocido", mutable: false, why: 'lo trajo "caso"' }, b.location);
         }
       }
-      for (const v of c.values) {
-        if (union) this.report("N303", `acá va el nombre de una opción de "${union.name}"`, v.location, `por ejemplo: caso ${union.options[0].name}:`);
-        else if (!isConstant(v)) this.report("N303", "acá va un valor escrito", v.location, v.kind === "Binary" && v.op === "o" ? 'varios valores se separan con coma: caso "sábado", "domingo":' : 'por ejemplo: caso "lunes":');
+      for (const [i, given] of c.values.entries()) {
+        const v = this.settled(given, visible);
+        if (union) this.report("N303", `acá va el nombre de una opción de "${union.name}"`, given.location, `por ejemplo: caso ${union.options[0].name}:`);
+        else if (!v) this.report("N303", "acá va un valor escrito", given.location, given.kind === "Binary" && given.op === "o" ? 'varios valores se separan con coma: caso "sábado", "domingo":' : 'por ejemplo: caso "lunes":');
         else {
+          c.values[i] = v;
           this.assign(type, v, scope, `se compara con un valor de tipo ${typeName(type)}`);
           const shown = v.kind === "Unary" ? `-${(v.operand as { value?: unknown }).value}` : JSON.stringify((v as { value?: unknown }).value);
           once(shown, shown, v.location);
@@ -1354,6 +1393,8 @@ class Checker {
   }
 
   private report(code: string, message: string, location: SourceLocation, help?: string): void {
+    // Lo copiado de un dato fijo tiene toda la misma ubicación: con dos partes mal, el error es uno.
+    if (this.diagnostics.some(d => d.location === location && d.code === code && d.message === message)) return;
     this.diagnostics.push({ code, message, location, help: (code === "N310" ? this.refused.get(location) : undefined) ?? help });
   }
 }

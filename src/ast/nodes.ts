@@ -140,7 +140,7 @@ export type Statement =
   | TestNode;
 
 /** Lo que puede recibir una prueba: con "respuestas" a sus preguntas, con "archivos" ya guardados... */
-export type GivenName = "respuestas" | "argumentos" | "archivos" | "entorno";
+export type GivenName = "respuestas" | "argumentos" | "archivos" | "entorno" | "internet" | "momento";
 export interface GivenNode extends Base { name: GivenName; value: Expression }
 /** prueba "nombre" con respuestas ["Ana"]: */
 export interface TestNode extends Base { kind: "Test"; name: string; given: GivenNode[]; body: Statement[] }

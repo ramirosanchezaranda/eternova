@@ -4,6 +4,7 @@ import { build } from "./index.js";
 import type { ReadFile } from "./modules.js";
 import { memoryFiles } from "./runtime/memory.js";
 import { FileProblem, type Host } from "./runtime/runtime.js";
+import { momentOf } from "./types.js";
 
 export interface TestReport {
   file: string;
@@ -14,8 +15,10 @@ export interface TestReport {
 }
 
 /** Donde se ejecuta cada prueba: nada de lo que haga el programa llega afuera. Empieza con lo que la prueba dice. */
-export function testHost(scrypt?: Host["scrypt"], { respuestas, argumentos = [], archivos, entorno = {} }: Given = {}): Host {
+export function testHost(scrypt?: Host["scrypt"], { respuestas, argumentos = [], archivos, entorno = {}, internet = {}, momento }: Given = {}): Host {
   const files = memoryFiles(archivos);
+  const start = momento === undefined ? undefined : momentOf(momento);
+  let waited = 0;
   const shown: string[] = [];
   let next = 0;
   return {
@@ -28,8 +31,16 @@ export function testHost(scrypt?: Host["scrypt"], { respuestas, argumentos = [],
       return answer;
     }),
     screen: () => shown.join("\n"),
-    wait() {}, exit() {}, serve() {},
-    curl: () => ({ problem: "7" }) // no se pudo conectar
+    now: () => (start ?? Date.now()) + waited,
+    wait(milliseconds) { waited += milliseconds; },
+    exit() {}, serve() {},
+    curl(config) {
+      const address = JSON.parse(config.match(/^url = (".*")$/m)![1]) as string;
+      const content = [address, address.split("?")[0]].find(a => Object.hasOwn(internet, a));
+      if (content === undefined) return { problem: "7" }; // no se pudo conectar
+      const [, head, body] = internet[content].match(/^(HTTP\/[^]*?)(?:\n\n([^]*))?$/) ?? ["", "HTTP/1.1 200 OK", internet[content]];
+      return { out: `${head.split("\n").join("\r\n")}\r\n\r\n${body ?? ""}` };
+    }
   };
 }
 

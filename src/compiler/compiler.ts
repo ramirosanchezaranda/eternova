@@ -579,7 +579,7 @@ export interface Program {
 }
 
 /** Con qué empieza una prueba, ya como valores de JavaScript. */
-export interface Given { respuestas?: string[]; argumentos?: string[]; archivos?: Record<string, string>; entorno?: Record<string, string> }
+export interface Given { respuestas?: string[]; argumentos?: string[]; archivos?: Record<string, string>; entorno?: Record<string, string>; internet?: Record<string, string>; momento?: string }
 
 /** Un valor escrito, que el revisor ya aceptó: un texto, o una lista o un diccionario de textos. */
 function plain(e: Expression): unknown {

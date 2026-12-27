@@ -196,12 +196,24 @@ describe("con qué empieza una prueba", () => {
   it("en varias líneas, y con palabras que siguen sirviendo de nombres", () => {
     expect(test("fijo respuestas = 1", "fijo entorno = 2", 'prueba "a" con respuestas [', '  "uno",', "], entorno {", '  "A": "b",', "}:", "  comprobar respuestas + entorno == 3")).toEqual(["bien"]);
   });
+  it("internet: la respuesta entera, y lo que cada pedido manda", () => {
+    expect(test('usar consultar, Consulta de "internet"', "acción mandar(dirección: texto) devuelve texto o falla:", '  fijo r = consultar(Consulta(dirección: dirección, método: "POST", cuerpo: "url = \\"x\\"\\nurl = \\"y\\""))', '  devolver "{r}"',
+      'prueba "a" con internet {"http://a.com/ñ\\"": "HTTP/1.1 201 Creado\\nX-A: 1\\nX-a: 2\\n\\nuno\\n\\ndos", "http://a.com/b": "", "http://a.com": "HTTP"}:',
+      '  comprobar mandar("http://a.com/ñ\\"?q=1") == "RespuestaWeb(estado: 201, cabeceras: \\{\\"x-a\\": \\"1, 2\\"}, cuerpo: \\"uno\\\\n\\\\ndos\\")"', '  comprobar mandar("http://a.com/b") == "RespuestaWeb(estado: 200, cabeceras: \\{}, cuerpo: \\"\\")"', '  comprobar mandar("http://a.com") == "RespuestaWeb(estado: 200, cabeceras: \\{}, cuerpo: \\"HTTP\\")"', '  comprobar falla mandar("http://a.com/c")')).toEqual(["bien"]);
+  });
+  it("los parámetros van codificados, después de lo que ya tenga la dirección", () => {
+    expect(test('usar pedir, consultar, Consulta de "internet"', 'prueba "a" con internet {"http://a.com/b?q=t%C3%A9%20%26%201&%C3%B1=": "uno", "http://a.com/b?x=1&q=2#fin": "dos", "http://a.com/b?": "tres"}:',
+      '  comprobar pedir("http://a.com/b", {"q": "té & 1", "ñ": ""}).cuerpo == "uno"', '  comprobar pedir("http://a.com/b?x=1#fin", {"q": "2"}).cuerpo == "dos"', '  comprobar consultar(Consulta(dirección: "http://a.com/b?", parámetros: {})).cuerpo == "tres"')).toEqual(["bien"]);
+  });
+  it("esperar adelanta el reloj, también sin momento", () => {
+    expect(test('usar ahora de "tiempo"', 'usar esperar de "sistema"', 'prueba "a":', "  fijo antes = ahora()", "  esperar(1800.5)", "  comprobar ahora() - antes >= 1800 y ahora() - antes < 1810")).toEqual(["bien"]);
+  });
   it("un archivo que no se puede crear", () => {
     expect(test('prueba "a" con archivos {"a": "", "a/b": ""}:', "  comprobar 1 == 1")).toEqual(['N209@1 la prueba no puede empezar con el archivo "a/b"']);
   });
   it.each([
     ["algo que no existe", 'prueba "a" con cosas ["b"]:', "N201"], ["dos veces lo mismo", 'prueba "a" con respuestas ["b"], respuestas ["c"]:', "N201"], ["una lista donde va un diccionario", 'prueba "a" con entorno ["b"]:', "N303"], ["números", 'prueba "a" con respuestas [1]:', "N303"],
-    ["un valor que se calcula", 'prueba "a" con respuestas ["{1 + 1}"]:', "N209"], ["una cuenta", 'prueba "a" con respuestas ["a"] + ["b"]:', "N209"], ["sin decir qué", 'prueba "a" con:', "N201"], ["sin valor", 'prueba "a" con respuestas:', "N201"]
+    ["un valor que se calcula", 'prueba "a" con respuestas ["{1 + 1}"]:', "N209"], ["una cuenta", 'prueba "a" con respuestas ["a"] + ["b"]:', "N209"], ["sin decir qué", 'prueba "a" con:', "N201"], ["sin valor", 'prueba "a" con respuestas:', "N201"], ["un día que no existe", 'prueba "a" con momento "2026-02-30":', "N209"], ["una hora que no existe", 'prueba "a" con momento "2026-02-20 24:00":', "N209"], ["un momento que no es un texto", 'prueba "a" con momento 5:', "N303"]
   ])("%s", (_, line, code) => expect(codes(line, "  comprobar 1 == 1")).toEqual([`${code}@1`]));
   it("pantalla es de las pruebas", () => {
     expect(run('usar pantalla de "pruebas"\nmostrar pantalla()').diagnostics).toMatchObject([{ code: "N406", message: '"pantalla" solo funciona en una prueba' }]);

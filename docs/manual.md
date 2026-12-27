@@ -674,7 +674,7 @@ Hola, Ana
 Chau, Leo
 ```
 
-Van al final, y el valor se escribe ahí mismo: no puede ser una cuenta ni otro dato.
+Van al final. El valor se escribe ahí mismo o en un dato `fijo` del nivel principal, como `puerto: entero = PUERTO`: no puede ser una cuenta ni algo que cambie.
 
 **Con punto.** `precio.rebajar(10)` es otra forma de escribir `rebajar(precio, 10)`: lo que está a la izquierda es el primer valor. Vale para cualquier acción, tuya o del lenguaje:
 
@@ -969,7 +969,7 @@ descanso
 trabajo
 ```
 
-Un `caso` es siempre un valor exacto. Para comparar, como `nota > 6`, está `si`.
+Un `caso` es siempre un valor exacto, escrito ahí mismo o en un dato `fijo`: con `fijo ENTER = 13`, sirve `caso ENTER:`. Para comparar, como `nota > 6`, está `si`.
 
 ## 12. Valores opcionales
 
@@ -1487,7 +1487,7 @@ Más detalle: eternova explicar N503
 - Al ejecutar o compilar el programa, las pruebas no se ejecutan: pueden quedar en el mismo archivo.
 - `eternova probar`, sin nada, ejecuta las de todos los archivos de la carpeta.
 
-**Cada prueba empieza de cero y no toca nada de verdad.** El programa se vuelve a ejecutar para cada una. Los archivos son de mentira y empiezan vacíos, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas: si el programa hace una, llega hasta ahí y sigue la prueba.
+**Cada prueba empieza de cero y no toca nada de verdad.** El programa se vuelve a ejecutar para cada una. Los archivos son de mentira y empiezan vacíos, `esperar` no espera (solo adelanta el reloj), internet no contesta y no hay nadie para responder preguntas: si el programa hace una, llega hasta ahí y sigue la prueba.
 
 ### Probar un programa que pregunta
 
@@ -1530,8 +1530,10 @@ principal.nova
 | `archivos {"notas.txt": "hola"}` | Los archivos que ya están |
 | `argumentos ["--todo"]` | Lo que se escribe después del nombre del programa |
 | `entorno {"CLAVE": "abc"}` | Las [variables de entorno](#21-fechas-azar-y-sistema) |
+| `internet {"https://api.com/hora": "12:30"}` | Qué contesta cada dirección. Alcanza con la parte de antes del `?`. Para un error: `"HTTP/1.1 503 En reparación"` |
+| `momento "2026-12-27 15:30"` | Qué día y qué hora es cuando empieza. Así, una prueba de algo que vence da lo mismo hoy que el año que viene |
 
-Van en cualquier orden, separados con coma. Los valores se escriben ahí mismo, porque el programa todavía no empezó.
+Van en cualquier orden, separados con coma. Los valores se escriben ahí mismo o en un dato `fijo`, porque el programa todavía no empezó. Para algo largo, como lo que contesta una web, conviene un `fijo` con un bloque `texto:`.
 
 ### Probar una web
 
@@ -1843,7 +1845,7 @@ estructura Clima:
   current: Actual
 
 intentar:
-  fijo r = pedir("https://api.open-meteo.com/v1/forecast?latitude=-34.6&longitude=-58.4&current=temperature_2m")
+  fijo r = pedir("https://api.open-meteo.com/v1/forecast", {"latitude": "-34.6", "longitude": "-58.4", "current": "temperature_2m"})
   si r.estado != 200:
     fallar "el servicio contestó {r.estado}"
   fijo clima = de_json(r.cuerpo) como Clima
@@ -1852,6 +1854,7 @@ si falla motivo:
   mostrar "No se pudo saber: {motivo}"
 ```
 
+- El diccionario es lo que va después del `?`. Es opcional, y los espacios y las tildes se codifican solos.
 - Lo que devuelve tiene `estado`, `cabeceras` y `cuerpo`, que es un texto.
 - Falla si no hay conexión, si la dirección está mal o si tarda más de 10 segundos.
 - Un 404 **no** es una falla: el otro lado contestó. Por eso se mira el `estado`.
@@ -1878,6 +1881,8 @@ intentar:
 si falla motivo:
   mostrar motivo
 ```
+
+Si el dato va en el medio de la dirección, `codificar` lo deja listo: `"https://api.com/ciudades/{codificar(nombre)}/clima"`.
 
 Usa el programa `curl`, que ya viene con Windows 10 y 11, macOS y casi todos los Linux. Si no está, falla y lo dice.
 
@@ -2292,7 +2297,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 | `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `hora_a_texto`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
 | `"pruebas"` | `visitar`, `pantalla` | [Pruebas](#19-pruebas) |
 | `"azar"` | `entero_al_azar`, `decimal_al_azar`, `elegir`, `mezclar` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
-| `"internet"` | `Consulta`, `RespuestaWeb`, `pedir`, `consultar` | [Internet](#22-internet) |
+| `"internet"` | `Consulta`, `RespuestaWeb`, `pedir`, `consultar`, `codificar` | [Internet](#22-internet) |
 
 Una contraseña no se guarda nunca: se guarda lo que devuelve `cifrar_clave`, que no se puede volver atrás.
 
@@ -2378,7 +2383,7 @@ N601 línea 4: el resultado de "ordenar" no se usa
 | N206 | Problema al usar otro archivo |
 | N207 | Problema con las rutas |
 | N208 | Cortar o seguir fuera de un bucle |
-| N209 | Valor por defecto no válido |
+| N209 | Valor inicial no válido |
 | N301 | Nombre inexistente |
 | N302 | Nombre repetido |
 | N303 | Tipo incorrecto |

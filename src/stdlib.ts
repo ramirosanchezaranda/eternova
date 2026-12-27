@@ -649,6 +649,7 @@ acción mezclar de A(xs: lista de A) devuelve lista de A:
   internet: String.raw`
 estructura Consulta:
   dirección: texto
+  parámetros: diccionario de texto a texto = {}
   método: texto = "GET"
   cabeceras: diccionario de texto a texto = {}
   cuerpo: texto = ""
@@ -659,8 +660,25 @@ estructura RespuestaWeb:
   cabeceras: diccionario de texto a texto
   cuerpo: texto
 
-acción pedir(dirección: texto) devuelve RespuestaWeb o falla:
-  devolver consultar(Consulta(dirección: dirección))
+acción pedir(dirección: texto, parámetros: diccionario de texto a texto = {}) devuelve RespuestaWeb o falla:
+  devolver consultar(Consulta(dirección: dirección, parámetros: parámetros))
+
+# Deja un texto listo para ir en el medio de una dirección.
+acción codificar(t: texto) devuelve texto:
+  devolver _codificar(t)
+
+# Los parámetros van después de los que la dirección ya tenga, y antes del "#".
+acción _completa(c: Consulta) devuelve texto:
+  dato base = c.dirección
+  dato final = ""
+  fijo corte = posición(base, "#")
+  si hay corte:
+    cambiar final a tramo(base, corte, largo(base))
+    cambiar base a tramo(base, 0, corte)
+  por cada nombre, valor en c.parámetros:
+    fijo unión = "?" si no contiene(base, "?") si no "" si termina_con(base, "?") o termina_con(base, "&") si no "&"
+    cambiar base a "{base}{unión}{_codificar(nombre)}={_codificar(valor)}"
+  devolver base + final
 
 # Arma la configuración de curl. Va por la entrada y no por la línea de comandos, donde otros usuarios podrían ver las claves.
 acción consultar(c: Consulta) devuelve RespuestaWeb o falla:
@@ -680,7 +698,7 @@ acción consultar(c: Consulta) devuelve RespuestaWeb o falla:
     max-filesize = 10000000
     user-agent = "eterNova"
     max-time = {c.segundos}
-    url = {_citar(c.dirección)}
+    url = {_citar(_completa(c))}
   dato con_tipo = falso
   por cada nombre, valor en c.cabeceras:
     si no _es_palabra(nombre):

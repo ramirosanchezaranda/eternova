@@ -46,7 +46,7 @@ Errores nuevos:
 | Código | Título | Lo trae |
 |---|---|---|
 | N208 | Cortar o seguir fuera de un bucle | [1.3](#13-cortar-y-seguir) |
-| N209 | Valor por defecto no válido | [1.6](#16-valores-por-defecto) |
+| N209 | Valor inicial no válido | [1.6](#16-valores-por-defecto) |
 | N311 | Casos incompletos o repetidos | [2.1](#21-opciones) |
 | N406 | Acá no se puede | [3.2](#32-archivos) |
 | N409 | Problema con los datos guardados | [3.3](#33-datos-guardados) |
@@ -467,6 +467,7 @@ mostrar "a" < 1
 Un parámetro o un campo puede tener un valor por defecto. Quien no lo escribe recibe ese.
 
 - El valor es uno escrito ahí mismo: número, texto sin llaves, `verdadero`, `falso`, `nada`, una estructura o una opción creada con esos valores, o listas y diccionarios de ellos. Otra cosa da N209.
+- **También sirve un dato `fijo` del nivel principal que valga algo así**, de ese archivo o de otro: `puerto: entero = PUERTO`. Lo mismo en los casos de `según` ([2.1](#21-opciones)) y en con qué empieza una prueba ([5.1](#51-pruebas)).
 - Los parámetros con valor por defecto van al final. Si no, N209.
 - En las estructuras puede ir en cualquier campo.
 - Desde JavaScript (`load`) siempre se pasan todos los valores de una acción.
@@ -506,11 +507,43 @@ Config(puerto: 3000, nombre: "web", etiquetas: ["nueva"], apodo: nada, margen: -
 Config(puerto: 80, nombre: "otra", etiquetas: [], apodo: nada, margen: -2)
 ```
 
+```nova
+fijo base = 5
+fijo medidas = [1, base]
+fijo separación: decimal = 2
+
+acción sumar(a: entero, b: entero = base) devuelve entero:
+  devolver a + b
+
+estructura Caja:
+  lados: lista de entero = medidas
+  margen: decimal = separación
+
+mostrar sumar(1)
+dato c = Caja()
+agregar 9 a c.lados
+mostrar c
+mostrar medidas
+```
+
+```salida
+6
+Caja(lados: [1, 5, 9], margen: 2)
+[1, 5]
+```
+
 ```nova error N209
 dato base = 5
 acción sumar(a: entero, b: entero = base) devuelve entero:
   devolver a + b
 mostrar sumar(1)
+```
+
+```nova error N303
+fijo separación: decimal = 2
+acción doble(n: entero = separación) devuelve entero:
+  devolver n * 2
+mostrar doble()
 ```
 
 ```nova error N209
@@ -864,7 +897,7 @@ mostrar Estado.pendiente es pendiente y no (Estado.pendiente es pagado)
 verdadero
 ```
 
-Con textos, números y booleanos, los casos son valores escritos. Hace falta el `si no`, salvo con los booleanos si están los dos:
+Con textos, números y booleanos, los casos son valores escritos, o datos `fijo` que los tienen. Hace falta el `si no`, salvo con los booleanos si están los dos:
 
 ```nova
 acción tipo_de_día(día: texto) devuelve texto:
@@ -886,6 +919,13 @@ según -1:
     mostrar "uno"
   si no:
     mostrar "otro"
+
+fijo ENTER = 13
+según 13:
+  caso 10, ENTER:
+    mostrar "Enter"
+  si no:
+    mostrar "otra tecla"
 ```
 
 ```salida
@@ -893,6 +933,7 @@ descanso
 trabajo
 sí
 uno
+Enter
 ```
 
 Una opción se puede contener a sí misma:
@@ -965,6 +1006,15 @@ según "a":
     mostrar 2
   si no:
     mostrar 3
+```
+
+```nova error N311
+fijo ENTER = 13
+según 13:
+  caso 13, ENTER:
+    mostrar 1
+  si no:
+    mostrar 2
 ```
 
 ```nova error N311
@@ -2156,14 +2206,16 @@ mostrar elegir(nada_de_nada)
 `usar pedir de "internet"` pide datos a otras webs.
 
 - `pedir(dirección)` devuelve una `RespuestaWeb` con `estado`, `cabeceras` (en minúsculas) y `cuerpo`. Puede fallar.
-- `consultar(Consulta(...))` permite elegir todo. `Consulta` tiene `dirección`, y con valor por defecto `método` (`"GET"`), `cabeceras`, `cuerpo` y `segundos` (10).
+- `pedir(dirección, parámetros)` agrega después del `?` lo que dice el diccionario, codificado: `pedir("https://api.com/buscar", {"q": "té & mate"})`.
+- `consultar(Consulta(...))` permite elegir todo. `Consulta` tiene `dirección`, y con valor por defecto `parámetros`, `método` (`"GET"`), `cabeceras`, `cuerpo` y `segundos` (10).
+- `codificar(texto)` deja un texto listo para ir en el medio de una dirección: `"https://api.com/ver/{codificar(nombre)}"`.
 - Una respuesta con error, como 404, no es una falla: se mira el `estado`.
 - Sigue hasta 5 redirecciones, acepta hasta 10 MB y solo `http://` o `https://`.
 - Mientras espera, el programa no hace otra cosa. Una web no atiende a nadie más en ese rato.
 - Usa `curl`, que ya viene con Windows 10 y 11, macOS y casi todos los Linux. Si no está, falla y lo dice.
 
 ```nova
-usar pedir, consultar, Consulta de "internet"
+usar pedir, consultar, codificar, Consulta de "internet"
 
 acción probar(dirección: texto):
   intentar:
@@ -2171,6 +2223,7 @@ acción probar(dirección: texto):
   si falla motivo:
     mostrar motivo
 
+mostrar codificar("té & mate/1?")
 probar("ftp://ejemplo.com")
 probar("http://127.0.0.1:1/")
 intentar:
@@ -2180,6 +2233,7 @@ si falla motivo:
 ```
 
 ```salida
+t%C3%A9%20%26%20mate%2F1%3F
 la dirección tiene que empezar con http:// o https://
 no se pudo conectar con 127.0.0.1:1
 "Mala\nX" no sirve como nombre de cabecera
@@ -2506,7 +2560,9 @@ Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
 - Para comparar con varias líneas: `comprobar carta("Ana") == texto:`, y el texto debajo.
 - **Cada prueba empieza de cero:** el programa se ejecuta de nuevo hasta el final, sin mostrar nada, y después la prueba.
 - **No tocan nada de verdad.** Los archivos son de mentira y empiezan vacíos, `escuchar` no abre ningún puerto, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas.
-- **Con qué empieza** se dice después del nombre: `prueba "vende" con respuestas ["pan", "3"]:`. Puede llevar `respuestas` y `argumentos`, que son listas, y `archivos` y `entorno`, que son diccionarios. Van separados con coma, y escritos ahí mismo (N209), porque se usan antes de que el programa empiece.
+- **Con qué empieza** se dice después del nombre: `prueba "vende" con respuestas ["pan", "3"]:`. Puede llevar `respuestas` y `argumentos`, que son listas, `archivos`, `entorno` e `internet`, que son diccionarios, y `momento`. Van separados con coma, y escritos ahí mismo o en un dato `fijo` (N209), porque se usan antes de que el programa empiece.
+- `internet {"https://api.com/hora": "12:30"}` dice qué contesta cada dirección. Sin lo que va después del `?`, vale para cualquier consulta. Si el contenido empieza con `HTTP/`, es la respuesta entera: `"HTTP/1.1 404 No está"`. Las demás direcciones no contestan.
+- `momento "2026-12-27 15:30"` fija la hora con la que empieza; sin hora, son las 00:00. `esperar` no espera, pero adelanta el reloj.
 - `pantalla()`, de `"pruebas"`, da todo lo que se vio hasta ahí: lo que se mostró, y cada pregunta con su respuesta.
 - Si el programa hace una pregunta o termina con `salir`, llega hasta ahí, y después se ejecuta la prueba.
 - Una falla que nadie atiende hace que la prueba salga mal.
@@ -2649,9 +2705,64 @@ principal.nova
 2 pruebas: 2 bien
 ```
 
+```nova probar
+usar pedir de "internet"
+
+fijo respuesta = texto:
+  HTTP/1.1 503 En reparación
+  Retry-After: 60
+
+acción hora() devuelve texto:
+  intentar:
+    fijo r = pedir("https://api.com/hora?zona=ar")
+    devolver r.cuerpo si r.estado == 200 si no "contestó {r.estado}"
+  si falla motivo:
+    devolver motivo
+
+prueba "la muestra" con internet {"https://api.com/hora": "12:30"}:
+  comprobar hora() == "12:30"
+
+prueba "si contesta con un error" con internet {"https://api.com/hora?zona=ar": respuesta}:
+  comprobar hora() == "contestó 503"
+
+prueba "si no contesta":
+  comprobar hora() == "no se pudo conectar con api.com"
+```
+
+```salida
+principal.nova
+  ✓ la muestra
+  ✓ si contesta con un error
+  ✓ si no contesta
+
+3 pruebas: 3 bien
+```
+
 ```nova error N209
-fijo clave = "abc"
+fijo clave = "a" + "bc"
 prueba "a" con entorno {"CLAVE": clave}:
+  comprobar 1 == 1
+```
+
+```nova probar
+usar hoy, fecha_larga, momento_actual, hora_a_texto de "fechas"
+usar esperar de "sistema"
+
+prueba "la fecha" con momento "2026-12-27 23:30":
+  comprobar fecha_larga(hoy()) == "domingo 27 de diciembre de 2026"
+  esperar(1800)
+  comprobar hora_a_texto(momento_actual()) == "00:00" y hoy().día == 28
+```
+
+```salida
+principal.nova
+  ✓ la fecha
+
+1 prueba: 1 bien
+```
+
+```nova error N209
+prueba "a" con momento "27/12/2026":
   comprobar 1 == 1
 ```
 

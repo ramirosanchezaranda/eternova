@@ -57,6 +57,21 @@ describe("usar otros archivos", () => {
   });
 });
 
+describe("un dato fijo de otro archivo como valor escrito", () => {
+  const datos = program("estructura Punto:", "  x: entero = 7", "  y: entero = 0", "opciones Luz:", "  roja", "  de(color: texto)",
+    "fijo cero = 0", "fijo origen = Punto(y: cero)", "fijo luces = [Luz.roja, Luz.de(color: \"azul\")]", "fijo razón: decimal = 2", "fijo tamaños: diccionario de texto a decimal = {\"a\": 1, \"b\": -2}", "dato cambia = 1");
+  it("con sus estructuras y opciones, aunque acá no se usen", () => {
+    expect(output({ "datos.nova": datos }, 'usar origen, luces, razón, tamaños de "datos.nova"',
+      "acción ver(veces: decimal = razón, otra: diccionario de texto a decimal = tamaños):", '  mostrar "{veces} {otra}"', "ver()",
+      "según 2.0:", "  caso razón:", '    mostrar "dos"', "  si no:", '    mostrar "otro"')).toEqual(['2 {"a": 1, "b": -2}', "dos"]);
+    expect(output({ "datos.nova": datos }, 'usar origen, luces, Punto, Luz de "datos.nova"', "estructura Dibujo:", "  desde: Punto = origen", "  luz: lista de Luz = luces", "mostrar Dibujo()")).toEqual(['Dibujo(desde: Punto(x: 7, y: 0), luz: [roja, de(color: "azul")])']);
+  });
+  it("uno que cambia o que se calcula no sirve", () => {
+    expect(errors({ "datos.nova": datos }, 'usar cambia de "datos.nova"', "acción f(n: entero = cambia):", "  mostrar n", "f()")).toEqual(["N209 principal.nova:2"]);
+    expect(errors({ "datos.nova": "fijo hoy = 1 + 1" }, 'usar hoy de "datos.nova"', "acción f(n: entero = hoy):", "  mostrar n", "f()")).toEqual(["N209 principal.nova:2"]);
+  });
+});
+
 describe("errores entre archivos", () => {
   const files = {
     "cuentas.nova": cuentas, "roto.nova": "dato x = 1\ndato y1 = \n", "mal.nova": 'dato x = 1\ncambiar x a "a"\nfijo ok = 1',

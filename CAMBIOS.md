@@ -4,6 +4,8 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
 ## 1.0.0 · sin publicar
 
+- **Seis programas enteros en [`examples`](examples/LEEME.md):** stock y ventas, una web de tareas con cuentas, una API para un front, el clima, un buscador y un juego de preguntas.
+- **[Aprender a programar con eterNova](docs/aprender.md):** una guía de una hora para quien nunca programó.
 - **`por cada i, producto en productos:`** da la posición, desde 0, y el elemento. Con listas y con textos.
 - **Lo que ya se comprobó no se comprueba de nuevo.** Después de `si no hay p:` con un `devolver`, `p` se usa como un valor común. También en `si hay p y p.stock > 3:`.
 - **Un dato `fijo` sirve donde hace falta un valor escrito:** `puerto: entero = PUERTO`, `caso ENTER:`, y lo que recibe una prueba.

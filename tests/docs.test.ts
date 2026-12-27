@@ -5,17 +5,22 @@ import { fold } from "../src/diagnostics.js";
 import { build, buildNative, format, review } from "../src/index.js";
 import { RESERVED } from "../src/parser/parser.js";
 import { LIBRARY, libraryNames } from "../src/stdlib.js";
-import { examples, from, run, start } from "./ayuda.js";
+import { examples, from, run, start, terminal } from "./ayuda.js";
 import { TOOLS } from "./especificacion.js";
 
 const read = (path: string | URL) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const manual = read(MANUAL);
+const documents: [name: string, text: string, main?: string][] = [["manual", manual], ["README", read("../README.md")], ["aprender", read("../docs/aprender.md"), "gastos.nova"]];
 
-for (const [name, text] of [["manual", manual], ["README", read("../README.md")]]) {
+for (const [name, text, main] of documents) {
   describe(`ejemplos: ${name}`, () => {
-    it.each(examples(text))("línea $line", ({ source, answers, files, disk, file, error, output, request, tool }) => {
+    it.each(examples(text, main))("línea $line", ({ source, answers, files, disk, file, error, output, screen, request, tool }) => {
+      if (screen !== undefined) {
+        expect(terminal(source, { answers, files, file, disk }).replace(/ +$/gm, "").trim()).toBe(screen.trim());
+        return;
+      }
       if (tool) {
-        expect(TOOLS[tool](source)).toBe(output ?? "");
+        expect(TOOLS[tool](source, file)).toBe(output ?? "");
         return;
       }
       if (request) {
@@ -32,12 +37,11 @@ for (const [name, text] of [["manual", manual], ["README", read("../README.md")]
   });
 }
 
-it("los ejemplos del manual no dan avisos", () => {
-  for (const { source, line, tool, file, files } of examples(manual)) if (tool !== "avisos") expect(review(source, file, from(files)).diagnostics.filter(d => d.warning), `línea ${line}`).toEqual([]);
-});
-
-it("los ejemplos del manual están parejos", () => {
-  for (const { source, line, tool } of [...examples(manual), ...examples(read("../README.md"))]) if (tool !== "formatear") expect(format(source).code.trimEnd(), `línea ${line}`).toBe(source);
+it.each(documents)("los ejemplos no dan avisos, y están parejos: %s", (_, text) => {
+  for (const { source, line, tool, file, files } of examples(text)) {
+    if (tool !== "avisos") expect(review(source, file, from(files)).diagnostics.filter(d => d.warning), `línea ${line}`).toEqual([]);
+    if (tool !== "formatear") expect(format(source).code.trimEnd(), `línea ${line}`).toBe(source);
+  }
 });
 
 it("la tabla de errores está al día (si falla: npm run docs)", () => {
@@ -52,10 +56,11 @@ it("la traducción que muestra la guía es la real", () => {
 });
 
 it("los enlaces del índice existen", () => {
-  const anchors = [...manual.matchAll(/^## (.*)$/gm)].map(m => m[1].toLowerCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/ /g, "-"));
+  const headings = (level: number) => [...manual.matchAll(new RegExp(`^${"#".repeat(level)} (.*)$`, "gm"))].map(m => m[1].toLowerCase().replace(/[^\p{L}\p{N} -]/gu, "").replace(/ /g, "-"));
+  const anchors = headings(2);
   const links = (text: string) => [...text.matchAll(/\]\(#(.*?)\)/g)].map(m => m[1]);
   expect(links(manual.split("\n").find(l => l.startsWith("**Contenido"))!)).toEqual(anchors);
-  expect(links(manual).filter(l => !anchors.includes(l))).toEqual([]);
+  expect(links(manual).filter(l => ![...anchors, ...headings(3)].includes(l))).toEqual([]);
 });
 
 it("el manual nombra todas las palabras reservadas y toda la biblioteca", () => {

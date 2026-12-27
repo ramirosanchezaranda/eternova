@@ -28,7 +28,7 @@ describe("todos los ejemplos", () => {
 });
 
 it("cada LEEME dice bien cuántas pruebas hay", () => {
-  const guides = readdirSync(examples, { recursive: true, encoding: "utf8" }).filter(name => name.endsWith("LEEME.md"));
+  const guides = readdirSync(examples, { recursive: true, encoding: "utf8" }).filter(name => /.[\\/]LEEME\.md$/.test(name));
   expect(guides).toHaveLength(6);
   for (const guide of guides) {
     const folder = dirname(join(examples, guide)).replaceAll("\\", "/");

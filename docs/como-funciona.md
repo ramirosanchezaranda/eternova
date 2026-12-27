@@ -18,7 +18,7 @@ Los dos motores salen del mismo árbol ya revisado.
 | Lexer | `src/lexer/lexer.ts` | Corta el código en palabras, números, textos y símbolos. Convierte la indentación en marcas de inicio y fin de bloque. |
 | Html | `src/lexer/html.ts` | Recorre el html como lo haría el navegador, para saber en qué lugar cae cada valor. |
 | Parser | `src/parser/parser.ts` | Arma el árbol del programa (AST) según la gramática. |
-| Checker | `src/checker/checker.ts` | Revisa nombres, tipos y qué se puede cambiar. Anota el tipo de cada expresión en el árbol. |
+| Checker | `src/checker/checker.ts` | Revisa nombres, tipos y qué se puede cambiar. Recuerda qué opcionales ya se comprobaron. Anota el tipo de cada expresión en el árbol. |
 | Otros lenguajes | `src/foreign.ts` | Qué ayuda dar cuando alguien escribe `let`, `&&` o `print`. |
 | Uses | `src/uses.ts` | Encuentra dónde se usa por última vez cada dato. Ahí los dos motores lo entregan sin copiarlo. |
 | Compiler | `src/compiler/compiler.ts` | Traduce el árbol a JavaScript. |
@@ -82,6 +82,13 @@ g.v0_edad = x;
 
 **Los errores se escriben con problema y solución.** Todos los códigos están explicados en `src/explain.ts`.
 
+### De dónde salió
+
+eterNova nació de NOVA Natural 0.1, y toma ideas de dos lenguajes:
+
+- **Rust:** los ejecutables nativos, `fijo` y los parámetros que no cambian, los tipos revisados antes de ejecutar, los opcionales y las fallas como parte del tipo, y errores que señalan el código y proponen el arreglo.
+- **Rattle:** `requiere` y `asegura`. Acá se comprueban al ejecutar: no son una demostración matemática.
+
 ## Cómo atiende una web
 
 ```text
@@ -101,6 +108,8 @@ pedido → leerlo → elegir la ruta → tu acción → armar la respuesta
 ## Las herramientas
 
 **El formato trabaja con los tokens, no con el árbol.** `src/format.ts` vuelve a escribir los mismos tokens con otros espacios. Así no puede cambiar lo que hace el programa, y una prueba compara el árbol de antes y el de después.
+
+**Una prueba no toca nada de verdad.** `src/testing.ts` le da al programa archivos en la memoria, un reloj que se puede poner en cualquier día, el mismo azar siempre y las respuestas que dice la prueba. Los archivos de mentira se comparan con los del sistema en miles de operaciones al azar, para que se comporten igual hasta en los errores.
 
 **Los colores están escritos una sola vez.** `editor/vscode/gramatica.ts` los describe en el formato de VS Code, y la página usa los mismos. Para controlarlos, una prueba le cambia una tilde a cada palabra de cada ejemplo: si el programa sigue siendo igual, era una palabra del lenguaje y tiene que estar pintada; si no, era un nombre.
 
@@ -143,7 +152,7 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 
 ## Cómo agregar algo al lenguaje
 
-1. Escribir un test en `tests/eternova.test.ts` con el programa que tiene que andar.
+1. Escribir en la [especificación](especificacion.md) qué tiene que hacer, con un ejemplo y su salida. Es la primera prueba, y falla.
 2. Agregar el nodo en `src/ast/nodes.ts`.
 3. Reconocerlo en el parser.
 4. Revisar sus tipos en el checker.
@@ -157,7 +166,7 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 
 | Comando | Qué hace |
 |---|---|
-| `npm test` | Las pruebas de siempre: menos de 10 segundos |
+| `npm test` | Las pruebas de siempre: menos de un minuto |
 | `npm run test:nativo` | Compara los dos motores (necesita Rust) |
 | `npm run progreso` | Cuánto falta para la 1.0. Con `-- 4.2`, el detalle de una sección; con `--nativo`, en el otro motor |
 | `npm run azar` | Inventa programas y compara los dos motores. Encuentra lo que a nadie se le ocurrió probar |
@@ -175,7 +184,8 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 
 - Si después hay un bloque `salida`, tiene que coincidir.
 - `nova error N301` tiene que dar ese error.
-- `nova respuestas: Ana | 30` recibe esas respuestas.
+- Si después hay un bloque `terminal`, tiene que coincidir con todo lo que se ve: también las preguntas y los errores.
+- `nova respuestas: Ana | 30` recibe esas respuestas. `↵` es un Enter sin escribir nada.
 - `nova archivo: precios.nova` queda disponible para los demás ejemplos. Con otro lenguaje, como `css archivo: publico/estilos.css`, es un archivo que ya está en la carpeta donde corren.
 - `nova pedido: GET /hola/Ana` recibe ese pedido, y `salida` es lo que responde. Después de la ruta puede ir un formulario (`nombre=Ana&foto=<gato.txt>miau`, donde lo que está entre `<>` es un archivo) o un JSON.
 - `nova revisar` se revisa y no se ejecuta: es para lo que necesita internet.

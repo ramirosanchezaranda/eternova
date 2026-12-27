@@ -2,7 +2,7 @@
 
 Versión 0.11. Para aprender el lenguaje desde cero y para consultarlo después.
 
-**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Pruebas](#19-pruebas) · [20. Guardar datos](#20-guardar-datos) · [21. Fechas, azar y sistema](#21-fechas-azar-y-sistema) · [22. Internet](#22-internet) · [23. Páginas HTML](#23-páginas-html) · [24. Servidor web](#24-servidor-web) · [25. Biblioteca](#25-biblioteca) · [26. Errores](#26-errores) · [27. Herramientas](#27-herramientas) · [28. Crear un ejecutable](#28-crear-un-ejecutable) · [29. Usarlo desde JavaScript](#29-usarlo-desde-javascript) · [30. Consulta rápida](#30-consulta-rápida) · [31. Lo que no tiene](#31-lo-que-no-tiene)
+**Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Pruebas](#19-pruebas) · [20. Guardar datos](#20-guardar-datos) · [21. Fechas, azar y sistema](#21-fechas-azar-y-sistema) · [22. Internet](#22-internet) · [23. Páginas HTML](#23-páginas-html) · [24. Servidor web](#24-servidor-web) · [25. Biblioteca](#25-biblioteca) · [26. Errores](#26-errores) · [27. Herramientas](#27-herramientas) · [28. Crear un ejecutable](#28-crear-un-ejecutable) · [29. Usarlo desde JavaScript](#29-usarlo-desde-javascript) · [30. Consulta rápida](#30-consulta-rápida) · [31. Lo que eterNova no hace](#31-lo-que-eternova-no-hace)
 
 ## 1. Primer programa
 
@@ -12,7 +12,9 @@ Hace falta [Node.js](https://nodejs.org) 22.12 o superior. Con eso, eterNova se 
 npm install -g eternova
 ```
 
-También se puede instalar desde la carpeta del proyecto, con `npm install` y después `npm link`.
+También se puede instalar desde la carpeta del proyecto, con `npm install` y después `npm link`. En Windows, si PowerShell dice que la ejecución de scripts está deshabilitada, usá el "Símbolo del sistema".
+
+Si nunca programaste, empezá por [Aprender a programar con eterNova](aprender.md), que va más despacio. Y si querés ver programas enteros, hay seis en [examples](../examples/LEEME.md).
 
 Creá un archivo `hola.nova`:
 
@@ -1570,7 +1572,7 @@ principal.nova
 2 pruebas: 2 bien
 ```
 
-Después de la ruta van, en este orden y si hacen falta, el formulario, las cookies, las cabeceras y el cuerpo. Para mandar un JSON: `visitar("POST /productos", {}, {}, {}, a_json(nuevo))`. Al final pueden ir archivos, que la prueba crea antes con `escribir_archivo`: `{"foto": "gato.txt"}`. Devuelve la misma `Respuesta` que recibiría el navegador, con sus cookies. No se recuerdan de una visita a la otra: hay que pasarlas, como en `examples/login`.
+Después de la ruta van, en este orden y si hacen falta, el formulario, las cookies, las cabeceras y el cuerpo. Para mandar un JSON: `visitar("POST /productos", {}, {}, {}, a_json(nuevo))`. Al final pueden ir archivos, que la prueba crea antes con `escribir_archivo`: `{"foto": "gato.txt"}`. Devuelve la misma `Respuesta` que recibiría el navegador, con sus cookies. No se recuerdan de una visita a la otra: hay que pasarlas.
 
 ## 20. Guardar datos
 
@@ -1668,6 +1670,7 @@ El JSON es el formato con el que se hablan los programas. `a_json` escribe un va
 
 ```nova
 usar a_json, de_json de "json"
+usar renglones de "textos"
 
 estructura Producto:
   nombre: texto
@@ -1676,16 +1679,17 @@ estructura Producto:
 
 mostrar a_json(Producto(nombre: "Pan", precio: 900))
 
-acción leer(recibido: texto):
+fijo recibidos = texto:
+  \{"nombre": "Queso", "precio": 4000, "color": "amarillo"}
+  \{"nombre": "Té", "precio": "caro"}
+  \{"nombre": "Té"}
+
+por cada recibido en renglones(recibidos):
   intentar:
     fijo p = de_json(recibido) como Producto
     mostrar "{p.nombre} a {p.precio}"
   si falla motivo:
     mostrar "No sirve: {motivo}"
-
-leer("\{\"nombre\": \"Queso\", \"precio\": 4000, \"color\": \"amarillo\"}")
-leer("\{\"nombre\": \"Té\", \"precio\": \"caro\"}")
-leer("\{\"nombre\": \"Té\"}")
 ```
 
 ```salida
@@ -1987,7 +1991,7 @@ Con `2` y `tres` responde:
 | `consulta` | Lo que va después del `?` en la dirección |
 | `cookies` | Las cookies que mandó el navegador |
 | `cabeceras` | Las cabeceras, con el nombre en minúsculas |
-| `archivos` | Los archivos que mandó, si trajo: están [más abajo](#24-servidor-web) |
+| `archivos` | Los archivos que mandó, si trajo: están [más abajo](#recibir-archivos) |
 | `método`, `ruta`, `cuerpo`, `ip` | El resto, como texto |
 
 Los cuatro primeros son diccionarios de texto: lo que no vino es `nada`.
@@ -2271,7 +2275,9 @@ En el celular se abre con la dirección de tu computadora en la red de tu casa, 
 
 **Para dejarla en internet,** con dominio y HTTPS, está la guía [Publicar una web](publicar.md).
 
-**Ejemplo completo:** `examples/login` tiene cuentas, contraseñas, sesiones y bloqueo por intentos, todo escrito en eterNova. Se inicia con `eternova examples/login/login.nova`. El corazón son estos contratos:
+**Ejemplos completos:** [`examples/tareas`](../examples/tareas/LEEME.md) es una web con cuentas, archivos adjuntos y estilos, y [`examples/api`](../examples/api/LEEME.md), una API para un front en React.
+
+[`examples/login`](../examples/login) es solo el ingreso, para copiar a otra web: cuentas, contraseñas, sesiones y bloqueo por intentos. El corazón son estos contratos:
 
 ```text
 asegura no resultado.permitido o clave_correcta
@@ -2341,17 +2347,16 @@ mostrar edda
 
 muestra:
 
-```text
-Error N301 en edad.nova, línea 2, columna 9
+```terminal
+Error N301 en principal.nova, línea 2, columna 9
 
   2 | mostrar edda
     |         ^^^^
 
 Problema: "edda" no existe
 Solución: ¿Quisiste decir "edad"?
+Más detalle: eternova explicar N301
 ```
-
-Para una explicación larga con ejemplos: `eternova explicar N301`.
 
 Para revisar sin ejecutar: `eternova revisar edad.nova`. Además de los errores, avisa de lo que anda pero parece un descuido:
 
@@ -2553,16 +2558,20 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 
 **Palabras reservadas:** `programa`, `dato`, `fijo`, `cambiar`, `agregar`, `mostrar`, `acción`, `estructura`, `devolver`, `requiere`, `asegura`, `resultado`, `si`, `sino`, `no`, `mientras`, `repetir`, `por`, `y`, `o`, `es`, `verdadero`, `falso`, `largo`, `nada`, `hay`, `falta`, `falla`, `fallar`, `intentar`, `quitar`, `usar`, `atender`, `escuchar`, `según`.
 
-## 31. Lo que no tiene
+## 31. Lo que eterNova no hace
 
-Está afuera a propósito, para que haya menos que aprender:
+Ningún lenguaje hace todo. Conviene saberlo antes de elegirlo para algo:
 
 | No hay | En su lugar |
 |---|---|
 | Clases y herencia | [Estructuras](#10-estructuras), [opciones](#11-opciones) y acciones con punto: `persona.saludar()` |
 | `async`, hilos | Nada que esperar: `pedir` y `leer_archivo` devuelven el resultado directamente. Una web atiende los pedidos de a uno |
+| Bases de datos | [Datos guardados](#20-guardar-datos), que alcanzan para miles de elementos. Para más, un servicio que tenga una API, con [`consultar`](#22-internet) |
+| Ventanas y botones | Una [web](#24-servidor-web) que se abre en la misma computadora |
+| Mirar adentro de una foto, un audio o un PDF | Se reciben, se copian y se mandan enteros |
+| Decimales exactos | La plata va en [centavos](#4-cuentas-y-textos), en un entero |
 | Expresiones regulares | `separar`, `posición`, `tramo`, `empieza_con` y `contiene` |
 | Paquetes de otros | Copiar el archivo `.nova` y traer lo que haga falta con `usar` |
 | Conexiones abiertas (WebSockets) | Que la página pregunte cada tanto |
 
-La lista completa y los motivos están en la [especificación](especificacion.md#lo-que-queda-afuera).
+Los motivos están en la [especificación](especificacion.md#lo-que-queda-afuera).

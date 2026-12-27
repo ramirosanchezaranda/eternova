@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { nodeHost } from "../src/node.js";
-import { NovaError, build, type Diagnostic, type Host, type ReadFile, type Reply, type Server } from "../src/index.js";
+import { NovaError, build, showProblem, type Diagnostic, type Host, type ReadFile, type Reply, type Server } from "../src/index.js";
 
 export const program = (...lines: string[]) => lines.join("\n");
 
@@ -48,6 +48,28 @@ interface Options { answers?: string[]; files?: Record<string, string>; file?: s
 export const run = (source: string, options: Options = {}) => inFolder(() => {
   writeAll(".", options.disk ?? {});
   return runHere(source, options);
+});
+
+/** Todo lo que se ve en la terminal: las preguntas con sus respuestas, lo que el programa muestra y los errores. */
+export const terminal = (source: string, { answers = [], files = {}, file = "principal.nova", disk = {} }: Options = {}) => inFolder(() => {
+  writeAll(".", disk);
+  const pending = [...answers];
+  let seen = "";
+  const { program, diagnostics, sources } = build(source, file, from(files));
+  try {
+    program?.run({
+      ...nodeHost(d => diagnostics.push(d), line => { seen += `${line}\n`; }),
+      ask(question) {
+        const answer = pending.shift();
+        if (answer !== undefined) seen += `${question} ${answer}\n`;
+        return answer;
+      }
+    });
+  } catch (error) {
+    if (!(error instanceof NovaError)) throw error;
+    diagnostics.push(error.diagnostic);
+  }
+  return seen + diagnostics.map(d => `\n${showProblem(d, sources)}\n`).join("");
 });
 
 export function runHere(source: string, { answers = [], files = {}, file = "principal.nova" }: Options = {}) {
@@ -123,19 +145,21 @@ export interface Example {
   answers: string[];
   /** Los demás archivos .nova del documento, por nombre. */
   files: Record<string, string>;
-  /** Los de otro tipo: tienen que estar en la carpeta donde se ejecuta. */
+  /** Los de otro tipo que ya aparecieron: tienen que estar en la carpeta donde se ejecuta. */
   disk: Record<string, string>;
   file?: string;
   error?: string;
   /** Lo que muestra o, si hay un pedido, lo que responde. */
   output?: string;
+  /** Todo lo que se ve en la terminal, con preguntas y errores. */
+  screen?: string;
   request?: { route: string } & Visit;
   /** En vez de ejecutarse, el programa pasa por una herramienta: "revisar", "probar", "formatear" o "avisos". */
   tool?: string;
 }
 
-/** Los bloques "nova" de un documento. Lo que sigue a "nova" dice cómo probarlos: ver docs/como-funciona.md. */
-export function examples(markdown: string): Example[] {
+/** Los bloques "nova" de un documento. Lo que sigue a "nova" dice cómo probarlos: ver docs/como-funciona.md. "main" es el nombre del programa, si no dice otro. */
+export function examples(markdown: string, main?: string): Example[] {
   const [files, disk]: Record<string, string>[] = [{}, {}];
   const blocks = [...markdown.matchAll(/^```(\S*) ?(.*)\n([\s\S]*?)^```$/gm)];
   return blocks.flatMap(([, kind, options, text], i) => {
@@ -145,11 +169,13 @@ export function examples(markdown: string): Example[] {
     const file = option("archivo");
     if (file) (kind === "nova" ? files : disk)[file] = text;
     if (kind !== "nova") return [];
+    const result = blocks[i + 1]?.[1] === "bash" ? blocks[i + 2] : blocks[i + 1]; // en el medio puede estar la orden que lo ejecuta
     return [{
-      line: markdown.slice(0, blocks[i].index).split("\n").length, source: text.trimEnd(), files, disk, file,
-      answers: option("respuestas")?.split(" | ") ?? [],
+      line: markdown.slice(0, blocks[i].index).split("\n").length, source: text.trimEnd(), files, disk: { ...disk }, file: file ?? main,
+      answers: option("respuestas")?.split(" | ").map(a => a === "↵" ? "" : a) ?? [],
       error: option("error"),
-      output: blocks[i + 1]?.[1] === "salida" ? blocks[i + 1][3].trimEnd() : undefined,
+      output: result?.[1] === "salida" ? result[3].trimEnd() : undefined,
+      screen: result?.[1] === "terminal" ? result[3].trimEnd() : undefined,
       tool: options.match(/^(revisar|probar|formatear|avisos)$/)?.[1],
       request: route ? { route, form: sent && !json ? Object.fromEntries(new URLSearchParams(sent)) : undefined, ...(json && { body: sent, headers: { "content-type": "application/json" } }) } : undefined
     }];

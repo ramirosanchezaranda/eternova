@@ -29,11 +29,11 @@ export function sections(): Section[] {
 }
 
 /** Cómo se prueba cada herramienta: recibe el programa y devuelve lo que muestra. Se agregan acá a medida que existen. */
-export const TOOLS: Record<string, (source: string) => string> = {
+export const TOOLS: Record<string, (source: string, file?: string) => string> = {
   avisos: source => review(source).diagnostics.map(d => `${d.code} línea ${d.location.line}: ${d.message}`).join("\n"),
   formatear: source => format(source).code.trimEnd(),
-  probar(source) {
-    const report = runTests(source, "principal.nova");
+  probar(source, file = "principal.nova") {
+    const report = runTests(source, file);
     return `${showTests(report)}\n\n${summary([report])}`;
   },
   revisar: source => build(source).diagnostics.map(d => `${d.code} línea ${d.location.line}: ${d.message}`).join("\n")

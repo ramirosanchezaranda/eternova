@@ -1,29 +1,46 @@
 # eterNova
 
-Lenguaje de programación en español, con tipos estáticos y contratos.
-Nace de NOVA Natural v0.1.
+Un lenguaje de programación en español. Sirve para programas de la terminal, páginas web y APIs.
 
 ```nova
-fijo mínima = 18
-dato edad = 16
+estructura Gasto:
+  nombre: texto
+  pesos: entero
 
-acción saludar(nombre: texto):
-  mostrar "Hola, {nombre}"
+fijo gastos = [Gasto(nombre: "Pan", pesos: 1500), Gasto(nombre: "Luz", pesos: 48000)]
 
-repetir 3 veces:
-  cambiar edad a edad + 1
-
-si edad es mayor que mínima:
-  saludar("Ana")
-si no:
-  mostrar "No podés pasar"
+dato total = 0
+por cada gasto en gastos:
+  mostrar "{gasto.nombre}: ${gasto.pesos}"
+  cambiar total a total + gasto.pesos
+mostrar "En total: ${total}"
 ```
 
 ```salida
-Hola, Ana
+Pan: $1500
+Luz: $48000
+En total: $49500
 ```
 
-Una web completa:
+Si algo está mal, lo dice antes de ejecutar, con el problema y la solución:
+
+```nova error N301
+dato edad = 25
+mostrar edda
+```
+
+```terminal
+Error N301 en principal.nova, línea 2, columna 9
+
+  2 | mostrar edda
+    |         ^^^^
+
+Problema: "edda" no existe
+Solución: ¿Quisiste decir "edad"?
+Más detalle: eternova explicar N301
+```
+
+Una web son cuatro renglones:
 
 ```nova pedido: GET /hola/Ana
 atender "GET /hola/{nombre}":
@@ -41,38 +58,35 @@ escuchar 3000
 Hace falta [Node.js](https://nodejs.org) 22.12 o superior.
 
 ```bash
-npm install -g eternova       # o, desde esta carpeta: npm install, y después npm link
-eternova nuevo tienda         # crea la carpeta tienda; con --web, una web
+npm install -g eternova
+eternova nuevo tienda              # crea la carpeta tienda; con --web, una web
 cd tienda
-eternova principal.nova       # ejecuta
-eternova probar               # sus pruebas
-eternova compilar principal.nova   # crea un ejecutable (necesita Rust)
+eternova principal.nova            # lo ejecuta
 ```
 
-`eternova --ayuda` muestra todos los comandos.
+**Todavía no está publicado en npm.** Hasta entonces, en lugar de la primera línea van estas dos, desde esta carpeta: `npm install` y `npm link`.
 
-## Documentación
+- Si nunca programaste: **[Aprender a programar con eterNova](docs/aprender.md)**. En una hora tenés un programa tuyo.
+- Si ya programás: el **[manual](docs/manual.md)**. Tiene una [tabla](docs/manual.md#30-consulta-rápida) con cómo se dice acá cada cosa de JavaScript.
 
-- **[Manual](docs/manual.md):** el lenguaje completo, con ejemplos.
+## Qué trae
+
+- **Todo en español:** el lenguaje, los errores, la ayuda y la documentación. Sin tildes también se entiende.
+- **Tipos que se deducen solos.** Un valor que puede faltar o una cuenta que puede fallar no se usan sin decir qué pasa en ese caso.
+- **Datos que se guardan solos:** `dato visitas: entero = 0 guardado en "visitas.json"`.
+- **Una web sin instalar nada más:** rutas, formularios, archivos subidos, sesiones y JSON. El html se protege solo.
+- **Pruebas en el mismo archivo,** con archivos, respuestas, internet y fechas de mentira.
+- **Ejecutables:** con [Rust](https://rustup.rs) instalado, `eternova compilar` hace un programa que funciona sin nada más.
+- **Extensión de VS Code:** colores, errores mientras escribís, formato y un botón para ejecutar.
+
+En **[examples](examples/LEEME.md)** hay seis programas enteros: stock y ventas, tareas con cuenta, una API, el clima, un buscador y un juego.
+
+## Más
+
 - **[Publicar una web](docs/publicar.md):** dejarla en internet, con dominio y HTTPS.
-- **[Cómo funciona por dentro](docs/como-funciona.md):** arquitectura, decisiones, velocidad y cómo sumar funciones.
-- **[Especificación](docs/especificacion.md):** qué tiene que tener la 1.0, con ejemplos que se ejecutan.
-- **[Plan](docs/plans/README.md):** cómo se llega, tarea por tarea.
+- **[Lo que no hace](docs/manual.md#31-lo-que-eternova-no-hace):** mejor saberlo antes de elegirlo.
 - **[Cambios](CAMBIOS.md):** qué trajo cada versión.
+- **[Cómo funciona por dentro](docs/como-funciona.md):** arquitectura, decisiones, velocidad y cómo sumar funciones.
+- **[Especificación](docs/especificacion.md)** y **[plan](docs/plans/README.md):** qué tiene que hacer, con ejemplos que se ejecutan, y cómo se llegó.
 
-## Qué viene de Rust y qué de Rattle
-
-- **Rust:** los ejecutables nativos, `fijo` y parámetros que no cambian, tipos revisados antes de ejecutar,
-  acciones que declaran qué reciben y devuelven, valores opcionales y fallas en el tipo, y errores que
-  señalan el código y sugieren el arreglo.
-- **Rattle:** la idea de `requiere` / `asegura`. En eterNova se comprueban al ejecutar;
-  no son una demostración matemática.
-
-## Estado
-
-Versión 0.11. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
-
-- **Listo:** todo el lenguaje, la biblioteca, la web y las herramientas. Está en el [manual](docs/manual.md).
-- **Falta:** seis programas de verdad como ejemplo, y publicarlo. Ver el [plan](docs/plans/README.md).
-
-Es un proyecto experimental, probado en Linux. En Windows todavía no se probó.
+Es un proyecto experimental, probado en Linux. En Windows todavía no se probó. Licencia [MIT](LICENSE).

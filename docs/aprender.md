@@ -380,7 +380,7 @@ Cada prueba trabaja con archivos de mentira, así que tus gastos de verdad no se
 
 ## 11. Dárselo a alguien
 
-Para usar tu programa, otra persona tendría que instalar todo lo del principio. O le pasás un **ejecutable**: un solo archivo que funciona sin nada más. Hacerlo se llama **compilar**, y necesita [Rust](https://rustup.rs), que también se instala una sola vez:
+Para usar tu programa, otra persona tendría que instalar todo lo del principio. O le pasás un **ejecutable**: un solo archivo que funciona sin nada más. Hacerlo se llama **compilar**, y necesita [Rust](https://rustup.rs), que también se instala una sola vez. En Windows, el instalador va a ofrecerte las herramientas de C++ de Microsoft: decile que sí, porque hacen falta.
 
 ```bash
 eternova compilar gastos.nova

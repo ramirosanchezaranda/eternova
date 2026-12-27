@@ -1651,7 +1651,7 @@ Ayer no compré nada
 
 | Acción de `"archivos"` | Qué hace |
 |---|---|
-| `leer_archivo(ruta)` | Devuelve el texto |
+| `leer_archivo(ruta)` | Devuelve el texto. También entiende los que guardan Excel y el Bloc de notas viejo |
 | `escribir_archivo(ruta, contenido)` | Lo crea, o reemplaza todo lo que tenía |
 | `agregar_a_archivo(ruta, contenido)` | Agrega al final. Si no existe, lo crea |
 | `copiar_archivo(desde, hasta)`, `mover_archivo(desde, hasta)` | Con cualquier archivo, también una foto. Si `hasta` ya existe, lo reemplazan. Mover también sirve para cambiarle el nombre |
@@ -1663,7 +1663,38 @@ Ayer no compré nada
 | `crear_carpeta(ruta)` | Crea la carpeta, y las de arriba si faltan |
 | `borrar_carpeta(ruta)` | La borra, si está vacía |
 
-Las rutas se cuentan desde la carpeta donde se ejecuta el programa, y las carpetas se separan con `/` también en Windows.
+Las rutas se cuentan desde la carpeta donde se ejecuta el programa, y las carpetas se separan con `/` también en Windows: `"C:/Users/Ana/notas.txt"`. Si va a usarse ahí, ojo con los nombres: no pueden llevar `< > : " | ? *`, así que `"ventas 18:30.txt"` anda en Linux y en Mac, pero en Windows falla.
+
+### Planillas de Excel
+
+Excel puede guardar una planilla como CSV: un texto con una fila en cada renglón y las columnas separadas con `;`. Así se escribe una y se la vuelve a leer:
+
+```nova
+usar escribir_archivo, leer_archivo de "archivos"
+usar renglones, letra_de de "textos"
+
+fijo ventas = [["pan", "900"], ["queso", "4000"]]
+
+intentar:
+  dato planilla = "{letra_de(65279)}artículo;precio\n"
+  por cada fila en ventas:
+    cambiar planilla a planilla + unir(fila, ";") + "\n"
+  escribir_archivo("ventas.csv", planilla)
+
+  dato total = 0
+  por cada i, renglón en renglones(leer_archivo("ventas.csv")):
+    si i > 0:
+      cambiar total a total + entero(separar(renglón, ";")[1])
+  mostrar "Total: {total}"
+si falla motivo:
+  mostrar motivo
+```
+
+```salida
+Total: 4900
+```
+
+`letra_de(65279)` es una marca que no se ve. Va al principio, y le avisa a Excel que el texto está en UTF-8: sin ella, los acentos salen mal. Al leer no hay que hacer nada: `leer_archivo` la saca.
 
 ### JSON
 
@@ -2460,7 +2491,7 @@ eternova compilar programa.nova
 ./programa
 ```
 
-Necesita [Rust](https://rustup.rs) instalado en la máquina que compila. El ejecutable después funciona solo, sin Node ni Rust, en el mismo sistema operativo donde se compiló.
+En Windows queda `programa.exe`. Necesita [Rust](https://rustup.rs) 1.85 o más nuevo en la máquina que compila. El instalador para Windows ofrece agregar las herramientas de C++ de Microsoft: hay que aceptar, porque son las que arman el ejecutable. El ejecutable después funciona solo, sin Node ni Rust, en el mismo sistema operativo donde se compiló.
 
 Los dos modos hacen exactamente lo mismo, servidor web incluido. Hay dos diferencias: el nativo soporta acciones que se llaman a sí mismas muchas más veces, y `seno`, `logaritmo` y las demás de ese grupo pueden variar en la última cifra, que solo se ve con `a_json`.
 
@@ -2570,6 +2601,7 @@ Ningún lenguaje hace todo. Conviene saberlo antes de elegirlo para algo:
 | Bases de datos | [Datos guardados](#20-guardar-datos), que alcanzan para miles de elementos. Para más, un servicio que tenga una API, con [`consultar`](#22-internet) |
 | Ventanas y botones | Una [web](#24-servidor-web) que se abre en la misma computadora |
 | Mirar adentro de una foto, un audio o un PDF | Se reciben, se copian y se mandan enteros |
+| Planillas de Excel (`.xlsx`) | Guardarlas como CSV: [así se leen y se escriben](#planillas-de-excel) |
 | Decimales exactos | La plata va en [centavos](#4-cuentas-y-textos), en un entero |
 | Expresiones regulares | `separar`, `posición`, `tramo`, `empieza_con` y `contiene` |
 | Paquetes de otros | Copiar el archivo `.nova` y traer lo que haga falta con `usar` |

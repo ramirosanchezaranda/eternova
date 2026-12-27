@@ -4,7 +4,7 @@ export interface Explanation { title: string; why: string; wrong: string; right:
 export const EXPLANATIONS: Record<string, Explanation> = {
   N101: { title: "Indentación incorrecta", why: "Los espacios al comienzo de la línea dicen a qué bloque pertenece. Cada nivel suma exactamente dos espacios; los tabuladores no se permiten.",
     wrong: 'si 2 > 1:\n    mostrar "sí"', right: 'si 2 > 1:\n  mostrar "sí"' },
-  N102: { title: "Texto mal escrito", why: "Un texto empieza y termina con comillas dobles en la misma línea. Las llaves insertan un valor y también hay que cerrarlas.",
+  N102: { title: "Texto mal escrito", why: "Un texto empieza y termina con comillas dobles en la misma línea. Las llaves insertan un valor y también hay que cerrarlas. La barra \\ sirve para escribir signos especiales: \\n es un salto de línea, \\\" una comilla, \\\\ una barra y \\{ una llave. Para separar carpetas va la otra, también en Windows: \"C:/Users/Ana\".",
     wrong: 'mostrar "hola', right: 'mostrar "hola"' },
   N103: { title: "Símbolo o número no válido", why: "Hay un carácter que el lenguaje no usa en ese lugar. Lo más común es un punto final o un punto y coma.",
     wrong: "dato edad = 25.", right: "dato edad = 25" },

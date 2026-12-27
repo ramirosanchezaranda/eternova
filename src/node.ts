@@ -3,13 +3,14 @@ import { spawnSync } from "node:child_process";
 import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { pipeline } from "node:stream";
 import { isatty } from "node:tty";
 import { Worker } from "node:worker_threads";
 import type { Diagnostic } from "./diagnostics.js";
+import { textOf } from "./runtime/encoding.js";
 import { isMultipart } from "./runtime/forms.js";
-import { FileProblem, type Files, type Host, type Reply, type Server } from "./runtime/runtime.js";
+import { FileProblem, toText, type Files, type Host, type Reply, type Server } from "./runtime/runtime.js";
 
 const MAX_BODY = 1_000_000;
 /** Un formulario con archivos, y todos los que están llegando a la vez. */
@@ -26,7 +27,8 @@ export function nodeHost(report: (problem: Diagnostic) => void, print: (line: st
     curl(config) {
       const { status, stdout, error } = spawnSync("curl", ["-q", "--config", "-"], { input: config, maxBuffer: 32_000_000 });
       if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") return { problem: "sin curl" };
-      return status === 0 ? { out: new TextDecoder("utf-8", { ignoreBOM: true }).decode(stdout) } : { problem: String(status) };
+      // La marca del principio del contenido no es parte de lo que dice.
+      return status === 0 ? { out: (textOf(stdout) ?? toText(stdout)).replace("\r\n\r\n\uFEFF", "\r\n\r\n") } : { problem: String(status) };
     },
     ask(question) {
       process.stdout.write(`${question} `);
@@ -65,8 +67,24 @@ export function replaceFile(from: string, to: string, rename: (from: string, to:
   }
 }
 
+/** Por qué Windows no acepta un nombre de archivo o de carpeta. Nada, si lo acepta. */
+export function refused(path: string): string | undefined {
+  for (const name of path.replace(/^[\\/]{2}[?.][\\/]/, "").replace(/^[a-z]:/i, "").split(/[\\/]/)) {
+    if (name.includes("\n")) return '"\\n" es un salto de línea: separá las carpetas con "/"'; // "D:\notas"
+    const wrong = name.match(/[\x00-\x1F<>:"|?*]/)?.[0];
+    if (wrong) return wrong < " " ? "no puede llevar signos invisibles" : `no puede llevar ${JSON.stringify(wrong)}`;
+    if (/[. ]$/.test(name) && name !== "." && name !== "..") return "no puede terminar en punto ni en espacio";
+    const base = name.split(".")[0].trimEnd();
+    if (/^(con|prn|aux|nul|(com|lpt)[1-9])$/i.test(base)) return `"${base}" es un nombre reservado`;
+    if (name.length > 255) return "es demasiado largo";
+  }
+  return undefined;
+}
+
 /** Hace algo con un archivo y traduce los problemas del sistema. */
 function attempt<T>(path: string, work: () => T, folder = false): T {
+  const why = process.platform === "win32" ? refused(path) : undefined;
+  if (why) throw new FileProblem("nombre", path, why);
   try {
     const isFolder = statSync(path, { throwIfNoEntry: false })?.isDirectory();
     if (isFolder === !folder) throw new FileProblem(isFolder ? "carpeta" : "no es carpeta", path);
@@ -74,7 +92,24 @@ function attempt<T>(path: string, work: () => T, folder = false): T {
   } catch (error) {
     if (error instanceof FileProblem) throw error;
     const { code } = error as NodeJS.ErrnoException;
-    throw new FileProblem(code === "ENOENT" ? "no existe" : code === "EACCES" || code === "EPERM" ? "sin permiso" : code === "ENOTEMPTY" ? "no está vacía" : "otro", path);
+    // ENOTDIR: algo del camino es un archivo. EISDIR: "nuevo/" no existe, y termina en barra.
+    throw new FileProblem(["ENOENT", "ENOTDIR", "EISDIR"].includes(code!) ? "no existe" : code === "EACCES" || code === "EPERM" ? "sin permiso" : code === "ENOTEMPTY" ? "no está vacía" : "otro", path);
+  }
+}
+
+/** Crea una carpeta y las de arriba. No usa "recursive": en Windows, Node no termina nunca si el sistema no acepta el nombre. */
+export function makeFolders(path: string): void {
+  path = path.replace(process.platform === "win32" ? /(?<=[^\\/])[\\/]+$/ : /(?<=[^/])\/+$/, "");
+  if (existsSync(path)) {
+    if (files.isFolder(path)) return;
+    throw new FileProblem("no es carpeta", path);
+  }
+  const parent = dirname(path);
+  if (parent !== path) makeFolders(parent);
+  try {
+    mkdirSync(path);
+  } catch (error) {
+    if (!files.isFolder(path)) throw error; // si está, otro programa la creó justo antes
   }
 }
 
@@ -98,12 +133,9 @@ function rewrite(path: string, fill: (file: number) => void): void {
 
 const files: Files = {
   read: path => attempt(path, () => {
-    try {
-      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(path));
-    } catch (error) {
-      if (error instanceof TypeError) throw new FileProblem("no es texto", path);
-      throw error;
-    }
+    const text = textOf(readFileSync(path));
+    if (text === undefined) throw new FileProblem("no es texto", path);
+    return text;
   }),
   write: (path, text) => attempt(path, () => rewrite(path, file => writeFileSync(file, text))),
   append: (path, text) => attempt(path, () => appendFileSync(path, text)),
@@ -138,7 +170,7 @@ const files: Files = {
   remove: path => attempt(path, () => rmSync(path)),
   exists: path => existsSync(path),
   list: path => attempt(path, () => readdirSync(path), true),
-  makeFolder: path => attempt(path, () => { mkdirSync(path, { recursive: true }); }, true),
+  makeFolder: path => attempt(path, () => makeFolders(path), true),
   removeFolder: path => attempt(path, () => rmdirSync(path), true),
   isFolder: path => orElse(() => statSync(path).isDirectory(), false),
   isFile: path => orElse(() => statSync(path).isFile(), false),

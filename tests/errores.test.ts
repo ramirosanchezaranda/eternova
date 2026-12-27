@@ -119,6 +119,10 @@ describe("al usar opciones, casos y acciones como valores, un solo error que dic
     ["contar con en", ["por cada i en 1 hasta 10:", "  mostrar i"], "N201", "desde 1 hasta 10"],
     ["cortar con paréntesis", ["mientras verdadero:", "  cortar()"], "N301", "sin paréntesis"],
     ["un texto que ocupa dos líneas", ['mostrar "hola', 'chau"'], "N102", "texto:"],
+    ["un texto sin cerrar, adentro de un paréntesis", ['mostrar largo("hola)', "mostrar 1"], "N102", "texto:"],
+    ["una ubicación de Windows, con sus barras", ['mostrar "C:\\Users\\ana\\notas.txt"'], "N102", '"C:/Users/Ana"'],
+    ["una ubicación de Windows que termina en barra", ['mostrar largo("C:\\Users\\") + largo("a")'], "N102", '"C:/Users/Ana"'],
+    ["una barra que no forma nada", ['mostrar "50 \\% de \\descuento"'], "N102", 'una barra sola se escribe "\\\\"'],
     ["un valor por defecto que se calcula", ["acción f(n: entero = 1 + 1):", "  mostrar n", "f()"], "N209", "un dato fijo que valga alguno"],
     ["un valor por defecto que llama a una acción", ["estructura A:", "  n: entero = largo(\"a\")", "mostrar A()"], "N209", "un dato fijo que valga alguno"]
   ] as [string, string[], string, string][])("%s", (_, lines, code, help) => {

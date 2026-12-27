@@ -1856,7 +1856,7 @@ mostrar de_json("1") como entero
 
 | Acción | Qué hace |
 |---|---|
-| `leer_archivo(ruta)` | Devuelve el texto. Saca la marca inicial (BOM) si la tiene |
+| `leer_archivo(ruta)` | Devuelve el texto, sin la marca inicial (BOM) si la tiene. Lee UTF-8, UTF-16 si tiene la marca y, si no, Windows-1252 (“ANSI”), que es como guardan Excel y otros programas de Windows |
 | `escribir_archivo(ruta, contenido)` | Lo crea o lo reemplaza entero. Si algo falla, el anterior queda intacto |
 | `agregar_a_archivo(ruta, contenido)` | Agrega al final; si no existe, lo crea |
 | `copiar_archivo(desde, hasta)` | Copia cualquier archivo, no solo los de texto. Si `hasta` ya existe, lo reemplaza |
@@ -1869,7 +1869,7 @@ mostrar de_json("1") como entero
 | `crear_carpeta(ruta)` | La crea, con las de arriba. No falla si ya existe |
 | `borrar_carpeta(ruta)` | La borra solo si está vacía: así nadie borra de más sin querer |
 
-Todas menos `existe` y las que empiezan con `es_` pueden fallar. Los motivos son siempre estos, sin textos del sistema operativo: `no existe "x"`, `no hay permiso para usar "x"`, `"x" es una carpeta`, `"x" no es una carpeta`, `"x" no está vacía`, `"x" no es un archivo de texto`, `no se pudo usar "x"`.
+Todas menos `existe` y las que empiezan con `es_` pueden fallar. Los motivos son siempre estos, sin textos del sistema operativo: `no existe "x"`, `no hay permiso para usar "x"`, `"x" es una carpeta`, `"x" no es una carpeta`, `"x" no está vacía`, `"x" no es un archivo de texto`, `no se pudo usar "x"`. En Windows hay uno más, porque ahí no todos los nombres valen: `Windows no acepta el nombre "ventas 18:30.txt": no puede llevar ":"`.
 
 Donde no hay archivos, como en el navegador, dan el error N406.
 

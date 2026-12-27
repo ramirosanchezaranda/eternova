@@ -74,6 +74,7 @@ export function lex(source: string, file = "<memoria>", free = false): LexResult
       report("N101", "la indentación no coincide con ningún bloque abierto", n + 1, 0, width);
       continue;
     }
+    const before = diagnostics.length;
     const line = lexLine(raw, file, n + 1, width, 0);
     diagnostics.push(...line.diagnostics);
 
@@ -90,7 +91,8 @@ export function lex(source: string, file = "<memoria>", free = false): LexResult
       if (!open.length && (block || inner <= width || lines[next][inner] !== ".")) break;
       if (inner < width || (inner === width && !/^\s*[)\]}]/.test(lines[next]))) {
         const { value, location } = open.at(-1)!;
-        diagnostics.push({ code: "N201", message: `falta cerrar "${value}"`, location, help: "las líneas que siguen a un signo abierto van más adentro, hasta cerrarlo" });
+        // Si ya hay un error en esta instrucción, quizás el signo estaba en lo que no se pudo leer.
+        if (diagnostics.length === before) diagnostics.push({ code: "N201", message: `falta cerrar "${value}"`, location, help: "las líneas que siguen a un signo abierto van más adentro, hasta cerrarlo" });
         break;
       }
       const more = lexLine(lines[next], file, next + 1, inner, 0);
@@ -172,15 +174,18 @@ class Template {
 
   /**
    * Lee desde i y devuelve dónde terminó: en la comilla si es un texto común ("inline"),
-   * o al final de la línea si es un bloque. Devuelve -1 si falta cerrar una llave.
+   * o al final de la línea si es un bloque. Devuelve -1 si no tiene sentido seguir: falta cerrar una llave, o una barra está mal.
    */
   read(raw: string, i: number, line: number, offset: number, inline: boolean): number {
     while (i < raw.length && !(inline && raw[i] === '"')) {
       // En un bloque la barra es una barra común, salvo para escribir una llave.
       if (raw[i] === "\\" && (inline || raw[i + 1] === "{" || raw[i + 1] === "}")) {
         const escaped = ESCAPES[raw[i + 1]];
-        if (escaped === undefined) this.report("N102", `secuencia no válida: "\\${raw[i + 1] ?? ""}"`, line, offset + i, offset + i + 2);
-        this.literal(escaped ?? "", line, offset + i);
+        if (escaped === undefined) {
+          this.report("N102", `"\\${raw[i + 1] ?? ""}" no significa nada en un texto`, line, offset + i, offset + i + 2, WRONG_BAR);
+          return -1; // lo que sigue puede estar mal por esto mismo: "C:\Users\" deja sin cerrar las comillas
+        }
+        this.literal(escaped, line, offset + i);
         i += 2;
       } else if (raw[i] === "{" && !this.html?.literalBraces) {
         const end = closingBrace(raw, i);
@@ -215,6 +220,7 @@ class Template {
 }
 
 const UNCLOSED = "texto sin comillas de cierre";
+const WRONG_BAR = 'para separar carpetas usá "/", también en Windows: "C:/Users/Ana"; una barra sola se escribe "\\\\"';
 
 /** Separa en tokens una sola línea. También se usa para el código dentro de "{...}". */
 export function lexLine(raw: string, file: string, line: number, start: number, offset: number): LexResult {

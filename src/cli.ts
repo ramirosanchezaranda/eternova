@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { suggest } from "./diagnostics.js";
 import { build, buildNative, explain, format, NovaError, review, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
-import { nodeHost, replaceFile } from "./node.js";
+import { makeFolders, nodeHost, replaceFile } from "./node.js";
 import { newProject } from "./nuevo.js";
+import { textOf } from "./runtime/encoding.js";
 
 const USAGE = `eterNova: un lenguaje de programación en español
 
@@ -21,6 +22,9 @@ const USAGE = `eterNova: un lenguaje de programación en español
   eternova traducir principal.nova    muestra el JavaScript que genera; con rust al final, el Rust
   eternova --versión                  dice qué versión es`;
 
+/** El 1.85 es de febrero de 2025. */
+const OLDEST_RUST = 85;
+
 function stop(message: string): never {
   console.error(message);
   process.exit(2);
@@ -28,10 +32,22 @@ function stop(message: string): never {
 
 function read(path: string): string | undefined {
   try {
-    return readFileSync(path, "utf8");
+    return textOf(readFileSync(path));
   } catch {
     return undefined;
   }
+}
+
+/** Qué le falta a Rust para poder compilar, si el problema es ese. */
+function missingInRust(problem: string): string | undefined {
+  if (/linker `[^`]+` not found|xcrun: error/.test(problem)) {
+    return `Rust está instalado, pero le falta el enlazador, que es el que arma el ejecutable.\n${process.platform === "win32"
+      ? 'Viene con las herramientas de C++ de Microsoft: https://visualstudio.microsoft.com/visual-cpp-build-tools/\nAl instalarlas, marcá "Desarrollo para el escritorio con C++".'
+      : process.platform === "darwin" ? "Se instala con: xcode-select --install" : "En Debian, Ubuntu y parecidos se instala con: sudo apt install gcc"}`;
+  }
+  if (problem.includes("could not choose a version of rustc")) return "Rust está instalado a medias. Para terminar, ejecutá: rustup default stable";
+  const minor = spawnSync("rustc", ["--version"], { encoding: "utf8" }).stdout?.match(/^rustc 1\.(\d+)/)?.[1];
+  return minor && Number(minor) < OLDEST_RUST ? `Hace falta Rust 1.${OLDEST_RUST} o uno más nuevo, y este es el 1.${minor}. Para actualizarlo, ejecutá: rustup update` : undefined;
 }
 
 /** Crea el ejecutable al lado del programa y devuelve su nombre. */
@@ -49,6 +65,11 @@ function compileNative(rust: string, target: string): string {
     stop("Para compilar hace falta Rust. Se instala desde https://rustup.rs\nMientras tanto podés ejecutar el programa sin compilarlo.");
   }
   if (result.error) throw result.error;
+  const lacking = result.status === 0 ? undefined : missingInRust(result.stderr);
+  if (lacking) {
+    clean();
+    stop(lacking);
+  }
   if (result.status !== 0) throw new Error(`rustc rechazó el código generado (quedó en ${file}):\n${result.stderr}`);
   const draft = `${output}.nuevo`;
   try {
@@ -137,7 +158,7 @@ function create(names: string[], web: boolean): void {
   if (existsSync(name) && !(statSync(name).isDirectory() && !readdirSync(name).length)) stop(`"${name}" ya existe y tiene algo adentro. No se tocó nada: elegí otro nombre.`);
   try {
     for (const [path, content] of Object.entries(newProject(name, web))) {
-      mkdirSync(dirname(join(name, path)), { recursive: true });
+      makeFolders(dirname(join(name, path)));
       writeFileSync(join(name, path), content);
     }
   } catch (error) {

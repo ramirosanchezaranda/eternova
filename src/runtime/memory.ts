@@ -1,3 +1,4 @@
+import { textOf } from "./encoding.js";
 import { FileProblem, type Files, type Host } from "./runtime.js";
 
 /** Lo que tiene un archivo: un texto o, si no lo es, sus bytes. */
@@ -10,6 +11,8 @@ function toContent(bytes: Uint8Array): Content {
     return bytes.slice();
   }
 }
+
+const wrongText = (path: string): never => { throw new FileProblem("no es texto", path); };
 
 export interface MemoryFiles extends Files {
   /** Los de texto que quedaron en la carpeta del programa. */
@@ -35,7 +38,7 @@ export function memoryFiles(initial: Record<string, Content> = {}): MemoryFiles 
     for (const part of parts) {
       // Lo que sigue después de una barra tiene que estar adentro de una carpeta que exista.
       if (!all.has(here)) wrong("no existe");
-      if (all.get(here) !== null) wrong("otro");
+      if (all.get(here) !== null) wrong("no existe");
       if (part === "..") here = here.slice(0, Math.max(here.lastIndexOf("/"), 0));
       else if (part && part !== ".") here += `/${part}`;
     }
@@ -66,7 +69,7 @@ export function memoryFiles(initial: Record<string, Content> = {}): MemoryFiles 
   /** Lo mismo, cuando no se escribe al lado primero: el sistema no crea un archivo que se llame "nuevo/". */
   const direct = (path: string): string => {
     const name = path.replace(/\/+$/, "");
-    if (name && name !== path && !inspect(name) && find(name)) throw new FileProblem("otro", path);
+    if (name && name !== path && !inspect(name) && find(name)) throw new FileProblem("no existe", path);
     return target(path);
   };
   const folder = (path: string): string => {
@@ -87,9 +90,7 @@ export function memoryFiles(initial: Record<string, Content> = {}): MemoryFiles 
       return { paths, discard() { for (const path of [folder, ...paths]) all.delete(path); } };
     },
     read(path) {
-      const content = all.get(file(path))!;
-      if (typeof content !== "string") throw new FileProblem("no es texto", path);
-      return content;
+      return textOf(toBytes(all.get(file(path))!)) ?? wrongText(path);
     },
     write(path, text) { all.set(target(path), text); },
     append(path, text) {
@@ -122,7 +123,7 @@ export function memoryFiles(initial: Record<string, Content> = {}): MemoryFiles 
         if (!part && i < parts.length) continue;
         const place = find(part);
         if (!all.has(place)) all.set(place, null);
-        else if (all.get(place) !== null) throw new FileProblem("otro", path);
+        else if (all.get(place) !== null) throw new FileProblem("no es carpeta", part);
       }
     },
     removeFolder(path) {

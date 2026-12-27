@@ -669,7 +669,7 @@ class NativeCompiler {
       case "preguntar_decimal": return waiting(`ask_number(to_decimal, DECIMAL, DECIMAL_HELP, ${text()}, ${l})`);
       case "a_json": return `to_json(${text()}, None)`;
       case "a_json_legible": return `to_json(${text()}, Some(0))`;
-      case "leer_archivo": return this.attended(`read_file(${text()}).map(|t| if let Some(s) = t.s().strip_prefix('\u{feff}') { T::new(s.to_string()) } else { t })`);
+      case "leer_archivo": return this.attended(`read_file(${text()})`);
       case "escribir_archivo": return this.attended(`write_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
       case "agregar_a_archivo": return this.attended(`append_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
       case "copiar_archivo": return this.attended(`copy_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);

@@ -1,13 +1,15 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { format, review, runTests } from "../src/index.js";
 import { newProject } from "../src/nuevo.js";
 import { inFolder, run, start, writeAll } from "./ayuda.js";
 
-const eternova = (...args: string[]) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), fileURLToPath(new URL("../src/cli.ts", import.meta.url)), ...args], { encoding: "utf8", input: "Ana\n" });
+const eternova = (...args: string[]) => eternovaIn(process.env, ...args);
+const eternovaIn = (env: NodeJS.ProcessEnv, ...args: string[]) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["--import", import.meta.resolve("tsx"), fileURLToPath(new URL("../src/cli.ts", import.meta.url)), ...args], { encoding: "utf8", input: "Ana\n", env });
   return { status, out: stdout, err: stderr };
 };
 
@@ -88,6 +90,26 @@ describe("la terminal", () => {
     expect(found("a.nova")).toEqual([0, "Sin errores.\n", null]);
     writeAll(".", { "b.nova": "acción doble(n: entero) devuelve entero:\n  devolver z" });
     expect(found("a.nova", "c", "b.nova")).toEqual([1, "", ["Error N301 en b.nova"]]);
+  }));
+  it("entiende los programas que guardan otros editores", () => inFolder(() => {
+    writeFileSync("ansi.nova", Buffer.from('fijo año = "ñandú"\r\nmostrar año', "latin1"));
+    writeFileSync("utf16.nova", Buffer.from('\uFEFFfijo año = "ñandú"\r\nmostrar año\r\n', "utf16le"));
+    writeFileSync("foto.nova", Buffer.from([137, 80, 78, 71, 0, 0]));
+    for (const file of ["ansi.nova", "utf16.nova"]) expect(eternova(file)).toEqual({ status: 0, out: "ñandú\n", err: "" });
+    expect(eternova("foto.nova")).toEqual({ status: 2, out: "", err: "No se pudo leer el archivo: foto.nova\n" });
+  }));
+  // En Windows no se puede reemplazar "rustc" con un script.
+  it.skipIf(process.platform === "win32")("si a Rust le falta algo, dice qué", () => inFolder(() => {
+    writeAll(".", { "a.nova": "mostrar 1" });
+    const compile = (version: string, problem: string) => {
+      writeFileSync("rustc", `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "rustc ${version} (abc 2026-01-01)"; exit 0; fi\necho '${problem}' >&2\nexit 1\n`);
+      chmodSync("rustc", 0o755);
+      return eternovaIn({ ...process.env, PATH: `${resolve(".")}${delimiter}${process.env.PATH}` }, "compilar", "a.nova");
+    };
+    expect(compile("1.97.0", "error: linker `cc` not found")).toMatchObject({ status: 2, out: "", err: expect.stringMatching(/^Rust está instalado, pero le falta el enlazador/) });
+    expect(compile("1.97.0", "error: rustup could not choose a version of rustc to run, because one wasn")).toEqual({ status: 2, out: "", err: "Rust está instalado a medias. Para terminar, ejecutá: rustup default stable\n" });
+    expect(compile("1.75.0", "error[E0658]: use of unstable library feature")).toEqual({ status: 2, out: "", err: "Hace falta Rust 1.85 o uno más nuevo, y este es el 1.75. Para actualizarlo, ejecutá: rustup update\n" });
+    expect(compile("1.97.0", "error: otra cosa")).toMatchObject({ status: 70, err: expect.stringMatching(/^Esto es un error interno de eterNova/) });
   }));
   it("ejecuta, con sus argumentos tal como se escribieron", () => inFolder(() => {
     writeAll(".", { "a.nova": 'usar argumentos, salir de "sistema"\nmostrar argumentos()\nmostrar preguntar("¿Quién?")\nsalir(7)' });

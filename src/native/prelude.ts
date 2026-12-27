@@ -381,19 +381,63 @@ fn letter(code: i64) -> Result<T, T> {
 
 // ---------- archivos y sistema ----------
 
+/// Por qué Windows no acepta un nombre de archivo o de carpeta. Nada, si lo acepta.
+fn refused(path: &str) -> Option<String> {
+    let bar = |c: &char| matches!(c, '/' | '\\');
+    let all: Vec<char> = path.chars().collect();
+    let mut rest = &all[..];
+    if let [a, b, '?' | '.', c, more @ ..] = rest { if bar(a) && bar(b) && bar(c) { rest = more } }
+    if let [drive, ':', more @ ..] = rest { if drive.is_ascii_alphabetic() { rest = more } }
+    for name in rest.split(bar) {
+        if name.contains(&'\n') { return Some("\"\\n\" es un salto de línea: separá las carpetas con \"/\"".into()) } // "D:\notas"
+        if let Some(c) = name.iter().find(|c| **c < ' ' || "<>:\"|?*".contains(**c)) {
+            return Some(if *c < ' ' { "no puede llevar signos invisibles".into() } else { format!("no puede llevar {}", shown(&one(*c), true)) })
+        }
+        let text: String = name.iter().collect();
+        if text.ends_with(['.', ' ']) && text != "." && text != ".." { return Some("no puede terminar en punto ni en espacio".into()) }
+        let base = text.split('.').next().unwrap_or("").trim_end();
+        let low = base.to_ascii_lowercase();
+        let port = (low.starts_with("com") || low.starts_with("lpt")) && matches!(low.as_bytes()[3..], [b'1'..=b'9']);
+        if port || matches!(low.as_str(), "con" | "prn" | "aux" | "nul") { return Some(format!("\"{}\" es un nombre reservado", base)) }
+        if text.encode_utf16().count() > 255 { return Some("es demasiado largo".into()) }
+    }
+    None
+}
 fn attempt<X>(path: &T, folder: bool, work: impl FnOnce(&str) -> io::Result<X>) -> Result<X, T> {
     let (p, name) = (path.s(), shown(path, true));
+    if let Some(why) = if cfg!(windows) { refused(p) } else { None } { return Err(T::new(format!("Windows no acepta el nombre {}: {}", name, why))) }
     let place = std::path::Path::new(p);
     if place.is_dir() != folder && (!folder || place.exists()) { return Err(T::new(format!("{} {}es una carpeta", name, if folder { "no " } else { "" }))) }
     work(p).map_err(|e| T::new(match e.kind() {
-        io::ErrorKind::NotFound => format!("no existe {}", name),
+        // NotADirectory: algo del camino es un archivo. IsADirectory: "nuevo/" no existe, y termina en barra. Para Windows, eso es 123.
+        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory | io::ErrorKind::IsADirectory => format!("no existe {}", name),
+        _ if cfg!(windows) && e.raw_os_error() == Some(123) => format!("no existe {}", name),
         io::ErrorKind::PermissionDenied => format!("no hay permiso para usar {}", name),
         io::ErrorKind::InvalidData => format!("{} no es un archivo de texto", name),
         io::ErrorKind::DirectoryNotEmpty => format!("{} no está vacía", name),
         _ => format!("no se pudo usar {}", name),
     }))
 }
-fn read_file(path: &T) -> Result<T, T> { attempt(path, false, |p| std::fs::read_to_string(p).map(T::new)) }
+/// Las letras de Windows-1252 que en Unicode tienen otro número: las de 0x80 a 0x9F. Donde hay un espacio no hay ninguna.
+const ANSI: &str = "€ ‚ƒ„…†‡ˆ‰Š‹Œ Ž  ‘’“”•–—˜™š›œ žŸ";
+/// Lo que dice un archivo de texto, sin la marca del principio: en UTF-8, en UTF-16 si tiene la marca, o en "ANSI". Nada, si no es un texto.
+fn text_of(bytes: Vec<u8>) -> Option<String> {
+    if let [a @ (0xFF | 0xFE), b, rest @ ..] = &bytes[..] {
+        if a ^ b == 1 {
+            let units: Option<Vec<u16>> = rest.chunks(2).map(|u| Some(if *a == 0xFF { u16::from_le_bytes(u.try_into().ok()?) } else { u16::from_be_bytes(u.try_into().ok()?) })).collect();
+            return String::from_utf16(&units?).ok()
+        }
+    }
+    match String::from_utf8(bytes) {
+        Ok(text) => Some(match text.strip_prefix('\u{feff}') { Some(rest) => rest.to_string(), None => text }),
+        Err(e) => e.into_bytes().into_iter().map(|b| match b {
+            0x80..=0x9F => ANSI.chars().nth(b as usize - 0x80).filter(|c| *c != ' '),
+            0..=8 | 11 | 14..=31 => None,
+            _ => Some(b as char),
+        }).collect(),
+    }
+}
+fn read_file(path: &T) -> Result<T, T> { attempt(path, false, |p| text_of(std::fs::read(p)?).map(T::new).ok_or_else(|| io::ErrorKind::InvalidData.into())) }
 /// Pone un archivo en el lugar de otro. En Windows, un antivirus puede tener tomado el viejo un instante: 5 es "acceso denegado" y 32, "en uso".
 fn replace_file(from: &str, to: &str) -> io::Result<()> {
     for _ in 1..if cfg!(windows) { 10 } else { 1 } {
@@ -441,8 +485,8 @@ fn move_file(from: &T, to: &T) -> Result<(), T> {
 fn dotenv(l: usize) -> T {
     if !std::path::Path::new(".env").is_file() { return T::S("") }
     match read_file(&T::S(".env")) {
-        Ok(t) => T::new(t.s().trim_start_matches('\u{feff}').to_string()),
-        Err(problem) => fail("N406", problem.s(), l, "de ahí salen las variables que no están en el entorno: guardalo como un archivo de texto en UTF-8"),
+        Ok(t) => t,
+        Err(problem) => fail("N406", problem.s(), l, "de ahí salen las variables que no están en el entorno: tiene que ser un archivo de texto"),
     }
 }
 fn remove_file(path: &T) -> Result<(), T> { attempt(path, false, |p| std::fs::remove_file(p)) }
@@ -454,7 +498,17 @@ fn list_folder(path: &T) -> Result<L<T>, T> {
     let names = attempt(path, true, |p| std::fs::read_dir(p)?.map(|e| e.map(|e| T::new(e.file_name().to_string_lossy().into_owned()))).collect::<io::Result<Vec<T>>>())?;
     Ok(sorted(&Rc::new(names)))
 }
-fn make_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| if p.is_empty() { Err(io::ErrorKind::NotFound.into()) } else { std::fs::create_dir_all(p) }) }
+fn make_folder(path: &T) -> Result<(), T> {
+    // Si una de las de arriba es un archivo, dice cuál.
+    let bar = |c: char| c == '/' || cfg!(windows) && c == '\\';
+    let mut part = Some(path.s());
+    while let Some(p) = part {
+        let name = T::new(p.trim_end_matches(bar).to_string());
+        if exists(&name) && !is_folder(&name) { return Err(T::new(format!("{} no es una carpeta", shown(&name, true)))) }
+        part = p.trim_end_matches(bar).rfind(bar).map(|i| &p[..i]);
+    }
+    attempt(path, true, |p| if p.is_empty() { Err(io::ErrorKind::NotFound.into()) } else { std::fs::create_dir_all(p) })
+}
 fn remove_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| std::fs::remove_dir(p)) }
 fn is_folder(path: &T) -> bool { std::path::Path::new(path.s()).is_dir() }
 fn is_file(path: &T) -> bool { std::path::Path::new(path.s()).is_file() }
@@ -502,7 +556,9 @@ fn curl(config: &T) -> Result<T, T> {
     let Ok(mut child) = Command::new("curl").args(["-q", "--config", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return Err(T::S("sin curl")) };
     let _ = child.stdin.take().unwrap().write_all(config.s().as_bytes());
     let Ok(out) = child.wait_with_output() else { return Err(T::S("sin curl")) };
-    if out.status.success() { Ok(T::new(String::from_utf8_lossy(&out.stdout).into_owned())) } else { Err(T::new(out.status.code().unwrap_or(-1).to_string())) }
+    // La marca del principio del contenido no es parte de lo que dice.
+    let text = || text_of(out.stdout.clone()).unwrap_or_else(|| String::from_utf8_lossy(&out.stdout).into_owned()).replacen("\r\n\r\n\u{feff}", "\r\n\r\n", 1);
+    if out.status.success() { Ok(T::new(text())) } else { Err(T::new(out.status.code().unwrap_or(-1).to_string())) }
 }
 /// Cuántos segundos hay que sumarle a la hora universal para tener la local.
 #[cfg(unix)]

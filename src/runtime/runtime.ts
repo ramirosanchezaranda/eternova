@@ -35,13 +35,17 @@ export class NovaExit extends Error {
   constructor(readonly code: number) { super("salir"); }
 }
 
-export type FileTrouble = "no existe" | "sin permiso" | "carpeta" | "no es carpeta" | "no está vacía" | "no es texto" | "otro";
+export type FileTrouble = "no existe" | "sin permiso" | "carpeta" | "no es carpeta" | "no está vacía" | "no es texto" | "nombre" | "otro";
 export class FileProblem extends Error {
-  constructor(readonly trouble: FileTrouble, readonly path: string) { super(trouble); }
+  /** "why" es lo que tiene de malo el nombre. */
+  constructor(readonly trouble: FileTrouble, readonly path: string, readonly why = "") { super(trouble); }
 }
 /** Archivos. Cada función avisa con FileProblem si no puede. */
 export interface Files {
+  /** Lo que dice, sin la marca del principio. */
   read(path: string): string;
+  /** Solo la tienen los de mentira. */
+  bytes?(path: string): Uint8Array;
   /** Lo reemplaza entero, o no toca nada. */
   write(path: string, text: string): void;
   append(path: string, text: string): void;
@@ -272,9 +276,10 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   let server: Server | undefined;
   let running = true;
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
-  const TROUBLES: Record<FileTrouble, (path: string) => string> = {
+  const TROUBLES: Record<FileTrouble, (path: string, why: string) => string> = {
     "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
-    "no es carpeta": p => `${p} no es una carpeta`, "no está vacía": p => `${p} no está vacía`, "no es texto": p => `${p} no es un archivo de texto`, otro: p => `no se pudo usar ${p}`
+    "no es carpeta": p => `${p} no es una carpeta`, "no está vacía": p => `${p} no está vacía`, "no es texto": p => `${p} no es un archivo de texto`,
+    nombre: (p, why) => `Windows no acepta el nombre ${p}: ${why}`, otro: p => `no se pudo usar ${p}`
   };
   /** Hace algo con un archivo. Si no se puede, es una falla que el programa atiende. */
   const file = <T>(l: number, work: (files: Files) => T): T => {
@@ -282,7 +287,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     try {
       return work(host.files);
     } catch (error) {
-      if (error instanceof FileProblem) throw new NovaFailure(TROUBLES[error.trouble](JSON.stringify(error.path)));
+      if (error instanceof FileProblem) throw new NovaFailure(TROUBLES[error.trouble](JSON.stringify(error.path), error.why));
       throw error;
     }
   };
@@ -334,7 +339,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     },
     toJson: (value: Value, level?: number) => toJson(value, level),
     fromJson: (text: string, shape: Shape) => read(() => fromJson(text, shape, dict)),
-    readFile: (path: string, l: number) => file(l, files => files.read(path).replace(/^\uFEFF/, "")),
+    readFile: (path: string, l: number) => file(l, files => files.read(path)),
     writeFile: (path: string, text: string, l: number) => file(l, files => files.write(path, text)),
     appendFile: (path: string, text: string, l: number) => file(l, files => files.append(path, text)),
     copyFile: (from: string, to: string, l: number) => file(l, files => files.copy(from, to)),
@@ -354,10 +359,10 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     dotenv(l: number): string {
       if (!host.files?.exists(".env") || host.files.isFolder(".env")) return "";
       try {
-        return host.files.read(".env").replace(/^\uFEFF/, "");
+        return host.files.read(".env");
       } catch (error) {
         if (!(error instanceof FileProblem)) throw error;
-        fail("N406", TROUBLES[error.trouble]('".env"'), locations[l], "de ahí salen las variables que no están en el entorno: guardalo como un archivo de texto en UTF-8");
+        fail("N406", TROUBLES[error.trouble]('".env"', error.why), locations[l], "de ahí salen las variables que no están en el entorno: tiene que ser un archivo de texto");
       }
     },
     wait(seconds: number, l: number) {
@@ -569,7 +574,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       if (!server) return fail("N406", "este programa no atiende pedidos", locations[l], 'hace falta alguna ruta, y "escuchar"');
       const reply = server.handle({ method, target, headers: [...headers] as [string, string][], body: encoder.encode(body), ip: "127.0.0.1" })!;
       const { file: part } = reply;
-      const content = part ? toText(encoder.encode(file(l, files => files.read(part.path))).subarray(part.from, part.from + part.count)) : reply.body;
+      const content = part ? toText(file(l, files => files.bytes!(part.path)).subarray(part.from, part.from + part.count)) : reply.body;
       return [String(reply.status), content, ...reply.headers.flat()];
     },
     /** El programa ya se ejecutó hasta el final. */

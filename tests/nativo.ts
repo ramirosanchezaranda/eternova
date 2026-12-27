@@ -7,14 +7,16 @@
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { createServer as createSite } from "node:http";
 import { createServer, connect, type AddressInfo } from "node:net";
 import { availableParallelism, networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { EXPLANATIONS } from "../src/explain.js";
 import { build, buildNative, NovaError, render, type ReadFile } from "../src/index.js";
-import { nodeHost } from "../src/node.js";
+import { nodeHost, refused } from "../src/node.js";
 import { newProject } from "../src/nuevo.js";
+import { textOf } from "../src/runtime/encoding.js";
 import { boundaryOf, parseForm } from "../src/runtime/forms.js";
 import { examples, from, inFolder, payload, writeAll } from "./ayuda.js";
 import { hiddenPaths, libraryErrors, publicFiles, publicPaths, ranges, stockDay } from "./casos.js";
@@ -133,6 +135,40 @@ async function compareRuns(c: Case, runs: { args: string[]; disk?: Case["disk"];
     }));
     if (mine !== theirs) differ(`${c.name} ${args.join(" ")}`, "", mine, theirs);
   }
+}
+
+/** Lo que contesta internet, con un sitio de mentira que contesta de todas las formas que se ven por ahí. */
+async function compareInternet(): Promise<void> {
+  const pages: Record<string, [headers: Record<string, string>, body: string | Uint8Array, status?: number]> = {
+    "/utf8": [{ "Content-Type": "text/plain; charset=utf-8", "X-Uno": "a", "x-dos": "b: c" }, "ñandú 🙂\r\n\r\nfin"],
+    "/marca": [{ "Content-Type": "application/json" }, "\uFEFF[1, 2]"],
+    "/viejo": [{ "Content-Type": "text/html; charset=iso-8859-1" }, Buffer.concat([Buffer.from("<p>Información: año 2026</p>", "latin1"), Buffer.of(0x80)])],
+    "/foto": [{ "Content-Type": "image/png" }, Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10, 0, 255)],
+    "/salto": [{ Location: "/utf8" }, "no se ve", 302], "/vacio": [{}, "", 204], "/no": [{ "Content-Type": "text/plain" }, "no está", 404]
+  };
+  const site = createSite((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on("data", d => chunks.push(d)).on("end", () => {
+      const [headers, body, status = 200] = pages[req.url!] ?? [{ "Content-Type": "text/plain" }, `${req.method} ${req.url} ${req.headers["content-type"]} ${req.headers["x-a"]} ${Buffer.concat(chunks)}`];
+      res.writeHead(status, headers).end(body);
+    });
+  }).listen(0, "127.0.0.1");
+  await new Promise(done => site.once("listening", done));
+  const source = ['usar pedir, consultar, Consulta de "internet"', 'usar de_json de "json"', 'usar argumentos de "sistema"', "fijo sitio = argumentos()[0]",
+    `por cada ruta en ${JSON.stringify([...Object.keys(pages), "/eco?a=1"])}:`, "  intentar:", "    fijo r = pedir(sitio + ruta)", '    mostrar "{ruta}: {r.estado} {r.cabeceras["content-type"] si falta "?"} {r.cabeceras["x-dos"] si falta "?"} {largo(r.cuerpo)} {r.cuerpo}"', "  si falla motivo:", "    mostrar motivo",
+    "intentar:", '  mostrar de_json(pedir(sitio + "/marca").cuerpo) como lista de entero', '  mostrar pedir(sitio + "/eco", {"q": "té & mate"}).cuerpo',
+    '  mostrar consultar(Consulta(dirección: sitio + "/eco", método: "PUT", cuerpo: "ñ\\"\\\\\\n🙂", cabeceras: {"X-A": "a \\"b\\" \\\\"})).cuerpo', "si falla motivo:", "  mostrar motivo"].join("\n");
+  writeFileSync(join(folder, "i.nova"), source);
+  const program = await compile({ name: "internet.nova", source, answers: [] }, "internet", 0);
+  if (program) {
+    const address = `http://127.0.0.1:${(site.address() as AddressInfo).port}`;
+    const env = { ...process.env, NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1" };
+    const [mine, theirs] = await Promise.all([[process.execPath, "--import", import.meta.resolve("tsx"), here("../src/cli.ts"), "i.nova"], [program]].map(([command, ...args]) => run(command, [...args, address], "", folder, env)));
+    if (mine.out + mine.err !== theirs.out + theirs.err) differ("internet", source, mine.out + mine.err, theirs.out + theirs.err);
+    const wanted = ["/marca: 200 application/json ? 6 [1, 2]", "/viejo: 200 text/html; charset=iso-8859-1 ? 29 <p>Información: año 2026</p>€", "\n[1, 2]\n"].filter(w => !mine.out.includes(w));
+    if (wanted.length) differ("internet: falta", source, wanted.join("\n"), mine.out + mine.err);
+  }
+  site.close();
 }
 
 // ---------- programas que atienden rutas ----------
@@ -385,6 +421,7 @@ async function compareStart(listen: string): Promise<void> {
   if (a.status !== 1 || a.err + a.out !== b.err + b.out || a.status !== b.status) differ(`escuchar ${listen}`, "", `${a.status} ${a.out}${a.err}`, `${b.status} ${b.out}${b.err}`);
 }
 await compareWaiting();
+await compareInternet();
 const taken = createServer().listen(0, "127.0.0.1");
 await new Promise(done => taken.once("listening", done));
 for (const listen of [String((taken.address() as AddressInfo).port), "0", "70000", ...["hola", "", "1.2.3", "256.1.1.1", "01.2.3.4", "::g", "[::1]", "9.9.9.9", "2001:db8::1"].map(a => `3000 en ${JSON.stringify(a)}`)]) await compareStart(listen);
@@ -434,6 +471,34 @@ fn main() {
   else console.log(`${wanted.length} formularios al azar iguales, ${wanted.filter(w => w !== "nada").length} bien hechos`);
 }
 await compareForms();
+
+/** Una función que cada motor tiene escrita por su lado: con entradas inventadas al azar, tienen que dar lo mismo. "theirs" es Rust, y recibe los bytes en "input". */
+async function compareFunction(title: string, pieces: (string | number[])[], mine: (input: Buffer) => string | undefined, theirs: string): Promise<void> {
+  let state = 20261227;
+  const below = (n: number) => { state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0; return state % n; };
+  const all = pieces.map(p => Buffer.from(p as string));
+  const inputs = Array.from({ length: 20_000 }, () => Buffer.concat(Array.from({ length: 1 + below(5) }, () => all[below(all.length)])));
+  const rust = buildNative('usar leer_archivo de "archivos"\nmostrar leer_archivo("a") si falla ""', "p.nova").rust!.replace("fn main() {", "fn before() {") + String.raw`
+fn main() {
+    for line in std::fs::read_to_string(std::env::args().nth(1).unwrap()).unwrap().lines() {
+        let input: Vec<u8> = (0..line.len() / 2).map(|i| u8::from_str_radix(&line[i * 2..i * 2 + 2], 16).unwrap()).collect();
+        let shown: Option<String> = ${theirs};
+        println!("{:?}", shown.map(|t| t.chars().map(|c| c as u32).collect::<Vec<_>>()).unwrap_or(vec![0]));
+    }
+}`;
+  writeFileSync(join(folder, "x.rs"), rust);
+  writeFileSync(join(folder, "x.txt"), inputs.map(n => n.toString("hex")).join("\n"));
+  const { status, err } = await run("rustc", ["--edition", "2021", "-C", "opt-level=1", "-o", join(folder, "x.exe"), join(folder, "x.rs")]);
+  const got = status === 0 ? (await run(join(folder, "x.exe"), [join(folder, "x.txt")])).out.split("\n") : [err.slice(0, 3000)];
+  checked++;
+  const wanted = inputs.map(mine);
+  const i = wanted.findIndex((w, n) => `[${w === undefined ? 0 : [...w].map(c => c.codePointAt(0)).join(", ")}]` !== got[n]);
+  if (i >= 0) differ(`${title}, el ${i}`, inputs[i].toString("latin1"), String(wanted[i]), got[i] ?? got[0]);
+  else console.log(`${title}: ${inputs.length} al azar iguales; ${wanted.filter(w => w === undefined).length} sin respuesta`);
+}
+await compareFunction("nombres para Windows", ["a", "a", "ñ", "🙂", ".", "..", " ", ":", "\\", "/", "/", "\\\\?\\", "//./", "C:", "z:/", "con", "CON", "nul", "aux", "com1", "com0", "LPT9", "?", '"', "|", "*", "<", "\n", "\t", "\0", "x".repeat(130)],
+  input => refused(input.toString()), "refused(std::str::from_utf8(&input).unwrap())");
+await compareFunction("textos de cualquier programa", ["a", "hola\r\n", "ñ", "🙂", "\uFEFF", [0xFF, 0xFE], [0xFE, 0xFF], [0xFF], [0xF1], [0x80], [0x93, 0x94], [0x81], [0xD8, 0x3D], [0x3D, 0xD8], [0, 65], [65, 0], [0], [9], [12], [26], [127], [0xC3], [0xA0]], textOf, "text_of(input)");
 
 await compareExit();
 

@@ -66,6 +66,8 @@ eternova principal.nova            # lo ejecuta
 
 **Todavía no está publicado en npm.** Hasta entonces, en lugar de la primera línea van estas dos, desde esta carpeta: `npm install` y `npm link`.
 
+En Windows, si PowerShell dice que la ejecución de scripts está deshabilitada, usá el Símbolo del sistema.
+
 - Si nunca programaste: **[Aprender a programar con eterNova](docs/aprender.md)**. En una hora tenés un programa tuyo.
 - Si ya programás: el **[manual](docs/manual.md)**. Tiene una [tabla](docs/manual.md#30-consulta-rápida) con cómo se dice acá cada cosa de JavaScript.
 

@@ -140,7 +140,7 @@ describe("clima", () => {
 describe("buscar", () => {
   const search = (disk: Disk, ...args: string[]) => use("buscar/buscar.nova", [], { disk, args });
   it("lo que no es de texto se saltea y se cuenta", () => {
-    const disk = memoryFiles({ "a/nota.txt": "Una acción", "a/foto.jpg": Uint8Array.of(0xFF, 0xD8, 0xFF), "b.bin": Uint8Array.of(0xC3) });
+    const disk = memoryFiles({ "a/nota.txt": "Una acción", "a/foto.jpg": Uint8Array.of(0xFF, 0xD8, 0xFF, 0xE0, 0, 0x10), "b.bin": Uint8Array.of(0xC3, 1) });
     expect(search(disk, ".", "accion", "--sin-tildes")).toBe("a/nota.txt:1: Una acción\n\n1 línea en 1 archivo.\n2 archivos salteados: no son de texto, o no se pueden leer.\n(sale con 0)\n");
     expect(search(disk, "b.bin", "a")).toBe("No está en ningún archivo.\n1 archivo salteado: no es de texto, o no se puede leer.\n(sale con 1)\n");
     expect(search(disk, "a", "acción", "--sin-tilde")).toMatch(/^No conozco la opción --sin-tilde\.\nSe usa así: .*\n\(sale con 2\)\n$/);

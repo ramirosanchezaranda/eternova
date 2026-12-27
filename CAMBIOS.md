@@ -18,11 +18,16 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 - **`variable("CLAVE")` también mira en un archivo `.env`:** las claves quedan a mano, y fuera del código.
 - **`pedir("https://api.com/buscar", {"q": "té & mate"})`** codifica solo lo que va después del `?`. Para lo que va en el medio de la dirección está `codificar`.
 - En `"listas"`: `buscar_posición`, `insertar`, `claves` y `valores`. En `"textos"`: `completar_al_final`. En `"fechas"`: `hora_a_texto`. En `"archivos"`: `mover_archivo`, `es_archivo`, `es_carpeta`, `es_enlace` y `borrar_carpeta`.
+- **`leer_archivo` entiende los archivos que guardan Excel, el Bloc de notas viejo y PowerShell,** no solo UTF-8. También `pedir`, con las webs viejas, y eternova, con los programas. El manual explica cómo leer y escribir una [planilla de Excel](docs/manual.md#planillas-de-excel).
 - Más ayuda para quien viene de otro lenguaje: `keys`, `findIndex`, `padEnd`, `readFileSync`, `fetch`, `sleep` y otras cincuenta dicen cómo se llaman acá.
 
 **Arreglado:**
 
 - **En la consola de Windows, lo que se contestaba con acentos o eñes llegaba roto:** "Sánchez" era "S�nchez". Pasaba al ejecutar, no en el programa compilado.
+- En Windows, `eternova nuevo` y `crear_carpeta` se quedaban dando vueltas para siempre si el sistema no aceptaba el nombre. Ahora falla y dice por qué: `Windows no acepta el nombre "ventas 18:30.txt": no puede llevar ":"`.
+- Una ubicación de Windows, como `"C:\Users\Ana"`, daba varios errores sin solución. Ahora da uno, que dice cómo se escribe.
+- Si a Rust le falta algo para compilar, como el enlazador en Windows, dice qué instalar en lugar de mostrar un error interno.
+- Los mensajes de `"archivos"` son los mismos en todos los sistemas, y un dato guardado que se editó con el Bloc de notas se vuelve a leer.
 - En Windows, copiar un archivo sobre sí mismo fallaba, y un programa compilado podía redondear mal 0,49999999999999994.
 - Una acción que devolvía un tipo mal escrito daba dos errores.
 - Un valor por defecto puede ser una estructura con todos sus datos por defecto, como `caja: Caja = Caja()`, y no importa en qué orden estén escritas. Uno que nunca terminaría se avisa bien.

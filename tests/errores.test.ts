@@ -12,6 +12,10 @@ describe("un error no trae otros", () => {
     ["un valor por defecto de otro tipo", program('acción f(a: entero = "x"):', "  mostrar a", "f()", "f()"), ["N303@1"]],
     ["un valor por defecto que no se puede", program("acción f(a: entero, b: entero = a):", "  mostrar a + b", "f(1)"), ["N209@1"]],
     ["un dato fijo que se llama como un parámetro: no se sabe cuál es", program("fijo a = 5", "acción f(a: entero, b: entero = a):", "  mostrar a + b", "f(1)"), ["N209@2"]],
+    ["un valor por defecto que nunca termina, y otro que lo usa", program("estructura A:", "  n: entero", "  xs: lista de A = [A(n: 1)]", "estructura B:", "  a: lista de A = [A(n: 2)]", "mostrar A(n: 1)", "mostrar B()"), ["N209@3"]],
+    ["dos valores por defecto que se necesitan", program("opciones O:", '  x(m: diccionario de texto a P = {"a": P()})', "estructura P:", "  o: lista de O = [O.x]", "mostrar P()", "mostrar O.x()"), ["N209@4"]],
+    ["una estructura que se contiene, con su valor por defecto", program("estructura A:", "  a: opcional A = A()", "mostrar 1"), ["N308@2", "N209@2"]],
+    ["un valor por defecto mal, en una estructura que otra usa antes", program("estructura A:", "  b: B = B()", "estructura B:", '  n: entero = "x"', "mostrar A()", "mostrar B()"), ["N303@4"]],
     ["dos datos fijos que dependen uno del otro", program("fijo a = b", "fijo b = a", "acción f(n: entero = a):", "  mostrar n", "f()"), ["N301@1", "N209@3"]],
     ["el tipo de un dato fijo por defecto se mira donde se usa", program('fijo partes = ["a", "b"]', "acción f(n: lista de entero = partes):", "  mostrar n", "f()"), ["N303@2"]],
     ["un caso con un dato que cambia", program("dato a = 5", "según 5:", "  caso a:", "    mostrar 1", "  si no:", "    mostrar 2"), ["N303@3"]],
@@ -115,7 +119,8 @@ describe("al usar opciones, casos y acciones como valores, un solo error que dic
     ["contar con en", ["por cada i en 1 hasta 10:", "  mostrar i"], "N201", "desde 1 hasta 10"],
     ["cortar con paréntesis", ["mientras verdadero:", "  cortar()"], "N301", "sin paréntesis"],
     ["un texto que ocupa dos líneas", ['mostrar "hola', 'chau"'], "N102", "texto:"],
-    ["una estructura a medio completar, por defecto", ["estructura A:", "  n: entero = 1", "estructura B:", "  a: A = A()", "mostrar B()"], "N209", "todos sus campos"]
+    ["un valor por defecto que se calcula", ["acción f(n: entero = 1 + 1):", "  mostrar n", "f()"], "N209", "un dato fijo que valga alguno"],
+    ["un valor por defecto que llama a una acción", ["estructura A:", "  n: entero = largo(\"a\")", "mostrar A()"], "N209", "un dato fijo que valga alguno"]
   ] as [string, string[], string, string][])("%s", (_, lines, code, help) => {
     const { diagnostics } = run(program(...lines));
     expect(diagnostics.map(d => d.code)).toEqual([code]);

@@ -15,7 +15,7 @@ export interface Fields {
 export class BadJson extends Error {}
 const MAX_DEPTH = 100;
 
-export function parseJson(text: string): Json {
+function parseJson(text: string): Json {
   let i = 0;
   const wrong = (at = i): never => { throw new BadJson(`el JSON está mal escrito en la posición ${[...text.slice(0, at)].length}`); };
   const skip = () => { while (text[i] === " " || text[i] === "\n" || text[i] === "\r" || text[i] === "\t") i++; };

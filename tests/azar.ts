@@ -17,7 +17,7 @@ import { nodeHost } from "../src/node.js";
 type Type = "entero" | "texto" | "lista de entero" | "Caja" | "diccionario de texto a lista de entero" | "opcional Caja" | "Forma";
 const TYPES: Type[] = ["entero", "texto", "lista de entero", "lista de entero", "Caja", "diccionario de texto a lista de entero", "opcional Caja", "Forma"];
 /** "cost": cuántas instrucciones puede llegar a hacer. Evita inventar programas que no terminan nunca. */
-interface Action { name: string; takes: Type[]; gives: Type; fails: boolean; cost: number }
+interface Action { name: string; takes: Type[]; gives: Type; fails: boolean; cost: number; /** El último parámetro tiene un valor por defecto. */ short: boolean }
 
 export function invent(seed: number): string {
   let state = seed * 2654435761 >>> 0;
@@ -46,6 +46,9 @@ export function invent(seed: number): string {
       default: return `{${["a", "b", "c"].slice(0, below(4)).map(k => `"${k}": ${literal("lista de entero")}`).join(", ")}}`;
     }
   };
+  /** Datos fijos con un valor escrito. Se declaran al final del programa: tienen que valer desde el principio igual. */
+  const start = below(9);
+  const fixed: [name: string, type: Type, value: string][] = [["K0", "entero", String(start)], ["K1", "lista de entero", `[K0, ${below(9)}]`], ["K2", "Caja", below(2) ? "Caja(n: K0, xs: K1)" : "Caja(n: K0)"], ["K3", "opcional Caja", pick(["K2", "nada"])], ["K4", "Forma", pick(["Forma.punto", "Forma.círculo(radio: K0)", "Forma.grupo(partes: K1, caja: K2)"])], ["K5", "diccionario de texto a lista de entero", '{"a": K1, "b": []}'], ["K6", "texto", literal("texto")]];
   /** Donde nadie dice qué tipo se espera, "[]", "{}" y "nada" solos no alcanzan para deducirlo. */
   const typed = (type: Type, scope: Scope, depth = 2): string => {
     for (;;) {
@@ -67,7 +70,7 @@ export function invent(seed: number): string {
       options.push(() => `(${typed(type, scope, depth - 1)} si ${condition(scope)} si no ${inner(type)})`);
       const callable = actions.filter(a => a.gives === type && (attended || !a.fails) && a.cost * times < 500);
       if (callable.length) {
-        const call = () => { const a = pick(callable); cost += a.cost * times; return `${a.name}(${a.takes.map(inner).join(", ")})`; };
+        const call = () => { const a = pick(callable); cost += a.cost * times; return `${a.name}(${a.takes.slice(0, a.short && below(2) ? -1 : undefined).map(inner).join(", ")})`; };
         options.push(call, call);
       }
       const boxes = scope.filter(v => v.type === "Caja").map(v => v.name);
@@ -166,6 +169,15 @@ export function invent(seed: number): string {
         }
       });
       kinds.push(() => {
+        put(`según ${value("entero", scope)}:`);
+        put(`  caso ${pick(["K0", `K0, ${start + 1}`, `${start + 1}, K0`])}:`);
+        block(scope, `${indent}    `, depth - 1, 1);
+        put(`  caso ${start + 2}, -1:`);
+        block(scope, `${indent}    `, depth - 1, 1);
+        put("  si no:");
+        block(scope, `${indent}    `, depth - 1, 1);
+      });
+      kinds.push(() => {
         const name = `v${names++}`;
         const at: Scope = below(2) ? [{ name: `v${names++}`, type: "entero", free: false }] : [];
         put(`por cada ${at.map(v => `${v.name}, `).join("")}${name} en ${typed("lista de entero", scope)}:`);
@@ -217,12 +229,14 @@ export function invent(seed: number): string {
   };
 
   for (let i = 0; i < 12; i++) {
-    const action: Action = { name: `a${i}`, takes: Array.from({ length: 1 + below(3) }, () => pick(TYPES)), gives: pick(TYPES), fails: below(3) === 0, cost: 0 };
+    const action: Action = { name: `a${i}`, takes: Array.from({ length: 1 + below(3) }, () => pick(TYPES)), gives: pick(TYPES), fails: below(3) === 0, cost: 0, short: below(3) === 0 };
     cost = 0;
     const scope: Scope = action.takes.map((type, j) => ({ name: `p${j}`, type, free: false }));
-    lines.push(`acción ${action.name}(${scope.map(v => `${v.name}: ${v.type}`).join(", ")}) devuelve ${action.gives}${action.fails ? " o falla" : ""}:`);
+    const last = action.takes.at(-1)!;
+    const usual = action.short ? ` = ${pick([literal(last), fixed.find(([, type]) => type === last)![0]])}` : "";
+    lines.push(`acción ${action.name}(${scope.map(v => `${v.name}: ${v.type}`).join(", ")}${usual}) devuelve ${action.gives}${action.fails ? " o falla" : ""}:`);
     attended = action.fails;
-    const own: Scope = [...scope];
+    const own: Scope = [...fixed.filter(() => below(3) === 0).map(([name, type]) => ({ name, type, free: false })), ...scope];
     for (let k = 0; k < 6; k++) statement(own, "  ", 2);
     if (action.fails) lines.push(`  si ${value("entero", own)} > ${below(6)}:`, `    fallar "falló ${action.name}: {${pick(own).name}}"`);
     lines.push(`  devolver ${value(action.gives, own)}`, "");
@@ -235,6 +249,7 @@ export function invent(seed: number): string {
     if (a.fails) lines.push("intentar:", `  mostrar "${a.name}: {${call}}"`, `si falla e${i}:`, `  mostrar e${i}`);
     else lines.push(`mostrar "${a.name}: {${call}}"`);
   });
+  lines.push(...fixed.map(([name, type, written]) => `fijo ${name}: ${type} = ${written}`));
   return lines.join("\n");
 }
 

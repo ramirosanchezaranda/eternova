@@ -22,6 +22,7 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 **Arreglado:**
 
 - Una acción que devolvía un tipo mal escrito daba dos errores.
+- Un valor por defecto puede ser una estructura con todos sus datos por defecto, como `caja: Caja = Caja()`, y no importa en qué orden estén escritas. Uno que nunca terminaría se avisa bien.
 - Un `usar` de algo que no está ahí daba un error más por cada vez que se usaba. Ahora da uno, y si está en otra parte de la biblioteca dice en cuál.
 - Un valor de otro tipo en una acción que acepta cualquier tipo daba dos o tres errores por la misma causa. Ahora da uno.
 - En un programa compilado, lo que se muestra antes de `esperar` se ve en el momento, aunque la salida vaya a un archivo o al registro de un servidor.

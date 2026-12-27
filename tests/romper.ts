@@ -5,11 +5,11 @@
  *   npm run romper -- 7 300      semilla 7, durante 300 segundos
  */
 import { readFileSync } from "node:fs";
-import { build, buildNative, format } from "../src/index.js";
+import { build, buildNative, format, review } from "../src/index.js";
 import { examples, from } from "./ayuda.js";
 
 const read = (file: string) => readFileSync(new URL(`../docs/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const all = ["especificacion.md", "manual.md"].flatMap(file => examples(read(file)));
+const all = ["especificacion.md", "manual.md", "aprender.md"].flatMap(file => examples(read(file)));
 const pieces = (source: string): string[] => source.match(/"(?:\\.|[^"\\])*"|[\p{L}_][\p{L}\p{Nd}_]*|\d+(?:\.\d+)?|\n *|\s+|[^]/gu) ?? [];
 
 let state = Number(process.argv[2] ?? Date.now() % 100_000) || 1;
@@ -40,7 +40,7 @@ while (Date.now() < until) {
   }
   const source = parts.join("");
   tried++;
-  for (const translate of [build, buildNative, format]) {
+  for (const translate of [build, buildNative, format, review]) {
     try {
       for (const { code, message, location: l } of translate(source, "principal.nova", from(files), { tests: true }).diagnostics) {
         const exists = l.line >= 1 && l.column >= 1 && (l.endLine > l.line || l.endColumn > l.column);

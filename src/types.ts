@@ -123,7 +123,7 @@ function breaks(body: Statement[]): boolean {
 }
 
 /** ¿Es "salir(1)", la de la biblioteca? */
-export const isExit = (s: Statement): boolean => s.kind === "Expression" && s.value.kind === "Call" && !s.value.callee && fold(s.value.name) === "salir";
+const isExit = (s: Statement): boolean => s.kind === "Expression" && s.value.kind === "Call" && !s.value.callee && fold(s.value.name) === "salir";
 
 /** ¿Este bloque termina siempre en "devolver", "fallar" o "salir", o no termina nunca? "jumps": también vale "cortar" o "seguir". */
 export function alwaysLeaves(body: Statement[], jumps = false): boolean {
@@ -163,9 +163,9 @@ export function storable(type: NovaType, find: (id: string) => UnionNode | Struc
 
 /**
  * El valor, si está escrito sin cuentas: es lo que puede ir como valor por defecto. Si no, undefined.
- * "find" da lo que tiene escrito un dato fijo, que queda en el lugar de su nombre.
+ * "find" da lo que tiene escrito un dato fijo, que queda en el lugar de su nombre, y "create", lo que crea un "A()".
  */
-export function written(e: Expression, find: (name: string) => Expression | undefined): Expression | undefined {
+export function written(e: Expression, find: (name: string) => Expression | undefined, create: (e: Expression) => Expression | undefined): Expression | undefined {
   const all = <T>(parts: T[], change: (part: T) => T | undefined): T[] | undefined => {
     const changed = parts.map(change);
     return changed.every(part => part !== undefined) ? changed as T[] : undefined;
@@ -173,25 +173,26 @@ export function written(e: Expression, find: (name: string) => Expression | unde
   switch (e.kind) {
     case "Literal": case "Nothing": return e;
     case "Name": return moved(find(e.name), e.location);
-    case "Field": return e.target.kind === "Name" && !find(e.target.name) ? e : undefined; // Estado.pendiente
+    case "Call": return create(e);
+    case "Field": return create(e) ?? (e.target.kind === "Name" && !find(e.target.name) ? e : undefined); // si no existe, al revisarlo se dice
     case "Unary": {
-      const operand = written(e.operand, find);
+      const operand = written(e.operand, find, create);
       return e.op === "-" && operand?.kind === "Literal" ? { ...e, operand } : undefined;
     }
     case "List": {
-      const items = all(e.items, item => written(item, find));
+      const items = all(e.items, item => written(item, find, create));
       return items && { ...e, items };
     }
     case "Dict": {
       const entries = all(e.entries, x => {
-        const [key, value] = [written(x.key, find), written(x.value, find)];
+        const [key, value] = [written(x.key, find, create), written(x.value, find, create)];
         return key && value && { key, value };
       });
       return entries && { ...e, entries };
     }
     case "Create": {
       const fields = all(e.fields, f => {
-        const value = written(f.value, find);
+        const value = written(f.value, find, create);
         return value && { ...f, value };
       });
       return fields && { ...e, fields };

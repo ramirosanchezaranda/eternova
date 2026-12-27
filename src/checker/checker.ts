@@ -140,6 +140,11 @@ class Checker {
       }
     }
     if (wrong.size) forget(body, wrong);
+    // Primero qué dice cada valor por defecto y recién después si está bien: uno puede crear una estructura que completa otro.
+    const fields = [...structs, ...unions.flatMap(u => u.options)].flatMap(s => s.fields);
+    for (const f of fields) this.settleDefault(f);
+    for (const { params } of actions) for (const p of params) this.settleDefault(p, params);
+    for (const f of fields) this.checkEnds(f);
     for (const struct of structs) this.checkStruct(struct);
     for (const union of unions) this.checkUnion(union);
 
@@ -157,7 +162,7 @@ class Checker {
         action.returns = { struct: web.structs.get("Respuesta")!.id };
       }
       action.id = this.unique(action.route ? "ruta" : action.name);
-      for (const p of action.params) this.checkDefault(p, action.params);
+      for (const p of action.params) this.checkDefault(p);
     }
     module.routes?.forEach((action, i) => this.here.actions.set(`_ruta${i}`, action));
 
@@ -333,29 +338,54 @@ class Checker {
     const own = this.module.ast.body.find((s): s is Statement & { kind: "Declare" } => s.kind === "Declare" && s.name === name);
     if (!own) return this.here.globals.names.get(name)?.written;
     if (own.mutable || open.includes(name)) return;
-    const value = written(own.value, other => this.fixed(other, [...open, name]));
+    const value = written(own.value, other => this.fixed(other, [...open, name]), e => this.creation(e));
     return value && own.type ? asStored(own.type, value) : value;
   }
 
   /** Un valor que tiene que estar escrito, con los datos fijos cambiados por lo que valen. */
   private settled(e: Expression, visible: (name: string) => boolean = () => true): Expression | undefined {
-    const value = written(e, name => visible(name) ? this.fixed(name) : undefined);
+    const value = written(e, name => visible(name) ? this.fixed(name) : undefined, e => this.creation(e));
     return value && unchecked(value);
   }
 
+  /** "Caja()", "Pago.tarjeta()" y "Pago.efectivo", que crean algo con todos sus valores por defecto. */
+  private creation(e: Expression): Expression | undefined {
+    const { location } = e;
+    if (e.kind === "Call" && !e.args.length) return this.here.structs.has(e.name) ? { kind: "Create", name: e.name, fields: [], location } : undefined;
+    const owner = e.kind === "Field" ? e.target : e.kind === "Call" && e.dotted && e.args.length === 1 ? e.args[0] : undefined;
+    if (owner?.kind !== "Name" || (e.kind !== "Field" && e.kind !== "Call")) return;
+    return this.here.unions.get(owner.name)?.options.some(o => o.name === e.name) ? { kind: "Create", name: owner.name, option: e.name, fields: [], location } : undefined;
+  }
+
   /** "others": los parámetros de la acción. Un nombre que también es el de uno de ellos no se sabe a cuál se refiere. */
-  private checkDefault(p: Parameter, others: Parameter[] = []): void {
-    const { name, type, default: given } = p;
-    if (!given) return;
+  private settleDefault(p: Parameter, others: Parameter[] = []): void {
+    if (!p.default) return;
+    const value = this.settled(p.default, used => !others.some(o => o.name === used));
+    if (value) p.default = value;
+    else this.refuseDefault(p, "el valor por defecto tiene que estar escrito ahí mismo", "puede ser un número, un texto sin llaves, verdadero, falso, nada, una opción, una estructura, una lista o un diccionario de esos valores, o un dato fijo que valga alguno");
+  }
+
+  private refuseDefault(p: Parameter, problem: string, help: string): void {
+    this.report("N209", problem, p.default!.location, help);
+    p.default!.type = "desconocido"; // que no dé otro error en cada lugar donde se usa
+  }
+
+  /** Una A con una lista de A que por defecto tiene otra A: para completarla hace falta completarla. */
+  private checkEnds(p: Parameter): void {
+    const endless = (value: Expression, open: Expression[]): boolean => value.type !== "desconocido" && (open.includes(value) || creations(value).some(e => {
+      const fields = e.option === undefined ? this.here.structs.get(e.name)?.fields : this.here.unions.get(e.name)?.options.find(o => o.name === e.option)?.fields;
+      return fields?.some(f => f.default && !e.fields.some(g => g.name === f.name) && endless(f.default, [...open, value]));
+    }));
+    if (p.default && endless(p.default, [])) this.refuseDefault(p, `el valor por defecto de "${p.name}" nunca terminaría`, "para completarlo hace falta otro igual: escribí ese dato adentro, o empezá con una lista vacía");
+  }
+
+  private checkDefault(p: Parameter): void {
+    const { name, type, default: value } = p;
+    if (!value || value.type === "desconocido") return;
     const before = this.diagnostics.length;
-    const value = this.settled(given, used => !others.some(o => o.name === used));
-    p.default = value ?? given;
-    if (!value) this.report("N209", "el valor por defecto tiene que estar escrito ahí mismo", given.location, 'puede ser un número, un texto sin llaves, verdadero, falso, nada, una opción, una estructura con todos sus campos, una lista o un diccionario de esos valores, o un dato fijo que valga alguno');
-    else {
-      this.assign(type, value, new Scope(), `"${name}" es de tipo ${typeName(type)}`);
-      if (value.kind === "Create" && involves(type, isVariable)) this.report("N209", `el valor por defecto de "${name}" depende de un tipo variable`, value.location, "sacalo, y completalo al crear cada una");
-    }
-    if (this.diagnostics.length > before) p.default.type = "desconocido"; // que no dé el mismo error en cada llamada
+    this.assign(type, value, new Scope(), `"${name}" es de tipo ${typeName(type)}`);
+    if (this.diagnostics.length > before) value.type = "desconocido";
+    else if (value.kind === "Create" && involves(type, isVariable)) this.refuseDefault(p, `el valor por defecto de "${name}" depende de un tipo variable`, "sacalo, y completalo al crear cada una");
   }
 
   private contains(from: string, wanted: string, seen = new Set<string>()): boolean {
@@ -415,9 +445,9 @@ class Checker {
           this.files.add(s.saved.path);
         }
         const global = scope === this.here.globals;
-        const written = global ? this.fixed(s.name) : undefined;
-        s.written = !!written;
-        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name), written }, s.location);
+        const fixed = global ? this.fixed(s.name) : undefined;
+        s.written = !!fixed;
+        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name), written: fixed }, s.location);
         break;
       }
       case "Change": {
@@ -549,7 +579,7 @@ class Checker {
         const option = union?.options.find(o => o.name === name);
         wrong ||= !option;
         if (union && !option) this.report("N307", `"${union.name}" no tiene la opción "${name}"`, location, suggest(name, union.options.map(o => o.name)) ?? `sus opciones son: ${union.options.map(o => o.name).join(", ")}`);
-        else if (!union && type !== "desconocido") this.report("N303", `acá va un valor de tipo ${typeName(type)}`, location, 'un caso lleva el valor escrito tal cual, como "lunes" o 3; para todo lo demás va "si no:" al final');
+        else if (!union && type !== "desconocido") this.report("N303", `acá va un valor de tipo ${typeName(type)}`, location, 'un caso lleva un valor escrito, como "lunes" o 3, o un dato fijo que lo tenga; para todo lo demás va "si no:" al final');
         else once(name, `"${name}"`, location);
         for (const b of c.binds) {
           const field = option?.fields.find(f => f.name === b.field);
@@ -1406,8 +1436,9 @@ class Checker {
   }
 
   private report(code: string, message: string, location: SourceLocation, help?: string): void {
-    // Lo copiado de un dato fijo tiene toda la misma ubicación: con dos partes mal, el error es uno.
-    if (this.diagnostics.some(d => d.location === location && d.code === code && d.message === message)) return;
+    // Un valor por defecto se copia en cada lugar donde se usa: si está mal, el error es uno.
+    const { file, line, column } = location;
+    if (this.diagnostics.some(d => d.code === code && d.message === message && d.location.line === line && d.location.column === column && d.location.file === file)) return;
     this.diagnostics.push({ code, message, location, help: (code === "N310" ? this.refused.get(location) : undefined) ?? help });
   }
 }
@@ -1461,6 +1492,13 @@ function forget(node: unknown, wrong: ReadonlySet<unknown>): void {
     if (wrong.has(child)) (node as Record<string, unknown>)[key] = "desconocido";
     else forget(child, wrong);
   }
+}
+
+/** Lo que crea un valor escrito, con lo que tiene adentro. */
+function creations(node: unknown): (Expression & { kind: "Create" })[] {
+  if (typeof node !== "object" || node === null) return [];
+  const inner = Object.values(node).flatMap(creations);
+  return (node as Expression).kind === "Create" ? [node as Expression & { kind: "Create" }, ...inner] : inner;
 }
 
 /** Cambia un nodo por otro en el mismo lugar del árbol: recién acá se sabe qué era. */

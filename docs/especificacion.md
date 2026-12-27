@@ -466,7 +466,7 @@ mostrar "a" < 1
 
 Un parámetro o un campo puede tener un valor por defecto. Quien no lo escribe recibe ese.
 
-- El valor es uno escrito ahí mismo: número, texto sin llaves, `verdadero`, `falso`, `nada`, una estructura o una opción creada con esos valores, o listas y diccionarios de ellos. Otra cosa da N209.
+- El valor es uno escrito ahí mismo: número, texto sin llaves, `verdadero`, `falso`, `nada`, una estructura o una opción creada con esos valores, o listas y diccionarios de ellos. Otra cosa da N209. También uno que nunca terminaría, porque para completarlo hace falta otro igual.
 - **También sirve un dato `fijo` del nivel principal que valga algo así**, de ese archivo o de otro: `puerto: entero = PUERTO`. Lo mismo en los casos de `según` ([2.1](#21-opciones)) y en con qué empieza una prueba ([5.1](#51-pruebas)).
 - Los parámetros con valor por defecto van al final. Si no, N209.
 - En las estructuras puede ir en cualquier campo.
@@ -552,6 +552,39 @@ acción ver():
   mostrar total
 ver()
 fijo total = 2 + 3
+```
+
+```nova
+estructura Dibujo:
+  marco: Marco = Marco()
+  fondo: Color = Color.de(nombre: BLANCO)
+
+estructura Marco:
+  ancho: entero = FINO
+  color: Color = Color.de()
+
+opciones Color:
+  ninguno
+  de(nombre: texto = "negro")
+
+fijo FINO = 1
+fijo BLANCO = "blanco"
+
+acción describir(d: Dibujo = Dibujo()) devuelve texto:
+  devolver "{d.marco} sobre {d.fondo}"
+
+mostrar describir()
+```
+
+```salida
+Marco(ancho: 1, color: de(nombre: "negro")) sobre de(nombre: "blanco")
+```
+
+```nova error N209
+estructura Persona:
+  nombre: texto
+  hijos: lista de Persona = [Persona(nombre: "?")]
+mostrar Persona(nombre: "Ana")
 ```
 
 ```nova error N209

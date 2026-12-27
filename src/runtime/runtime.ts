@@ -213,13 +213,13 @@ function equal(a: Value, b: Value): boolean {
   return x.$option === y.$option && x.$fields.every(f => equal(x[`f_${f}`] as Value, y[`f_${f}`] as Value));
 }
 
-export function toInteger(text: string): number | undefined {
+function toInteger(text: string): number | undefined {
   const value = /^\s*-?\d+\s*$/.test(text) ? Number(text) : NaN;
   return Number.isSafeInteger(value) ? value : undefined;
 }
 
 /** Acepta coma o punto decimal. "1.500" se rechaza: puede ser mil quinientos o uno y medio. */
-export function toDecimal(text: string): number | undefined {
+function toDecimal(text: string): number | undefined {
   const clean = text.trim();
   if (!/^-?\d+([.,]\d+)?$/.test(clean) || /^-?[1-9]\d{0,2}\.\d{3}$/.test(clean)) return undefined;
   const value = Number(clean.replace(",", "."));

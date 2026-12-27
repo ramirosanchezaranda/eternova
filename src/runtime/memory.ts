@@ -1,10 +1,28 @@
-import { FileProblem, type Files } from "./runtime.js";
+import { FileProblem, type Files, type Host } from "./runtime.js";
+
+/** Lo que tiene un archivo: un texto o, si no lo es, sus bytes. */
+type Content = string | Uint8Array<ArrayBuffer>;
+const toBytes = (content: Content): Uint8Array<ArrayBuffer> => typeof content === "string" ? new TextEncoder().encode(content) : content;
+function toContent(bytes: Uint8Array): Content {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+  } catch {
+    return bytes.slice();
+  }
+}
+
+export interface MemoryFiles extends Files {
+  /** Los de texto que quedaron en la carpeta del programa. */
+  all(): Record<string, string>;
+  bytes(path: string): Uint8Array<ArrayBuffer>;
+  temporary: NonNullable<Host["temporary"]>;
+}
 
 /** Archivos de mentira: viven en memoria y fallan con los mismos motivos que los de verdad. Empiezan con los de "initial". */
-export function memoryFiles(initial: Record<string, string> = {}): Files & { all(): Record<string, string> } {
+export function memoryFiles(initial: Record<string, string> = {}): MemoryFiles {
   // null es una carpeta. El programa se ejecuta en "/casa": así también existe una carpeta de arriba.
-  const all = new Map<string, string | null>([["", null], ["/casa", null]]);
-  let changes = 0;
+  const all = new Map<string, Content | null>([["", null], ["/casa", null], ["/tmp", null]]);
+  let [changes, arrivals] = [0, 0];
   const times = new Map<string, number>();
 
   /** La ubicación completa, o el motivo por el que no se puede llegar. La última parte puede no existir. */
@@ -58,11 +76,27 @@ export function memoryFiles(initial: Record<string, string> = {}): Files & { all
     return place;
   };
 
-  const files: ReturnType<typeof memoryFiles> = {
-    all: () => Object.fromEntries([...all].flatMap(([path, text]) => text !== null && path.startsWith("/casa/") ? [[path.slice("/casa/".length), text]] : [])),
-    read: path => all.get(file(path))!,
+  const files: MemoryFiles = {
+    all: () => Object.fromEntries([...all].flatMap(([path, content]) => typeof content === "string" && path.startsWith("/casa/") ? [[path.slice("/casa/".length), content]] : [])),
+    bytes: path => toBytes(all.get(file(path))!),
+    temporary(contents) {
+      const folder = `/tmp/eternova-${++arrivals}`;
+      const paths = contents.map((_, i) => `${folder}/${i}`);
+      all.set(folder, null);
+      contents.forEach((content, i) => all.set(paths[i], toContent(content)));
+      return { paths, discard() { for (const path of [folder, ...paths]) all.delete(path); } };
+    },
+    read(path) {
+      const content = all.get(file(path))!;
+      if (typeof content !== "string") throw new FileProblem("no es texto", path);
+      return content;
+    },
     write(path, text) { all.set(target(path), text); },
-    append(path, text) { const place = direct(path); all.set(place, (all.get(place) ?? "") + text); },
+    append(path, text) {
+      const place = direct(path);
+      const before = all.get(place) ?? "";
+      all.set(place, typeof before === "string" ? before + text : toContent(Uint8Array.of(...before, ...toBytes(text))));
+    },
     copy(from, to) { const content = all.get(file(from))!; all.set(target(to), content); },
     move(from, to) {
       const source = file(from);
@@ -79,7 +113,7 @@ export function memoryFiles(initial: Record<string, string> = {}): Files & { all
       return [...all.keys()].filter(p => p.startsWith(start) && p.length > start.length && !p.slice(start.length).includes("/")).map(p => p.slice(start.length));
     },
     makeFolder(path) {
-      if (typeof inspect(path)?.content === "string") throw new FileProblem("no es carpeta", path);
+      if (inspect(path)?.content != null) throw new FileProblem("no es carpeta", path);
       const parts = path.split("/");
       for (let i = 1; i <= parts.length; i++) {
         const part = parts.slice(0, i).join("/");
@@ -96,7 +130,7 @@ export function memoryFiles(initial: Record<string, string> = {}): Files & { all
       all.delete(place);
     },
     real: path => inspect(path)?.place,
-    mark: path => { const place = file(path); return `${new TextEncoder().encode(all.get(place)!).length}-${times.get(place) ?? 0}`; }
+    mark: path => { const place = file(path); return `${toBytes(all.get(place)!).length}-${times.get(place) ?? 0}`; }
   };
   for (const [path, text] of Object.entries(initial)) {
     if (path.includes("/")) files.makeFolder(path.slice(0, path.lastIndexOf("/")));

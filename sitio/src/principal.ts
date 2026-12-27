@@ -6,7 +6,7 @@ import { format } from "../../src/index.js";
 import { createEditor } from "./editor.js";
 import { EXAMPLES } from "./ejemplos.js";
 import type { FromWorker, ToWorker } from "./trabajador.js";
-import { Browser, pathOf, type Answer, type Notice, type Visit } from "./visitas.js";
+import { Browser, pathOf, type Answer, type Notice, type Sent, type Visit } from "./visitas.js";
 
 /** El código del trabajador entero: lo pone sitio/armar.ts. Así la página anda también abierta como archivo. */
 declare const WORKER: string;
@@ -319,8 +319,8 @@ function visitSite(port: number): void {
   void go("GET", "/");
 }
 
-async function go(method: string, target: string, body?: string): Promise<void> {
-  const { target: place, page } = await browser!.open(method, target, body);
+async function go(method: string, target: string, sent?: Sent): Promise<void> {
+  const { target: place, page } = await browser!.open(method, target, sent);
   path.value = place;
   frame.srcdoc = page;
   say("La web está prendida.");
@@ -340,7 +340,7 @@ addEventListener("message", async ({ source, data }) => {
     return;
   }
   const target = pathOf(notice.url);
-  if (target !== undefined) await go(notice.method, target, notice.body);
+  if (target !== undefined) await go(notice.method, target, notice.sent);
   else say(`Ese enlace lleva a otra web: ${notice.url}`);
 });
 

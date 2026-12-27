@@ -880,17 +880,29 @@ acción con_formato(n: decimal, decimales: entero) devuelve texto:
 `,
 
   pruebas: String.raw`
-usar Cookie, Respuesta de "web"
+usar letra_de de "textos"
+usar alguno, convertir, todos, valores de "listas"
+usar Cookie, Respuesta, _tipo_de de "web"
 
 # Le hace un pedido al programa, sin pasar por la red. Las cookies no se recuerdan de una visita a otra.
-acción visitar(ruta: texto, formulario: diccionario de texto a texto = {}, cookies: diccionario de texto a texto = {}, cabeceras: diccionario de texto a texto = {}, cuerpo: texto = "") devuelve Respuesta:
+# "archivos" dice, de cada campo, la ubicación del archivo que manda.
+acción visitar(ruta: texto, formulario: diccionario de texto a texto = {}, cookies: diccionario de texto a texto = {}, cabeceras: diccionario de texto a texto = {}, cuerpo: texto = "", archivos: diccionario de texto a texto = {}) devuelve Respuesta:
   requiere contiene(ruta, " /")
+  requiere valores(archivos).todos(con a: existe(a) y no es_carpeta(a))
   fijo corte = posición(ruta, " ") si falta 0
   dato todas = {"Host": "localhost"}
   dato contenido = cuerpo
   si cuerpo != "":
     cambiar todas["Content-Type"] a "application/json" si empieza_con(cuerpo, "\{") o empieza_con(cuerpo, "[") si no "text/plain"
-  si largo(formulario) > 0:
+  si largo(archivos) > 0:
+    # Lo que separa las partes no puede aparecer en ninguna.
+    fijo contenidos = valores(formulario) + valores(archivos).convertir(con a: leer_archivo(a) si falla "")
+    dato límite = "eterNova"
+    mientras contenidos.alguno(con t: contiene(t, límite)):
+      cambiar límite a límite + "x"
+    cambiar todas["Content-Type"] a "multipart/form-data; boundary={límite}"
+    cambiar contenido a _en_partes(formulario, archivos, límite)
+  si no si largo(formulario) > 0:
     cambiar todas["Content-Type"] a "application/x-www-form-urlencoded"
     cambiar contenido a unir(_pares(formulario), "&")
   si largo(cookies) > 0:
@@ -919,6 +931,20 @@ acción visitar(ruta: texto, formulario: diccionario de texto a texto = {}, cook
       si no:
         cambiar r.cabeceras[partes[i]] a valor
   devolver r
+
+# Un formulario con archivos, como lo escribe un navegador.
+acción _en_partes(formulario: diccionario de texto a texto, archivos: diccionario de texto a texto, límite: texto) devuelve texto:
+  fijo fin = "{letra_de(13) si falla ""}\n"
+  dato r = ""
+  por cada campo, valor en formulario:
+    cambiar r a r + "--{límite}{fin}Content-Disposition: form-data; name=\"{_en_cabecera(campo)}\"{fin}{fin}{valor}{fin}"
+  por cada campo, dónde en archivos:
+    fijo nombre = separar(dónde, "/")[largo(separar(dónde, "/")) - 1]
+    cambiar r a r + "--{límite}{fin}Content-Disposition: form-data; name=\"{_en_cabecera(campo)}\"; filename=\"{_en_cabecera(nombre)}\"{fin}Content-Type: {separar(_tipo_de(nombre), ";")[0]}{fin}{fin}{leer_archivo(dónde) si falla ""}{fin}"
+  devolver r + "--{límite}--{fin}"
+
+acción _en_cabecera(t: texto) devuelve texto:
+  devolver reemplazar(reemplazar(reemplazar(t, "\"", "%22"), letra_de(13) si falla "", "%0D"), "\n", "%0A")
 
 acción _pares(datos: diccionario de texto a texto) devuelve lista de texto:
   dato r: lista de texto = []

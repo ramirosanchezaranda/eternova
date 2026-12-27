@@ -2525,7 +2525,7 @@ Más detalle: eternova explicar N503
 4 pruebas: 2 bien, 2 mal
 ```
 
-`usar visitar de "pruebas"` le hace un pedido al programa sin pasar por la red: `visitar(ruta, formulario = {}, cookies = {}, cabeceras = {}, cuerpo = "")`. Devuelve una `Respuesta`. Las cookies no se recuerdan de una visita a otra: se pasan.
+`usar visitar de "pruebas"` le hace un pedido al programa sin pasar por la red: `visitar(ruta, formulario = {}, cookies = {}, cabeceras = {}, cuerpo = "", archivos = {})`. Devuelve una `Respuesta`. Las cookies no se recuerdan de una visita a otra: se pasan. `archivos` dice qué archivo manda cada campo: `{"foto": "gato.txt"}`, que tiene que existir en esa prueba.
 
 ```nova probar
 usar visitar de "pruebas"
@@ -2811,6 +2811,8 @@ Son la prueba de que alcanza para cosas de verdad. Cada uno va en su carpeta de 
 - El resumen da el total del día, cuánto entró por cada medio de pago (`opciones`) y los tres más vendidos.
 
 ### 7.2 Tareas con cuenta
+
+✓ Hecho
 
 `examples/tareas`, una web. Cada uno crea su cuenta, entra y maneja sus tareas.
 

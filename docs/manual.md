@@ -1524,7 +1524,7 @@ principal.nova
 2 pruebas: 2 bien
 ```
 
-Después de la ruta van, en este orden y si hacen falta, el formulario, las cookies, las cabeceras y el cuerpo. Para mandar un JSON: `visitar("POST /productos", {}, {}, {}, a_json(nuevo))`. Devuelve la misma `Respuesta` que recibiría el navegador, con sus cookies. No se recuerdan de una visita a la otra: hay que pasarlas, como en `examples/login`.
+Después de la ruta van, en este orden y si hacen falta, el formulario, las cookies, las cabeceras y el cuerpo. Para mandar un JSON: `visitar("POST /productos", {}, {}, {}, a_json(nuevo))`. Al final pueden ir archivos, que la prueba crea antes con `escribir_archivo`: `{"foto": "gato.txt"}`. Devuelve la misma `Respuesta` que recibiría el navegador, con sus cookies. No se recuerdan de una visita a la otra: hay que pasarlas, como en `examples/login`.
 
 ## 20. Guardar datos
 

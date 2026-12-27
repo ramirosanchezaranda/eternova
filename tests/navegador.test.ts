@@ -116,13 +116,15 @@ describe("en el navegador", () => {
     expect(visit("GET", "/").body).toBe("<b>4</b>");
     expect(visit("GET", "/nada").status).toBe(404);
   });
-  it("también manda archivos, pero no puede recibirlos", () => {
-    const { server, content, problems } = play(program('usar escribir_archivo, crear_carpeta de "archivos"', "intentar:", '  crear_carpeta("publico")', '  escribir_archivo("publico/a.css", "a \\{ color: red }")', "si falla motivo:", "  mostrar motivo", 'publicar "publico"', 'atender "POST /" con pedido:', '  devolver html "{largo(pedido.archivos)}"', "escuchar 3000"));
-    const ask = (method: string, target: string, type = "", body = "") => server!.handle({ method, target, headers: [["host", "a"], ["content-type", type]], body: new TextEncoder().encode(body), ip: "" })!;
-    expect(content(ask("GET", "/a.css"))).toBe("a { color: red }");
+  it("también manda y recibe archivos", () => {
+    const { server, content, problems } = play(program('usar escribir_archivo, crear_carpeta de "archivos"', "intentar:", '  crear_carpeta("publico")', '  escribir_archivo("publico/a.css", "a \\{ color: red }")', "si falla motivo:", "  mostrar motivo", 'publicar "publico"', 'usar archivo_de, guardar_subido, enviar_archivo, responder de "web"', 'atender "POST /" con pedido:', '  fijo foto = archivo_de(pedido, "f")', "  si no hay foto:", '    devolver html "nada"', "  intentar:", '    guardar_subido(foto, "foto.png")', '    devolver html "{foto.nombre}: {foto.tamaño}"', "  si falla motivo:", '    devolver html "{motivo}"', 'atender "GET /foto":', '  devolver enviar_archivo("foto.png") si falla responder(404, html "")', "escuchar 3000").split("\n").sort((a, b) => Number(b.startsWith("usar")) - Number(a.startsWith("usar"))).join("\n"));
+    const ask = (method: string, target: string, type = "", body: Uint8Array = new Uint8Array()) => server!.handle({ method, target, headers: [["host", "a"], ["content-type", type]], body, ip: "" })!;
+    expect(content(ask("GET", "/a.css"))).toEqual(new TextEncoder().encode("a { color: red }"));
     expect(content(ask("GET", "/nada"))).toContain("no existe");
-    expect(ask("POST", "/", "multipart/form-data; boundary=X", '--X\r\nContent-Disposition: form-data; name="f"; filename="a.txt"\r\n\r\nhola\r\n--X--').status).toBe(500);
-    expect(problems.map(p => [p.code, p.message])).toEqual([["N406", "acá no se pueden recibir archivos"]]);
+    const [before, after] = ['--X\r\nContent-Disposition: form-data; name="f"; filename="a.png"\r\n\r\n', "\r\n--X--"].map(text => new TextEncoder().encode(text));
+    expect(ask("POST", "/", "multipart/form-data; boundary=X", Uint8Array.of(...before, 0, 255, 13, ...after)).body).toBe("a.png: 3");
+    expect(content(ask("GET", "/foto"))).toEqual(Uint8Array.of(0, 255, 13));
+    expect(problems).toEqual([]);
   });
   it("una pregunta adentro de una ruta no tiene quién la conteste", () => {
     const { server } = play(program('atender "GET /":', '  devolver html "{preguntar("a")}"', "escuchar 3000"));

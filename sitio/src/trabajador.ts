@@ -51,7 +51,7 @@ addEventListener("message", ({ data }: MessageEvent<ToWorker>) => {
   } else {
     const { method, target, headers, body } = data.visit;
     const known = outcome.problems.length;
-    const reply = outcome.server!.handle({ method, target, headers, body: new TextEncoder().encode(body), ip: "127.0.0.1" });
+    const reply = outcome.server!.handle({ method, target, headers, body: typeof body === "string" ? new TextEncoder().encode(body) : body, ip: "127.0.0.1" });
     flush();
     // Sin respuesta: el programa terminó con "salir".
     const answer = reply ? { status: reply.status, headers: reply.headers, body: outcome.content(reply) } : { status: 503, headers: [], body: "El programa terminó." };

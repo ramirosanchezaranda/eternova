@@ -38,8 +38,8 @@ export interface Outcome {
   stopped?: boolean;
   /** Cómo quedaron los archivos. */
   files: Record<string, string>;
-  /** Lo que manda una respuesta, esté escrito en ella o en un archivo. */
-  content(reply: Reply): string;
+  /** Lo que manda una respuesta, esté escrito en ella o en un archivo. Si no es un texto, sus bytes. */
+  content(reply: Reply): string | Uint8Array<ArrayBuffer>;
 }
 
 /** Corta el programa desde adentro. No es una falla: ningún "si falla" la atiende. */
@@ -88,14 +88,14 @@ function clockOf({ clock, time }: Session): () => number {
 export function runInBrowser(source: string, session: Session, print: (line: string, fresh: boolean) => void): Outcome {
   const { program, diagnostics, sources } = build(source, "programa.nova");
   const files = memoryFiles(session.files);
-  const outcome: Outcome = { problems: diagnostics, sources, get files() { return files.all(); }, content: ({ file, body }) => file ? files.read(file.path) : body };
+  const outcome: Outcome = { problems: diagnostics, sources, get files() { return files.all(); }, content: ({ file, body }) => file ? files.bytes(file.path).subarray(file.from, file.from + file.count) : body };
   if (!program) return outcome;
   const { answers } = session;
   let [asked, lines, running] = [0, 0, true];
   const isFresh = () => asked === answers.length;
   try {
     program.run({
-      files, args: [], random: randomFrom(session.seed), now: clockOf(session),
+      files, temporary: files.temporary, args: [], random: randomFrom(session.seed), now: clockOf(session),
       wait(milliseconds) { if (isFresh()) session.wait(milliseconds); },
       print(line) {
         if (++lines > MAX_LINES) throw new Pause();

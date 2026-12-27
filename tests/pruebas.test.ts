@@ -143,6 +143,30 @@ describe("archivos de mentira", () => {
     const real = inFolder(() => all(nodeHost(() => {}).files!));
     expect(plain(all(memoryFiles()))).toEqual(plain(real));
   });
+  it("guardan cualquier contenido, y los que llegan a una web duran lo que el pedido", () => {
+    const files = memoryFiles({ "a.txt": "ñ" });
+    const { paths, discard } = files.temporary([Uint8Array.of(0, 255, 13), new TextEncoder().encode("hola")]);
+    files.copy(paths[0], "foto.png");
+    files.copy(paths[1], "nota.txt");
+    discard();
+    expect(paths.map(files.exists)).toEqual([false, false]);
+    expect(attempt(() => files.read("foto.png"))).toBe("no es texto");
+    expect([...files.bytes("foto.png")]).toEqual([0, 255, 13]);
+    expect(files.read("nota.txt")).toBe("hola");
+    files.append("foto.png", "a");
+    files.move("foto.png", "otra.png");
+    expect([...files.bytes("otra.png")]).toEqual([0, 255, 13, 97]);
+    expect(files.mark("otra.png")).toMatch(/^4-/);
+    expect(files.all()).toEqual({ "a.txt": "ñ", "nota.txt": "hola" });
+  });
+  it("una prueba puede mandar archivos", () => {
+    const site = ['usar archivo_de, guardar_subido de "web"', 'usar visitar de "pruebas"', 'usar escribir_archivo, leer_archivo de "archivos"', 'atender "POST /" con pedido:', '  fijo foto = archivo_de(pedido, "fo\\"to")', "  si no hay foto:", '    devolver html "no llegó"', "  intentar:", '    guardar_subido(foto, "a.txt")', '    fijo dice = leer_archivo("a.txt")', '    devolver html "{foto.nombre} {foto.tipo} {foto.tamaño}: {dice} {pedido.formulario["a b"] si falta "?"}"', "  si falla motivo:", '    devolver html "{motivo}"', "escuchar 3000"];
+    const test = (...lines: string[]) => runTests(program(...site, 'prueba "a":', ...lines.map(l => `  ${l}`)), "p.nova").results.map(r => r.problem ? `${r.problem.code} ${r.problem.message}` : "bien");
+    expect(test('escribir_archivo("fotos ñ.txt", "miau\\n--")', 'comprobar visitar("POST /", {"a b": "1\\n2"}, {}, {}, "", {"fo\\"to": "fotos ñ.txt"}).cuerpo == "fotos ñ.txt text/plain 7: miau\\n-- 1\\n2"')).toEqual(["bien"]);
+    expect(test('escribir_archivo("a", "--eterNova\\neterNovax")', 'comprobar visitar("POST /", {"a b": "eterNovaxx"}, {}, {}, "", {"fo\\"to": "a"}).cuerpo == "a application/octet-stream 20: --eterNova\\neterNovax eterNovaxx"')).toEqual(["bien"]);
+    expect(test('comprobar visitar("POST /", {"a": "b"}).cuerpo == "no llegó"')).toEqual(["bien"]);
+    expect(test('visitar("POST /", {}, {}, {}, "", {"foto": "no-está.txt"})')).toEqual([expect.stringMatching(/^N501 "visitar" requiere/)]);
+  });
   it("los ejemplos de archivos y de datos guardados dan lo mismo", () => {
     const host = nodeHost(() => {});
     for (const { id, examples } of sections()) {

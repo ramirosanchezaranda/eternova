@@ -14,8 +14,9 @@ export interface TestReport {
 
 /** Donde se ejecuta cada prueba: nada de lo que haga el programa llega afuera. */
 export function testHost(scrypt?: Host["scrypt"]): Host {
+  const files = memoryFiles();
   return {
-    testing: true, files: memoryFiles(), args: [], scrypt,
+    testing: true, files, temporary: files.temporary, args: [], scrypt,
     print() {}, wait() {}, exit() {}, serve() {},
     curl: () => ({ problem: "7" }) // no se pudo conectar
   };

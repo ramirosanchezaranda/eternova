@@ -5,6 +5,7 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 ## 1.0.0 · sin publicar
 
 - **`por cada i, producto en productos:`** da la posición, desde 0, y el elemento. Con listas y con textos.
+- **Lo que ya se comprobó no se comprueba de nuevo.** Después de `si no hay p:` con un `devolver`, `p` se usa como un valor común. También en `si hay p y p.stock > 3:`.
 - **`con nada: 1`**, para una acción corta que no recibe nada.
 - En `"listas"`: `buscar_posición`, `insertar`, `claves` y `valores`. En `"textos"`: `completar_al_final`. En `"fechas"`: `hora_a_texto`. En `"archivos"`: `mover_archivo`, `es_carpeta` y `borrar_carpeta`.
 - Más ayuda para quien viene de otro lenguaje: `keys`, `findIndex`, `padEnd`, `readFileSync`, `fetch`, `sleep` y otras cincuenta dicen cómo se llaman acá.

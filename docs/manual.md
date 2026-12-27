@@ -997,7 +997,32 @@ Tiene 30
 - `si hay edad = ...:` entra solo si hay valor, y adentro `edad` ya es un entero común.
 - `si hay x:` hace lo mismo con un dato que ya existe.
 - `... si falta 0` da un reemplazo.
-- `hay x` es una condición: `si no hay x:`.
+- `hay x` es una condición, y se puede combinar con otras: `si hay x y x > 3:`.
+
+**Lo que ya se comprobó no se comprueba de nuevo.** Si en el caso contrario la acción termina, de ahí en adelante el valor está. Así, lo que puede salir mal se resuelve primero, y el resto queda sin meterse cada vez más adentro:
+
+```nova
+acción saludo(nombres: diccionario de entero a texto, número: entero) devuelve texto:
+  fijo nombre = nombres[número]
+  si no hay nombre:
+    devolver "No hay nadie con el {número}"
+  si largo(nombre) > 8:
+    devolver "Hola"
+  devolver "Hola, {nombre}"
+
+fijo socios = {1: "Ana", 2: "Maximiliano"}
+mostrar saludo(socios, 1)
+mostrar saludo(socios, 2)
+mostrar saludo(socios, 3)
+```
+
+```salida
+Hola, Ana
+Hola
+No hay nadie con el 3
+```
+
+Terminan `devolver`, `fallar`, `salir` y, en un bucle, `cortar` y `seguir`. Un dato del nivel principal que cambia adentro de una acción no se da por comprobado, porque puede cambiar entre medio: se guarda antes en un `fijo`.
 
 En la biblioteca, lo que puede no encontrar nada devuelve un opcional:
 
@@ -2438,6 +2463,7 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `null` | `nada` |
 | `string \| null` | `opcional texto` |
 | `x ?? 0` | `x si falta 0` |
+| `if (!x) return` | `si no hay x: / devolver`. Después, `x` ya está |
 | `if (x !== null)` | `si hay x:` |
 | `try / catch (e)` | `intentar: / si falla e:` |
 | `throw new Error("...")` | `fallar "..."` |

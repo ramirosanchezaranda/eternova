@@ -18,7 +18,8 @@ export type BinaryOp =
   | "==" | "!=" | ">" | "<" | ">=" | "<="
   | "y" | "o";
 
-export interface NameExpr extends Base { kind: "Name"; name: string }
+/** "known" lo completa el revisor: es opcional, pero en ese punto ya se comprobó que hay un valor. */
+export interface NameExpr extends Base { kind: "Name"; name: string; known?: boolean }
 /** "callee" lo completa el revisor: el identificador de la acción. Sin él, es una acción incluida en el lenguaje. */
 export interface CallExpr extends Base { kind: "Call"; name: string; callee?: string; /** Qué es cada tipo variable en esta llamada. */ bound?: Record<string, NovaType>; args: Expression[]; /** Escrita con punto: valor.acción() */ dotted?: boolean }
 
@@ -46,7 +47,7 @@ export type Expression = { type?: NovaType; as?: NovaType } & (
   | (Base & { kind: "Unary"; op: "-" | "no" | "hay"; operand: Expression })
   | (Base & { kind: "Binary"; op: BinaryOp; left: Expression; right: Expression })
   | (Base & { kind: "Index"; target: Expression; index: Expression })
-  | (Base & { kind: "Field"; target: Expression; name: string })
+  | (Base & { kind: "Field"; target: Expression; name: string; known?: boolean })
   | (Base & { kind: "Create"; name: string; option?: string; fields: FieldValue[] })
   | (Base & { kind: "Is"; value: Expression; option: string })
   | (Base & { kind: "Lambda"; params: { name: string; location: SourceLocation }[]; body: Expression })

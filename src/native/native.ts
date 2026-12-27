@@ -284,7 +284,7 @@ class NativeCompiler {
         // Un dato local muere al volver: se entrega en vez de copiarse.
         const variable = s.value.kind === "Name" ? scope.find(s.value.name) : undefined;
         const moved = variable?.movable && !this.action!.ensures.length;
-        this.out.push(`break 'b ${moved ? this.coerce(variable.code, s.value) : this.value(s.value, scope)};`);
+        this.out.push(`break 'b ${moved ? this.coerce(this.taken(variable.code, s.value), s.value) : this.value(s.value, scope)};`);
         return;
       }
       case "Fail": this.out.push(`{ let x = ${this.value(s.value, scope)}; ${this.handlers.at(-1)}; }`); return;
@@ -418,14 +418,15 @@ class NativeCompiler {
   }
 
   private modify(s: Statement & { kind: "Change" | "Append" | "Remove" }, scope: Scope): void {
-    const { root, steps } = pathOf(s.target);
+    const { root, rootNode, steps } = pathOf(s.target);
     const variable = scope.find(root);
+    const sure = (e: Expression) => (e.kind === "Name" || e.kind === "Field") && e.known ? "let p = some_mut(p);" : "";
     const check = (this.inAction && variable.ready ? `ready(${variable.ready}, ${quote(root)}, ${this.at(s.target.location)});` : "")
       + (variable.changed ? `${variable.changed} = true;` : "");
 
     // cambiar x a x + y
     if (s.kind === "Change" && !steps.length && s.value.kind === "Binary" && (s.value.type === "texto" || s.value.type === "html")
-      && s.value.left.kind === "Name" && s.value.left.name === root && !hasCall(s.value.right)) {
+      && s.value.left.kind === "Name" && s.value.left.name === root && !s.value.left.known && !hasCall(s.value.right)) {
       this.out.push(`{ ${check} let x = ${this.value(s.value.right, scope)}; grow(&mut ${variable.code}, &x, ${this.at(s.value.location)}); }`);
       return;
     }
@@ -440,12 +441,12 @@ class NativeCompiler {
       this.out.push(`${variable.code} = x;`, "}");
       return;
     }
-    this.out.push(`let p = &mut ${variable.code};`);
+    this.out.push(`let p = &mut ${variable.code};${sure(rootNode)}`);
     steps.forEach((step, i) => {
       const last = i === steps.length - 1 && s.kind !== "Append";
       if (step.kind === "Field") {
         const field = `p.${this.id("f", step.name)}`;
-        this.out.push(last ? `${field} = x;` : `let p = &mut ${field};`);
+        this.out.push(last ? `${field} = x;` : `let p = &mut ${field};${sure(step)}`);
         return;
       }
       const l = this.at(step.index.location);
@@ -475,13 +476,19 @@ class NativeCompiler {
     return wrap ? `Some(${code})` : code;
   }
 
+  /** Un dato local que se entrega en vez de copiarse. */
+  private taken(code: string, e: Expression): string {
+    return e.kind === "Name" && e.known ? `${code}.unwrap()` : code;
+  }
+
   private ref(e: Expression, scope: Scope): string {
     if (this.coerce("", e) !== "") return `(&(${this.value(e, scope)}))`;
+    const sure = (ref: string) => (e as { known?: boolean }).known ? `some(${ref})` : ref;
     if (e.kind === "Name") {
       const { code, ready } = scope.find(e.name);
-      return this.inAction && ready ? `({ ready(${ready}, ${quote(e.name)}, ${this.at(e.location)}); &${code} })` : `(&${code})`;
+      return this.inAction && ready ? `({ ready(${ready}, ${quote(e.name)}, ${this.at(e.location)}); ${sure(`&${code}`)} })` : sure(`(&${code})`);
     }
-    if (e.kind === "Field") return `(&${this.ref(e.target, scope)}.${this.id("f", e.name)})`;
+    if (e.kind === "Field") return sure(`(&${this.ref(e.target, scope)}.${this.id("f", e.name)})`);
     if (e.kind === "Index" && isList(e.target.type) && !hasCall(e.index)) {
       return `at(${this.ref(e.target, scope)}, ${this.value(e.index, scope)}, ${this.at(e.index.location)})`;
     }
@@ -506,7 +513,7 @@ class NativeCompiler {
         return `({ let mut o = String::new(); ${parts.join(" ")} sized(o, ${this.at(e.location)}) })`;
       }
       case "Name": case "Field": {
-        if (e.kind === "Name" && this.last.has(e) && scope.find(e.name).movable && !isCopy(e.type)) return scope.find(e.name).code;
+        if (e.kind === "Name" && this.last.has(e) && scope.find(e.name).movable && !isCopy(e.type)) return this.taken(scope.find(e.name).code, e);
         const ref = this.ref({ ...e, as: undefined }, scope);
         return isCopy(e.type) ? `(*${ref})` : `${ref}.clone()`;
       }

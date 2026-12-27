@@ -431,6 +431,9 @@ fn move_file(from: &T, to: &T) -> Result<(), T> {
     }
 }
 fn remove_file(path: &T) -> Result<(), T> { attempt(path, false, |p| std::fs::remove_file(p)) }
+/// Un opcional que ya se comprobó: hay un valor seguro.
+fn some<X>(x: &Option<X>) -> &X { x.as_ref().unwrap() }
+fn some_mut<X>(x: &mut Option<X>) -> &mut X { x.as_mut().unwrap() }
 fn exists(path: &T) -> bool { std::path::Path::new(path.s()).exists() }
 fn list_folder(path: &T) -> Result<L<T>, T> {
     let names = attempt(path, true, |p| std::fs::read_dir(p)?.map(|e| e.map(|e| T::new(e.file_name().to_string_lossy().into_owned()))).collect::<io::Result<Vec<T>>>())?;

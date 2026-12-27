@@ -121,14 +121,19 @@ function breaks(body: Statement[]): boolean {
   });
 }
 
-/** ¿Este bloque termina siempre en "devolver" o "fallar", o no termina nunca? */
-export function alwaysLeaves(body: Statement[]): boolean {
+/** ¿Es "salir(1)", la de la biblioteca? */
+export const isExit = (s: Statement): boolean => s.kind === "Expression" && s.value.kind === "Call" && !s.value.callee && fold(s.value.name) === "salir";
+
+/** ¿Este bloque termina siempre en "devolver", "fallar" o "salir", o no termina nunca? "jumps": también vale "cortar" o "seguir". */
+export function alwaysLeaves(body: Statement[], jumps = false): boolean {
+  const leaves = (inside: Statement[]) => alwaysLeaves(inside, jumps);
   return body.some(s => {
-    if (s.kind === "Return" || s.kind === "Fail") return true;
+    if (s.kind === "Return" || s.kind === "Fail" || isExit(s)) return true;
+    if (s.kind === "Break" || s.kind === "Continue") return jumps;
     if (s.kind === "While") return s.condition.kind === "Literal" && s.condition.value === true && !breaks(s.body);
-    if (s.kind === "Match") return s.cases.every(c => alwaysLeaves(c.body)) && (!s.otherwise || alwaysLeaves(s.otherwise));
-    if (s.kind === "If" || s.kind === "IfPresent") return !!s.otherwise && alwaysLeaves(s.then) && alwaysLeaves(s.otherwise);
-    return s.kind === "Try" && alwaysLeaves(s.body) && alwaysLeaves(s.handler);
+    if (s.kind === "Match") return s.cases.every(c => leaves(c.body)) && (!s.otherwise || leaves(s.otherwise));
+    if (s.kind === "If" || s.kind === "IfPresent") return !!s.otherwise && leaves(s.then) && leaves(s.otherwise);
+    return s.kind === "Try" && leaves(s.body) && leaves(s.handler);
   });
 }
 

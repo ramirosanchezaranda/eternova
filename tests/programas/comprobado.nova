@@ -1,0 +1,93 @@
+# Lo que ya se comprobó se usa como un valor común: leerlo, cambiarlo por dentro, entregarlo y pasarlo.
+usar buscar, filtrar de "listas"
+
+estructura Nota:
+  texto: texto
+  marcas: lista de entero = []
+
+estructura Persona:
+  nombre: texto
+  edad: opcional entero = nada
+  nota: opcional Nota = nada
+
+acción presentar(personas: lista de Persona, nombre: texto) devuelve texto o falla:
+  dato p = personas.buscar(con x: x.nombre == nombre)
+  si no hay p:
+    fallar "no está {nombre}"
+  si hay p.edad y p.edad > 17 y no hay p.nota:
+    cambiar p.nota a Nota(texto: "mayor")
+  si no hay p.nota o largo(p.nota.texto) == 0:
+    devolver "{p.nombre} sin nota"
+  cambiar p.nota.texto a p.nota.texto + "!"
+  agregar largo(p.nombre) a p.nota.marcas
+  cambiar p.nota.marcas[0] a p.nota.marcas[0] * 10
+  devolver "{p.nombre}: {p.nota}, {p.edad si hay p.edad si no 0}"
+
+acción última(personas: lista de Persona) devuelve opcional Persona:
+  dato mejor: opcional Persona = nada
+  por cada p en personas:
+    si no hay mejor o p.nombre > mejor.nombre:
+      cambiar mejor a p
+  devolver mejor
+
+acción entregar(p: opcional Persona) devuelve Persona o falla:
+  si p == nada:
+    fallar "nadie"
+  devolver p
+
+acción juntar(a: opcional texto, b: opcional texto) devuelve texto:
+  si no hay a o no hay b:
+    devolver a si hay a si no b si hay b si no "-"
+  dato t: opcional texto = a
+  si hay t:
+    mostrar "entra {t}"
+  cambiar t a a + b
+  cambiar t a t + "{largo(t)}"
+  devolver t
+
+acción contar(d: diccionario de texto a entero) devuelve entero:
+  dato total = 0
+  por cada clave en ["a", "z", "b"]:
+    fijo n = d[clave]
+    si no hay n:
+      seguir
+    si n > 99:
+      cortar
+    cambiar total a total + n
+  devolver total
+
+fijo personas = [Persona(nombre: "Ana", edad: 30), Persona(nombre: "Leo", edad: 9), Persona(nombre: "Zoe", nota: Nota(texto: "hola", marcas: [7]))]
+por cada nombre en ["Ana", "Leo", "Zoe", "Eva"]:
+  intentar:
+    mostrar presentar(personas, nombre)
+  si falla motivo:
+    mostrar motivo
+mostrar personas[2]
+
+fijo z = última(personas)
+si no hay z:
+  mostrar "nadie"
+si no:
+  fijo otra = z
+  mostrar otra.nombre + z.nombre
+  mostrar personas.filtrar(con p: p.nombre < z.nombre).largo()
+mostrar última([])
+mostrar entregar(z) si falla Persona(nombre: "?")
+mostrar entregar(nada) si falla Persona(nombre: "?")
+mostrar juntar("a", "b")
+mostrar juntar(nada, "b")
+mostrar juntar(nada, nada)
+mostrar contar({"a": 1, "b": 2})
+mostrar contar({"a": 100, "b": 2})
+
+dato turno: opcional entero = 3
+mientras hay turno:
+  mostrar turno + 1
+  cambiar turno a turno - 1 si turno > 1 si no nada
+mostrar turno
+dato lista: opcional lista de entero = nada
+si no hay lista:
+  cambiar lista a [1]
+agregar 2 a lista
+cambiar lista[0] a 5
+mostrar lista + [largo(lista)]

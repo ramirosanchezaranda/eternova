@@ -659,6 +659,88 @@ Punto(x: 1, y: 7)
 dato y = 2
 ```
 
+### 1.10 Lo que ya se comprobó
+
+✓ Hecho
+
+Después de comprobar que un valor opcional está, se usa como uno común. No hace falta comprobarlo dos veces, ni meter el resto de la acción adentro de un `si hay`.
+
+- **Dónde vale.** En lo que sigue de la misma condición: `si hay p y p.stock > 3:` y `si no hay p o p.stock == 0:`. Adentro del bloque, y en `mientras`. En `p.nombre si hay p si no "?"`. Y en lo que sigue después, si el otro camino termina en `devolver`, `fallar`, `cortar`, `seguir` o `salir`.
+- `x != nada` y `x == nada` son lo mismo que `hay x` y `no hay x`.
+- `requiere hay x` vale para el resto de la acción, y `comprobar hay x` para el resto de la prueba.
+- Sirve con un dato y con un campo suyo, como `pedido.nota`. Lo que está en una lista o en un diccionario se guarda antes: `fijo p = productos[clave]`.
+- **Si cambia, se olvida.** Después de `cambiar x a ...` vale lo que se le puso: si puede faltar, hay que comprobar de nuevo. Un bucle que lo cambia empieza sin saber nada.
+- **Un dato del nivel principal que cambia adentro de alguna acción no se recuerda** (N310), porque entre medio lo puede cambiar cualquiera. Se guarda en un `fijo`, o se usa `si hay x:`, que se queda con una copia.
+
+```nova
+usar buscar de "listas"
+
+estructura Producto:
+  nombre: texto
+  stock: entero
+  nota: opcional texto = nada
+
+acción vender(productos: lista de Producto, nombre: texto, cuántos: entero) devuelve texto o falla:
+  dato p = productos.buscar(con x: x.nombre == nombre)
+  si no hay p:
+    fallar "no existe {nombre}"
+  si p.stock < cuántos:
+    fallar "quedan {p.stock}"
+  cambiar p.stock a p.stock - cuántos
+  si hay p.nota y largo(p.nota) > 3:
+    devolver "{p.nombre}: quedan {p.stock} ({p.nota})"
+  devolver "{p.nombre}: quedan {p.stock}"
+
+fijo productos = [Producto(nombre: "Pan", stock: 5), Producto(nombre: "Té", stock: 2, nota: "verde")]
+por cada nombre en ["Pan", "Té", "Queso"]:
+  intentar:
+    mostrar vender(productos, nombre, 2)
+  si falla motivo:
+    mostrar motivo
+```
+
+```salida
+Pan: quedan 3
+Té: quedan 0 (verde)
+no existe Queso
+```
+
+```nova
+acción más_largo(palabras: lista de texto) devuelve texto:
+  dato mejor: opcional texto = nada
+  por cada palabra en palabras:
+    si no hay mejor o largo(palabra) > largo(mejor):
+      cambiar mejor a palabra
+  devolver mejor si hay mejor si no "ninguna"
+
+mostrar más_largo(["té", "azúcar", "pan"])
+mostrar más_largo([])
+```
+
+```salida
+azúcar
+ninguna
+```
+
+```nova error N310
+acción ver(edades: diccionario de texto a entero):
+  dato edad = edades["Ana"]
+  si no hay edad:
+    devolver
+  cambiar edad a edades["Leo"]
+  mostrar edad + 1
+```
+
+```nova error N310
+dato turno: opcional texto = "Ana"
+
+acción pasar():
+  cambiar turno a nada
+
+si hay turno y largo(turno) > 2:
+  pasar()
+```
+
 ---
 
 ## 2. Tipos completos

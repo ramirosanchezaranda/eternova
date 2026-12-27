@@ -186,6 +186,18 @@ export function invent(seed: number): string {
         put(`si hay ${name} = ${pick(maybe)}:`);
         block([...scope, { name, type: "Caja", free: false }], `${indent}  `, depth - 1, 2);
       });
+      // Desde la comprobación, y mientras nadie la deje en nada, es una Caja más.
+      if (maybe.length) kinds.push(() => {
+        const name = pick(maybe);
+        const known: Scope = scope.map(v => v.name === name ? { ...v, type: "Caja" } : v);
+        put(`si no hay ${name}${pick(["", ` o ${name}.n > ${below(9)}`, ` o largo(${name}.xs) == ${below(3)}`])}:`);
+        if (loops && below(3) === 0) put(`  ${pick(["cortar", "seguir"])}`);
+        else if (known.some(v => v.name === name && v.free)) put(`  cambiar ${name} a ${value("Caja", scope, 1)}`);
+        else { put(`  mostrar ${name} si falta ${literal("Caja")}`); put("si no:"); block(known, `${indent}  `, depth - 1, 2); return; }
+        for (let i = 0; i < 3; i++) statement(known, indent, depth - 1);
+        put(`mostrar "{${name}.n} {${name}.xs} {${value("Caja", known, 1)}}"`);
+      });
+      if (maybe.length) kinds.push(() => { const v = pick(maybe); put(`mostrar ${v}.n + ${value("entero", scope.map(x => x.name === v ? { ...x, type: "Caja", free: false } : x), 1)} si hay ${v} si no ${value("entero", scope, 1)}`); });
       const failing = actions.filter(a => a.fails && a.cost * times < 500);
       if (failing.length) kinds.push(() => {
         const a = pick(failing);

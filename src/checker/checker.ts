@@ -6,7 +6,26 @@ import type { Module } from "../modules.js";
 import { LIBRARY, libraryNames } from "../stdlib.js";
 import { alwaysLeaves, asAction, DEFINITIONS, finite, fits, involves, isComplete, isConstant, isDict, isFunction, isList, isNumber, isOptional, isStruct, isVariable, learn, replace, same, storable, typeName, unify } from "../types.js";
 
-interface Variable { type: NovaType; mutable: boolean; why?: string; from?: string }
+interface Variable {
+  type: NovaType;
+  mutable: boolean;
+  why?: string;
+  from?: string;
+  /** Del nivel principal de este archivo. */
+  global?: boolean;
+  /** Cambia adentro de una acción: cualquier llamada lo puede cambiar. */
+  shared?: boolean;
+  id?: number;
+}
+
+/** Lo que seguro tiene un valor en un punto del programa: "3" es un dato, y "3.nota", un campo suyo. */
+type Known = ReadonlyMap<string, Variable>;
+const NONE: Known = new Map();
+/** Lo que se sabe sumando dos comprobaciones, y lo que vale en las dos. */
+const join = (a: Known, b: Known): Known => b.size ? new Map([...a, ...b]) : a;
+const both = (a: Known, b: Known): Known => new Map([...a].filter(([path]) => b.has(path)));
+/** Lo que vale llegando desde cualquiera de estos puntos. */
+const meet = (points: Known[], none: Known): Known => points.length ? points.reduce(both) : none;
 
 /** Lo que se puede nombrar en el nivel principal de un archivo. */
 interface Names {
@@ -16,6 +35,8 @@ interface Names {
   builtins: Set<string>;
   actions: Map<string, ActionNode>;
   globals: Scope;
+  /** Datos del nivel principal que cambian adentro de una acción. */
+  shared: Set<string>;
 }
 
 class Scope {
@@ -63,6 +84,16 @@ class Checker {
   private readonly files = new Set<string>();
   /** Bucles abiertos en este punto. */
   private loops = 0;
+  /** Los opcionales que ya se comprobaron en este punto. */
+  private known: Known = NONE;
+  private count = 0;
+  /** Qué se sabía en cada lugar que puede fallar, en cada "seguir" y en cada "cortar". */
+  private failing: Known[] = [];
+  private jumps: { next: Known[]; out: Known[] } = { next: [], out: [] };
+  /** Adentro de una acción corta: de los datos locales se lleva una copia, pero los del nivel principal los lee cuando la llaman. */
+  private later = false;
+  /** Lugares donde un opcional se comprobó, pero no se puede dar por comprobado: ahí la ayuda explica por qué. */
+  private readonly refused = new Map<SourceLocation, string>();
 
   constructor(private readonly main: Module) {}
 
@@ -72,7 +103,9 @@ class Checker {
     const structs = body.filter(s => s.kind === "Struct");
     const unions = body.filter(s => s.kind === "Union");
     this.module = module;
-    this.here = { structs: new Map(), unions: new Map(), builtins: new Set(), actions: new Map(), globals: new Scope() };
+    this.known = NONE;
+    const shared = new Set(changes([...actions, ...body.filter(s => s.kind === "Test")]).map(s => rootOf(s.target)));
+    this.here = { structs: new Map(), unions: new Map(), builtins: new Set(), actions: new Map(), globals: new Scope(), shared };
     this.names.set(module, this.here);
     this.bringNames(module);
 
@@ -164,7 +197,7 @@ class Checker {
         if (struct) this.here.structs.set(name, struct);
         if (union) this.here.unions.set(name, union);
         if (action) this.here.actions.set(name, action);
-        if (variable) this.here.globals.names.set(name, { type: variable.type, mutable: false, why: `es de ${file} y solo se cambia ahí`, from: file });
+        if (variable) this.here.globals.names.set(name, { type: variable.type, mutable: false, why: `es de ${file} y solo se cambia ahí`, from: file, shared: variable.shared });
       }
     }
   }
@@ -307,10 +340,13 @@ class Checker {
     for (const v of action.variables) {
       if (!action.params.some(p => involves(p.type, t => isVariable(t) && t.variable === v))) this.report("N203", `"${v}" no aparece en lo que recibe la acción`, action.location, "sin eso no hay forma de deducir qué es");
     }
-    for (const c of action.requires) this.assign("booleano", c.condition, params, '"requiere" necesita una condición');
+    this.known = NONE;
+    for (const c of action.requires) this.sure(c.condition, params, '"requiere" necesita una condición');
+    const { known } = this;
     const after = new Scope(params);
     if (action.returns !== "nada") after.names.set("resultado", { type: action.returns, mutable: false });
-    for (const c of action.ensures) this.assign("booleano", c.condition, after, '"asegura" necesita una condición');
+    for (const c of action.ensures) this.sure(c.condition, after, '"asegura" necesita una condición');
+    this.known = known;
     this.handled = action.fails;
     this.block(action.body, params);
     this.handled = false;
@@ -339,16 +375,19 @@ class Checker {
           if (this.files.has(s.saved.path)) this.report("N302", `"${s.saved.path}" ya guarda otro dato`, s.saved.location, "cada dato guardado va en su propio archivo");
           this.files.add(s.saved.path);
         }
-        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo" }, s.location);
+        const global = scope === this.here.globals;
+        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name) }, s.location);
         break;
       }
       case "Change": {
         const expected = this.place(s.target, scope);
-        this.assign(expected, s.value, scope, `ese lugar guarda ${typeName(expected)}`);
+        const actual = this.assign(expected, s.value, scope, `ese lugar guarda ${typeName(expected)}`);
+        this.drop(s.target, scope);
+        if (isOptional(expected) && !isOptional(actual)) this.known = join(this.known, this.present(s.target, scope));
         break;
       }
       case "Append": {
-        const type = this.place(s.target, scope);
+        const type = this.place(s.target, scope, true);
         if (isDict(type)) {
           this.report("N303", "a un diccionario no se le agrega: se le pone un valor a una clave", s.target.location, "se escribe: cambiar edades[\"Ana\"] a 30");
           this.value(s.value, scope);
@@ -366,13 +405,14 @@ class Checker {
         this.canFail('"fallar"', s.location, this.action && !this.action.route
           ? `agregá "o falla" antes de los dos puntos de "${this.action.name}"` : 'acá solo se usa dentro de "intentar"');
         break;
-      case "If":
+      case "If": {
         this.condition(s.condition, scope);
-        this.block(s.then, scope);
-        if (s.otherwise) this.block(s.otherwise, scope);
+        const { yes, no } = this.facts(s.condition, scope);
+        this.ways([{ body: s.then, scope, facts: yes }, { body: s.otherwise ?? [], scope, facts: no }]);
         break;
+      }
       case "IfPresent": {
-        const type = this.value(s.value, scope);
+        const type = this.maybe(s.value, scope);
         const inner = new Scope(scope);
         const known = isOptional(type) ? type.optional : "desconocido";
         if (!isOptional(type) && type !== "desconocido") this.report("N310", `esto siempre tiene un valor: es ${typeName(type)}`, s.value.location, '"si hay" se usa con valores opcionales');
@@ -380,21 +420,24 @@ class Checker {
         // "si hay x:" tapa a propósito la x opcional con la ya comprobada.
         if (s.value.kind === "Name" && s.value.name === s.name) inner.names.set(s.name, variable);
         else this.declare(inner, s.name, variable, s.location);
-        this.block(s.then, inner);
-        if (s.otherwise) this.block(s.otherwise, scope);
+        this.ways([{ body: s.then, scope: inner, facts: this.present(s.value, scope) }, { body: s.otherwise ?? [], scope }]);
         break;
       }
       case "Try": {
+        const { known, failing } = this;
+        this.failing = [];
         this.withHandler(s.location, () => this.block(s.body, scope));
+        const done = alwaysLeaves(s.body, true) ? [] : [this.known];
+        this.known = meet(this.failing, known);
+        this.failing = failing;
         const inner = new Scope(scope);
         if (s.error) this.declare(inner, s.error, { type: "texto", mutable: false, why: "es el error" }, s.location);
         this.block(s.handler, inner);
+        if (!alwaysLeaves(s.handler, true)) done.push(this.known);
+        this.known = meet(done, known);
         break;
       }
-      case "While":
-        this.condition(s.condition, scope);
-        this.loop(s.body, scope);
-        break;
+      case "While": this.loop(s.body, scope, s.condition); break;
       case "Repeat":
         this.assign("entero", s.count, scope, "la cantidad de veces tiene que ser un entero");
         this.loop(s.body, scope);
@@ -407,6 +450,7 @@ class Checker {
         break;
       }
       case "Break": case "Continue":
+        this.jumps[s.kind === "Break" ? "out" : "next"].push(this.known);
         if (!this.loops) this.report("N208", `"${s.kind === "Break" ? "cortar" : "seguir"}" solo se usa dentro de un bucle`, s.location, "los bucles son mientras, repetir y por cada; para salir de una acción está devolver");
         break;
       case "ForEach": this.forEach(s, scope); break;
@@ -425,7 +469,7 @@ class Checker {
       case "Allow": this.assign("texto", s.origin, scope, 'lo que se permite es la dirección de una web, por ejemplo: permitir "https://mi-front.com"'); break;
       case "Expect":
         if (s.fails) this.withHandler(s.value.location, () => this.expression(s.value, scope));
-        else this.assign("booleano", s.value, scope, '"comprobar" lleva una condición: algo que sea verdadero o falso');
+        else this.sure(s.value, scope, '"comprobar" lleva una condición: algo que sea verdadero o falso');
         break;
       case "Action": case "Struct": case "Union": case "Test": break;
     }
@@ -443,6 +487,7 @@ class Checker {
       type = "desconocido";
     }
     let wrong = false; // con un caso mal escrito no se puede decir cuáles faltan
+    const ways: { body: Statement[]; scope: Scope }[] = [];
     const seen = new Set<string>();
     const once = (key: string, what: string, location: SourceLocation) => {
       if (seen.has(key)) this.report("N311", `el caso ${what} está repetido`, location, "juntalos en uno");
@@ -471,9 +516,9 @@ class Checker {
           once(shown, shown, v.location);
         }
       }
-      this.block(c.body, inner);
+      ways.push({ body: c.body, scope: inner });
     }
-    if (s.otherwise) this.block(s.otherwise, scope);
+    this.ways(s.otherwise ? [...ways, { body: s.otherwise, scope }] : ways);
     if (type === "desconocido" || wrong) return;
     const all = union ? union.options.map(o => o.name) : type === "booleano" ? ["true", "false"] : undefined;
     const missing = all?.filter(name => !seen.has(name));
@@ -519,10 +564,131 @@ class Checker {
     this.loop(s.body, inner);
   }
 
-  private loop(body: Statement[], scope: Scope): void {
+  /** Al empezar cada vuelta vale lo que se sabía antes del bucle, si también vale al terminar la vuelta anterior. */
+  private loop(body: Statement[], scope: Scope, condition?: Expression): void {
+    const risky = changes(body).flatMap(s => this.path(s.target, scope)?.[0] ?? []);
+    const survives = () => [...this.known.keys()].every(key => !risky.some(path => key === path || key.startsWith(`${path}.`)));
+    // Si adentro cambia algo comprobado, se ensaya con una copia hasta encontrar qué queda en pie. Con más de cinco bucles anidados no se ensaya, porque cada uno repetiría a los de adentro: se olvida.
+    if (!survives() && this.loops > 4) for (const s of changes(body)) this.drop(s.target, scope);
+    while (!survives()) {
+      const { known, failures, diagnostics: { length } } = this;
+      const { next } = this.turn(structuredClone(body), scope, structuredClone(condition));
+      this.failures = failures;
+      this.diagnostics.length = length;
+      this.known = both(known, next);
+      if (this.known.size === known.size) break;
+    }
+    this.known = this.turn(body, scope, condition).after;
+  }
+
+  /** Revisa una vuelta. "next" es lo que se sabe al empezar otra, y "after", al salir del bucle. */
+  private turn(body: Statement[], scope: Scope, condition?: Expression): { next: Known; after: Known } {
+    const { known, jumps } = this;
+    this.jumps = { next: [], out: [] };
+    if (condition) {
+      this.condition(condition, scope);
+      const { yes, no } = this.facts(condition, scope);
+      if (!(condition.kind === "Literal" && condition.value === true)) this.jumps.out.push(join(known, no));
+      this.known = join(known, yes);
+    } else this.jumps.out.push(known);
     this.loops++;
     this.block(body, scope);
     this.loops--;
+    if (!alwaysLeaves(body, true)) this.jumps.next.push(this.known);
+    const { next, out } = this.jumps;
+    this.jumps = jumps;
+    return { next: meet(next, known), after: meet(out, known) };
+  }
+
+  // ---------- lo que ya se comprobó ----------
+
+  /** Revisa los caminos posibles. Después vale lo que se sabe en todos los que siguen de largo. */
+  private ways(ways: { body: Statement[]; scope: Scope; facts?: Known }[]): void {
+    const { known } = this;
+    const after: Known[] = [];
+    for (const { body, scope, facts } of ways) {
+      this.known = join(known, facts ?? NONE);
+      this.block(body, scope);
+      if (!alwaysLeaves(body, true)) after.push(this.known);
+    }
+    this.known = meet(after, known);
+  }
+
+  /** Una condición que se tiene que cumplir para seguir. */
+  private sure(condition: Expression, scope: Scope, help: string): void {
+    this.assign("booleano", condition, scope, help);
+    this.known = join(this.known, this.facts(condition, scope).yes);
+  }
+
+  /** Revisa una expresión sabiendo algo más. */
+  private given(facts: Known, e: Expression, scope: Scope, expected?: NovaType): NovaType {
+    const { known } = this;
+    this.known = join(known, facts);
+    const type = this.value(e, scope, expected);
+    this.known = known;
+    return type;
+  }
+
+  /** Qué tiene un valor si la condición se cumple, y qué si no se cumple. */
+  private facts(e: Expression, scope: Scope): { yes: Known; no: Known } {
+    if (e.kind === "Unary" && e.op === "hay") return { yes: this.present(e.operand, scope), no: NONE };
+    if (e.kind === "Unary" && e.op === "no") {
+      const { yes, no } = this.facts(e.operand, scope);
+      return { yes: no, no: yes };
+    }
+    if (e.kind === "Binary" && (e.op === "y" || e.op === "o")) {
+      const [a, b] = [this.facts(e.left, scope), this.facts(e.right, scope)];
+      return e.op === "y" ? { yes: join(a.yes, b.yes), no: both(a.no, b.no) } : { yes: both(a.yes, b.yes), no: join(a.no, b.no) };
+    }
+    if (e.kind === "Binary" && (e.op === "==" || e.op === "!=")) {
+      const present = e.right.kind === "Nothing" ? this.present(e.left, scope) : e.left.kind === "Nothing" ? this.present(e.right, scope) : NONE;
+      return e.op === "==" ? { yes: NONE, no: present } : { yes: present, no: NONE };
+    }
+    return { yes: NONE, no: NONE };
+  }
+
+  /** Un dato, o un campo suyo. Lo demás no se recuerda. */
+  private path(e: Expression, scope: Scope): [string, Variable] | undefined {
+    if (e.kind === "Field") {
+      const inside = this.path(e.target, scope);
+      return inside && [`${inside[0]}.${e.name}`, inside[1]];
+    }
+    const variable = e.kind === "Name" ? scope.find(e.name) : undefined;
+    return variable && [String(variable.id ??= this.count++), variable];
+  }
+
+  private present(e: Expression, scope: Scope): Known {
+    const path = this.path(e, scope);
+    return path ? new Map([path]) : NONE;
+  }
+
+  /** Si es opcional y ya se comprobó que está, el tipo de adentro. */
+  private seen(e: Expression & { kind: "Name" | "Field" }, type: NovaType, scope: Scope): NovaType {
+    const path = isOptional(type) ? this.path(e, scope) : undefined;
+    if (!isOptional(type) || !path || !this.known.has(path[0])) return type;
+    const why = path[1].shared ? "cambia adentro de una acción: entre medio puede quedar en nada" : this.later && path[1].global && path[1].mutable ? "puede cambiar antes de que alguien use la acción corta" : undefined;
+    if (why) {
+      this.refused.set(e.location, `"${rootOf(e)}" ${why}. Guardalo antes: fijo valor = ${dotted(e)}`);
+      return type;
+    }
+    e.known = true;
+    return type.optional;
+  }
+
+  /** Un valor que puede faltar. Comprobarlo dos veces no es un error: para eso sigue siendo opcional. */
+  private maybe(e: Expression, scope: Scope): NovaType {
+    const { known } = this;
+    const path = this.path(e, scope);
+    if (path) this.known = new Map([...known].filter(([key]) => key !== path[0]));
+    const type = this.value(e, scope);
+    this.known = known;
+    return type;
+  }
+
+  /** Cambió: lo que se sabía de eso, y de lo que tiene adentro, ya no vale. */
+  private drop(target: Expression, scope: Scope): void {
+    const path = this.path(target, scope);
+    if (path) this.known = new Map([...this.known].filter(([key]) => key !== path[0] && !key.startsWith(`${path[0]}.`)));
   }
 
   private checkReturn(s: Statement & { kind: "Return" }, scope: Scope): void {
@@ -553,6 +719,7 @@ class Checker {
 
   private canFail(what: string, location: SourceLocation, help: string): void {
     this.failures++;
+    this.failing.push(this.known);
     if (!this.handled) this.report("N309", `${what} puede fallar y nadie lo atiende`, location, help);
   }
 
@@ -591,7 +758,7 @@ class Checker {
         return "html";
       case "Name": {
         const variable = scope.find(e.name);
-        if (variable) return variable.type;
+        if (variable) return this.seen(e, variable.type, scope);
         const action = this.here.actions.get(e.name);
         if (action && isFunction(inner)) return this.actionValue(e, action);
         if (isFunction(inner) && this.isBuiltin(e.name)) {
@@ -621,13 +788,13 @@ class Checker {
           return "booleano";
         }
         if (e.op === "hay") {
-          const type = this.value(e.operand, scope);
+          const type = this.maybe(e.operand, scope);
           if (!isOptional(type) && type !== "desconocido") this.report("N310", `esto siempre tiene un valor: es ${typeName(type)}`, e.operand.location, '"hay" se usa con valores opcionales');
           return "booleano";
         }
         return this.numeric(this.value(e.operand, scope), e.operand.location, "-");
       case "IfMissing": {
-        const type = this.value(e.value, scope);
+        const type = this.maybe(e.value, scope);
         if (!isOptional(type)) {
           if (type !== "desconocido") this.report("N310", `esto siempre tiene un valor: es ${typeName(type)}`, e.value.location, '"si falta" se usa con valores opcionales');
           this.value(e.fallback, scope);
@@ -648,6 +815,9 @@ class Checker {
       }
       case "Choose": {
         this.condition(e.condition, scope);
+        const { yes, no } = this.facts(e.condition, scope);
+        this.given(yes, e.then, scope, expected);
+        this.given(no, e.otherwise, scope, expected);
         return this.common([e.then, e.otherwise], scope, "los dos valores tienen que ser del mismo tipo", expected);
       }
       case "Index": {
@@ -664,7 +834,7 @@ class Checker {
         if (e.target.kind === "Name" && !scope.find(e.target.name) && this.here.unions.has(e.target.name)) {
           return this.infer(become(e, { kind: "Create", name: e.target.name, option: e.name, fields: [] }), scope, expected);
         }
-        return this.field(e, this.value(e.target, scope));
+        return this.seen(e, this.field(e, this.value(e.target, scope)), scope);
       }
       case "Create": return this.create(e, scope, inner);
       case "Is": {
@@ -714,13 +884,14 @@ class Checker {
     }
     const inner = new Scope(scope);
     e.params.forEach((p, i) => this.declare(inner, p.name, { type: expected.params[i], mutable: false, why: 'lo recibe "con"' }, p.location));
-    const { handled } = this;
+    const { handled, later } = this;
     this.handled = false; // la falla tiene que atenderse adentro: afuera ya no hay nadie
+    this.later = true;
     let { returns } = expected;
     if (returns === "nada") this.expression(e.body, inner);
     else if (involves(returns, isFresh)) returns = this.value(e.body, inner);
     else this.assign(returns, e.body, inner, `tiene que devolver ${typeName(returns)}`);
-    this.handled = handled;
+    [this.handled, this.later] = [handled, later];
     return { params: expected.params, returns };
   }
 
@@ -843,6 +1014,8 @@ class Checker {
   private binary(e: Expression & { kind: "Binary" }, scope: Scope): NovaType {
     if (e.op === "y" || e.op === "o") {
       this.assign("booleano", e.left, scope, `"${e.op}" une dos condiciones`);
+      // La segunda se mira solo si la primera se cumple, o si no se cumple.
+      this.given(this.facts(e.left, scope)[e.op === "y" ? "yes" : "no"], e.right, scope);
       this.assign("booleano", e.right, scope, `"${e.op}" une dos condiciones`);
       return "booleano";
     }
@@ -1139,11 +1312,14 @@ class Checker {
     return "desconocido";
   }
 
-  /** Tipo de un lugar modificable, avisando si su dato es fijo o no existe. */
-  private place(e: Expression, scope: Scope): NovaType {
-    if (e.kind === "Field") return e.type = this.field(e, this.place(e.target, scope));
+  /** Tipo de un lugar modificable, avisando si su dato es fijo o no existe. "inside": cambia algo de adentro, así que tiene que haber un valor. */
+  private place(e: Expression, scope: Scope, inside = false): NovaType {
+    if (e.kind === "Field") {
+      const type = this.field(e, this.place(e.target, scope, true));
+      return e.type = inside ? this.seen(e, type, scope) : type;
+    }
     if (e.kind === "Index") {
-      const target = this.place(e.target, scope);
+      const target = this.place(e.target, scope, true);
       this.assign(isDict(target) ? target.key : target === "desconocido" ? target : "entero", e.index, scope,
         isDict(target) ? `las claves son de tipo ${typeName(target.key)}` : "la posición tiene que ser un entero");
       return e.type = isDict(target) ? target.value : this.element(target, e.target.location);
@@ -1160,7 +1336,7 @@ class Checker {
         variable.from ? "hacé en ese archivo una acción que lo cambie, y usala desde acá"
           : variable.why === "es fijo" ? 'si tiene que cambiar, declaralo con "dato"' : "guardalo en un dato propio y cambiá ese");
     }
-    return e.type = variable.type;
+    return e.type = inside ? this.seen(e, variable.type, scope) : variable.type;
   }
 
   private declare(scope: Scope, name: string, variable: Variable, location: SourceLocation): void {
@@ -1173,9 +1349,22 @@ class Checker {
   }
 
   private report(code: string, message: string, location: SourceLocation, help?: string): void {
-    this.diagnostics.push({ code, message, location, help });
+    this.diagnostics.push({ code, message, location, help: (code === "N310" ? this.refused.get(location) : undefined) ?? help });
   }
 }
+
+type Change = Statement & { kind: "Change" };
+/** Todos los "cambiar" de estas instrucciones, también los de adentro. */
+function changes(node: unknown): Change[] {
+  if (typeof node !== "object" || node === null) return [];
+  const s = node as Statement;
+  return [...(s.kind === "Change" ? [s] : []), ...Object.values(node).flatMap(changes)];
+}
+
+/** El dato de donde sale un lugar: "a" en a.b[0].c. */
+const rootOf = (e: Expression): string => e.kind === "Name" ? e.name : e.kind === "Field" || e.kind === "Index" ? rootOf(e.target) : "";
+/** Un dato o un campo, como se escribe. */
+const dotted = (e: Expression): string => e.kind === "Field" ? `${dotted(e.target)}.${e.name}` : rootOf(e);
 
 /** Copia de un valor por defecto. Las listas y los "nada" se revisan de nuevo en su nuevo lugar; lo que se crea ya se revisó en su archivo. */
 function unchecked(e: Expression): Expression {

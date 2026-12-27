@@ -1,0 +1,108 @@
+# Stock y ventas de un negocio, en la terminal. Se abre con: eternova principal.nova
+programa "Stock y ventas"
+
+usar fecha_iso, hoy de "fechas"
+usar Pago, Producto, Renglón, Venta, ajustar, clave_de, falta_reponer, pesos, quedan_de, resumen_del_día, vender de "reglas.nova"
+usar confirmar, elegir, elegir_producto, por_reponer, preguntar_desde, preguntar_día, preguntar_pago, preguntar_pesos, tabla_de, texto_del_resumen, ticket de "pantalla.nova"
+
+estructura Negocio:
+  productos: diccionario de texto a Producto = {}
+  ventas: lista de Venta = []
+
+# Va todo en un archivo: una venta y el stock que descuenta se guardan a la vez, o no se guarda ninguno de los dos.
+dato negocio: Negocio = Negocio() guardado en "negocio.json"
+
+acción atender_venta():
+  fijo día = fecha_iso(hoy())
+  dato renglones: lista de Renglón = []
+  mientras verdadero:
+    fijo elegido = elegir_producto(negocio.productos, "¿Qué lleva? (Enter para terminar)")
+    si no hay elegido:
+      cortar
+    fijo con_este = renglones + [Renglón(producto: elegido.nombre, cantidad: preguntar_desde("¿Cuántos?", 1))]
+    intentar:
+      # Se prueba la venta entera, sin guardarla: si no alcanza, avisa ahora y no al cobrar.
+      mostrar "Van {pesos(vender(negocio.productos, con_este, Pago.efectivo, día).venta.total)}."
+      cambiar renglones a con_este
+    si falla motivo:
+      mostrar "{motivo}."
+  si largo(renglones) == 0:
+    devolver
+  fijo pago = preguntar_pago()
+  intentar:
+    fijo hecha = vender(negocio.productos, renglones, pago, día)
+    mostrar ""
+    mostrar ticket(hecha.venta, negocio.productos)
+    si no confirmar("¿Confirmás la venta?"):
+      mostrar "No se vendió nada."
+      devolver
+    cambiar negocio.productos a hecha.productos
+    agregar hecha.venta a negocio.ventas
+    mostrar "Listo."
+    por cada r en hecha.venta.renglones:
+      fijo p = hecha.productos[clave_de(r.producto)]
+      si hay p y falta_reponer(p):
+        mostrar "Ojo: {quedan_de(p)}, y el mínimo es {p.mínimo}."
+  si falla motivo:
+    mostrar "{motivo}."
+
+acción cargar_producto():
+  fijo nombre = recortar(preguntar("¿Cómo se llama? (Enter para volver)"))
+  si nombre == "":
+    devolver
+  fijo ya_está = negocio.productos[clave_de(nombre)]
+  si hay ya_está:
+    mostrar "Ya está: {quedan_de(ya_está)}, a {pesos(ya_está.precio)}. Cambiale el precio y el mínimo; para el stock hay otra opción."
+  fijo nuevo = Producto(
+    nombre: ya_está.nombre si hay ya_está si no nombre,
+    precio: preguntar_pesos("¿A cuánto?"),
+    cantidad: ya_está.cantidad si hay ya_está si no preguntar_desde("¿Cuántos hay?", 0),
+    mínimo: preguntar_desde("¿Con cuántos hay que reponer?", 0),
+  )
+  cambiar negocio.productos[clave_de(nombre)] a nuevo
+  mostrar "Guardado: {quedan_de(nuevo)}, a {pesos(nuevo.precio)}."
+
+acción corregir_stock():
+  fijo p = elegir_producto(negocio.productos, "¿De qué producto? (Enter para volver)")
+  si no hay p:
+    devolver
+  mostrar "Hoy {quedan_de(p)}."
+  intentar:
+    fijo nuevo = ajustar(p, preguntar_entero("¿Cuántos se suman? Para restar, con un menos adelante:"))
+    cambiar negocio.productos[clave_de(p.nombre)] a nuevo
+    mostrar "Ahora {quedan_de(nuevo)}."
+  si falla motivo:
+    mostrar "{motivo}."
+
+acción borrar_producto():
+  fijo p = elegir_producto(negocio.productos, "¿Cuál se borra? (Enter para volver)")
+  si hay p y confirmar("¿Borrás {p.nombre}? Las ventas que ya hiciste quedan."):
+    quitar negocio.productos[clave_de(p.nombre)]
+    mostrar "Borrado."
+
+acción ver_resumen():
+  fijo día = preguntar_día("¿De qué día?")
+  mostrar ""
+  mostrar texto_del_resumen(resumen_del_día(negocio.ventas, fecha_iso(día)), día)
+  fijo faltan = por_reponer(negocio.productos)
+  si faltan != "":
+    mostrar "\nPara reponer\n{faltan}"
+
+mientras verdadero:
+  mostrar ""
+  según elegir(["Vender", "Ver los productos", "Cargar un producto o cambiarle el precio", "Sumar o corregir stock", "Borrar un producto", "Resumen del día", "Salir"], "¿Qué hacemos?"):
+    caso 0:
+      atender_venta()
+    caso 1:
+      mostrar tabla_de(negocio.productos)
+    caso 2:
+      cargar_producto()
+    caso 3:
+      corregir_stock()
+    caso 4:
+      borrar_producto()
+    caso 5:
+      ver_resumen()
+    si no:
+      cortar
+mostrar "Hasta luego."

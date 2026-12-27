@@ -74,7 +74,7 @@ function markup(prefix: string, quote: string, stop: string, escape: string): Re
 /** Un bloque: empieza con esa línea y sigue mientras haya más indentación. */
 const block = (header: string, more: Rule): Rule => ({ begin: `^(\\s*)${header}`, while: `^(?=\\1\\s+\\S|\\s*$)`, ...more });
 /** "fijo pie = html:" y "devolver texto:", con lo que va debajo. */
-const text = (kind: string, more: Rule): Rule => block(`(${word("dato", "fijo", "cambiar", "devolver", "mostrar")}.*(?<!${LETTER}))(${kind})(\\s*:${END})`, { beginCaptures: named(undefined, { patterns: use("código") }, "support.type.nova", { patterns: use("comentario") }), ...more });
+const text = (kind: string, more: Rule): Rule => block(`(${word("dato", "fijo", "cambiar", "devolver", "mostrar", "comprobar")}.*(?<!${LETTER}))(${kind})(\\s*:${END})`, { beginCaptures: named(undefined, { patterns: use("código") }, "support.type.nova", { patterns: use("comentario") }), ...more });
 /** Una definición: "estructura Caja de A:", con sus líneas debajo. */
 const definition = (kind: string, patterns: Rule[]): Rule => block(`(${kind})\\s+(${NAME})((?:\\s+(?:de|a)\\s+${NAME})*)\\s*(?=:)`, { beginCaptures: named(undefined, STORAGE, TYPE, { patterns: use("tipo") }), patterns });
 

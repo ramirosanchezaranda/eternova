@@ -140,7 +140,7 @@ function track(tokens: Token[], open: Token[]): void {
 function blockKind(tokens: Token[]): "HTML" | "STRING" | undefined {
   const [word, colon] = tokens.slice(-2);
   if (tokens.length < 3 || colon.value !== ":" || word.kind !== "WORD") return undefined;
-  if (!["dato", "fijo", "cambiar", "devolver", "mostrar"].includes(fold(tokens[0].value))) return undefined;
+  if (!["dato", "fijo", "cambiar", "devolver", "mostrar", "comprobar"].includes(fold(tokens[0].value))) return undefined;
   return word.value === "html" ? "HTML" : word.value === "texto" ? "STRING" : undefined;
 }
 

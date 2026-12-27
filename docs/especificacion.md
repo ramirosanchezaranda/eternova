@@ -2443,6 +2443,7 @@ Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
 
 - Va en el nivel principal. Al ejecutar o compilar el programa, las pruebas se revisan pero no se ejecutan.
 - Adentro va cualquier instrucción, y además `comprobar condición` y `comprobar falla acción(...)`. Las dos existen solo ahí (N202).
+- Para comparar con varias líneas: `comprobar carta("Ana") == texto:`, y el texto debajo.
 - **Cada prueba empieza de cero:** el programa se ejecuta de nuevo hasta el final, sin mostrar nada, y después la prueba.
 - **No tocan nada de verdad.** Los archivos son de mentira y empiezan vacíos, `escuchar` no abre ningún puerto, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas.
 - Si el programa hace una pregunta o termina con `salir`, llega hasta ahí, y después se ejecuta la prueba.
@@ -2777,6 +2778,8 @@ Plan: [versión 1.0](plans/2026-12-22-1.0-lanzamiento.md).
 Son la prueba de que alcanza para cosas de verdad. Cada uno va en su carpeta de `examples`, entero en eterNova, con sus pruebas (`eternova probar`) y su `LEEME.md`. Si para escribir uno hace falta algo que el lenguaje no tiene, falta en esta especificación.
 
 ### 7.1 Stock y ventas
+
+✓ Hecho
 
 `examples/stock`, en la terminal. Un menú para cargar productos, sumar stock, vender y ver el resumen del día.
 

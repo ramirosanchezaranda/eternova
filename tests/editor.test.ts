@@ -206,6 +206,8 @@ describe("los colores", () => {
     expect(colorOf(source, "mostrar", 1)).toMatch(/keyword/);
     expect(colorOf(source, "nota")).toMatch(/comment/);
     for (const [line, kind] of [["fijo pie = texto:", "texto"], ["  devolver html: # nota", "html"]]) expect(colors(source).find(p => p.line === source.split("\n").indexOf(line) && p.text === kind)!.scopes).toMatch(KEYWORD);
+    const test = 'prueba "a":\n  comprobar carta() == texto:\n    mostrar {n}\n  mostrar 1';
+    expect([colorOf(test, "mostrar"), colorOf(test, "mostrar", 1)]).toEqual(["string.unquoted.block.nova", expect.stringMatching(/keyword/)]);
     expect(colorOf(source, "class")).toMatch(/entity\.other\.attribute-name/);
     expect(colorOf(source, "b ")).toMatch(/string\.quoted\.double\.html/);
     expect(colors(source).find(p => p.text === "c")!.scopes).toMatch(/string\.quoted\.double\.html.* meta\.embedded.* variable/);

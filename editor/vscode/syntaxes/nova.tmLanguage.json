@@ -427,7 +427,7 @@
   "definición": {
    "patterns": [
     {
-     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(html)(\\s*:\\s*(?:#.*)?$)",
+     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar|comprobar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(html)(\\s*:\\s*(?:#.*)?$)",
      "while": "^(?=\\1\\s+\\S|\\s*$)",
      "beginCaptures": {
       "2": {
@@ -456,7 +456,7 @@
      ]
     },
     {
-     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(texto)(\\s*:\\s*(?:#.*)?$)",
+     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar|comprobar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(texto)(\\s*:\\s*(?:#.*)?$)",
      "while": "^(?=\\1\\s+\\S|\\s*$)",
      "beginCaptures": {
       "2": {

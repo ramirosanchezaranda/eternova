@@ -22,6 +22,12 @@ export const libraryErrors: [use: string, call: string, code: string][] = [
   ['visitar de "pruebas"', 'visitar("/").estado', "N501"]
 ];
 
+/** Un día en el negocio de examples/stock, con lo que quedó guardado de otro día. */
+export const stockDay = {
+  disk: { "negocio.json": JSON.stringify({ productos: { pan: { nombre: "Pan", precio: 90000, cantidad: 5, mínimo: 3 } }, ventas: [{ fecha: "2026-12-01", renglones: [{ producto: "Pan", cantidad: 2 }], total: 180000, pago: { crédito: { cuotas: 3 } } }] }) },
+  answers: ["2", "3", "Café molido", "caro", "$ 4.500,50", "1", "0", "3", "Café en grano", "6.000", "3", "9", "1", "pan", "3", "PAN", "3", "queso", "cafe", "2", "1", "", "3", "2", "s", "4", "pan", "-6", "4", "pan", "10", "5", "grano", "s", "2", "6", "", "6", "1/12/2026", "6", "31/2/2026", "2026-12-02", "x", "7"]
+};
+
 /** Una carpeta que se publica, y algo afuera de ella. Los nombres tienen que valer también en Windows. */
 export const publicFiles: Record<string, string> = {
   "publico/estilos.css": "h1 {}", "publico/index.html": "índice", "publico/sub/index.html": "sub", "publico/a b.txt": "ñ", "publico/raro.xyz": "x", "publico/FOTO.PNG": "png",

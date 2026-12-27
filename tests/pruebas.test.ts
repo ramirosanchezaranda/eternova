@@ -85,6 +85,12 @@ describe("prueba y comprobar", () => {
     expect(build(source).program!.code).not.toMatch(/comprobar|prueba|falso|expect/);
     expect(buildNative(source).rust).not.toContain("comprobar");
   });
+  it("se puede comparar con un texto de varias líneas", () => {
+    const test = (name: string) => program("acción carta(n: texto) devuelve texto:", '  devolver "Hola, {n}:\\n\\n  chau"', 'prueba "a":', '  dato quién = "Ana"', `  comprobar carta("${name}") == texto:`, "    Hola, {quién}:", "", "      chau", "  comprobar 1 == 1");
+    expect(fails(test("Ana"))).toBe("bien");
+    expect(fails(test("Leo"))).toBe('N503@5:13 no se cumple: carta("Leo") == texto // a la izquierda dio "Hola, Leo:\\n\\n  chau" y a la derecha "Hola, Ana:\\n\\n  chau"');
+    expect(codes('prueba "a":', '  comprobar html "<b>" == html:', "    <b>")).toEqual([]);
+  });
   it("las de un archivo que se usa se revisan, y no son de este", () => {
     const files = { "a.nova": 'acción uno() devuelve entero:\n  devolver 1\nprueba "a":\n  comprobar uno() == 2' };
     expect(make('usar uno de "a.nova"\nprueba "b":\n  comprobar uno() == 1', files).tests).toHaveLength(1);

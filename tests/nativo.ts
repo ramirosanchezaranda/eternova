@@ -17,7 +17,7 @@ import { nodeHost } from "../src/node.js";
 import { newProject } from "../src/nuevo.js";
 import { boundaryOf, parseForm } from "../src/runtime/forms.js";
 import { examples, from, inFolder, payload, writeAll } from "./ayuda.js";
-import { hiddenPaths, libraryErrors, publicFiles, publicPaths, ranges } from "./casos.js";
+import { hiddenPaths, libraryErrors, publicFiles, publicPaths, ranges, stockDay } from "./casos.js";
 
 interface Case { name: string; source: string; answers: string[]; file?: string; read?: ReadFile; /** Archivos que ya están en la carpeta donde se inicia, y enlaces a ellos. */ disk?: Record<string, string | Uint8Array>; links?: Record<string, string> }
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -28,7 +28,7 @@ const started = (web: boolean): Case => {
   const { "principal.nova": source, ...disk } = newProject("tienda", web);
   return { name: `nuevo tienda${web ? " --web" : ""}`, source, disk, answers: ["Ana"], file: "principal.nova" };
 };
-const cases: Case[] = [fromDisk("./programas/archivos/principal.nova"), started(false)];
+const cases: Case[] = [fromDisk("./programas/archivos/principal.nova"), started(false), { ...fromDisk("../examples/stock/principal.nova"), ...stockDay }];
 for (const folder of ["../examples/", "./programas/"]) {
   for (const file of readdirSync(here(folder)).filter(f => f.endsWith(".nova"))) cases.push(fromDisk(folder + file));
 }

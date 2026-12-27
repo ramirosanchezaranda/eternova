@@ -1,0 +1,239 @@
+# Las reglas del negocio. No preguntan ni muestran nada: por eso se entienden y se prueban solas.
+usar filtrar, ordenar_por, todos, tramo, valores de "listas"
+usar absoluto, con_formato de "números"
+usar completar, completar_al_final, sin_tildes de "textos"
+
+opciones Pago:
+  efectivo
+  débito
+  crédito(cuotas: entero)
+  transferencia
+
+# La plata va en centavos, siempre: los enteros no se redondean.
+estructura Producto:
+  nombre: texto
+  precio: entero
+  cantidad: entero
+  mínimo: entero = 0
+
+estructura Renglón:
+  producto: texto
+  cantidad: entero
+
+estructura Venta:
+  fecha: texto
+  renglones: lista de Renglón
+  total: entero
+  pago: Pago
+
+estructura Resultado:
+  productos: diccionario de texto a Producto
+  venta: Venta
+
+estructura Resumen:
+  total: entero = 0
+  por_pago: diccionario de texto a entero = {}
+  más_vendidos: lista de Renglón = []
+
+# "  Café  Molido" y "cafe molido" son el mismo producto.
+acción clave_de(nombre: texto) devuelve texto:
+  devolver unir(separar(sin_tildes(minúsculas(nombre)), " ").filtrar(con palabra: palabra != ""), " ")
+
+acción pesos(centavos: entero) devuelve texto:
+  fijo sin_signo = absoluto(centavos)
+  fijo signo = "-" si centavos < 0 si no ""
+  devolver "{signo}${con_formato(cociente(sin_signo, 100), 0)},{completar("{sin_signo % 100}", 2, "0")}"
+
+acción _son_dígitos(t: texto) devuelve booleano:
+  por cada letra en t:
+    si no contiene("0123456789", letra):
+      devolver falso
+  devolver t != ""
+
+# Entiende 1500, 1.500 y $ 1.500,50. Con 1.5 no adivina: puede ser uno y medio, o mil quinientos mal escrito.
+acción centavos_de(escrito: texto) devuelve entero o falla:
+  fijo problema = "\"{escrito}\" no es un precio. Se escribe así: 1500 o 1.500,50"
+  dato t = recortar(escrito)
+  si empieza_con(t, "$"):
+    cambiar t a recortar(tramo(t, 1, largo(t)))
+  fijo partes = separar(t, ",")
+  fijo centavos = partes[1] si largo(partes) == 2 si no "00"
+  si largo(partes) > 2 o largo(centavos) > 2 o no _son_dígitos(centavos):
+    fallar problema
+  fijo grupos = separar(partes[0], ".")
+  por cada i, grupo en grupos:
+    fijo está_bien = largo(grupos) == 1 o largo(grupo) == 3 o (i == 0 y largo(grupo) < 3)
+    si no está_bien o no _son_dígitos(grupo):
+      fallar problema
+  si largo(unir(grupos, "")) > 11:
+    fallar "\"{escrito}\" es demasiado"
+  devolver entero(unir(grupos, "")) * 100 + entero(completar_al_final(centavos, 2, "0"))
+
+# Un solo renglón por producto, en el orden en que aparecieron.
+acción juntar(renglones: lista de Renglón) devuelve lista de Renglón:
+  dato juntos: diccionario de texto a Renglón = {}
+  por cada r en renglones:
+    fijo clave = clave_de(r.producto)
+    si hay antes = juntos[clave]:
+      cambiar juntos[clave] a Renglón(producto: antes.producto, cantidad: antes.cantidad + r.cantidad)
+    si no:
+      cambiar juntos[clave] a r
+  devolver valores(juntos)
+
+# Descuenta lo vendido y arma la venta. Si algo no se puede, falla: lo que recibió queda como estaba.
+acción vender(productos: diccionario de texto a Producto, renglones: lista de Renglón, pago: Pago, fecha: texto) devuelve Resultado o falla:
+  si largo(renglones) == 0:
+    fallar "La venta está vacía"
+  por cada r en renglones:
+    si r.cantidad <= 0:
+      fallar "La cantidad tiene que ser 1 o más"
+  dato quedan = productos
+  dato vendidos: lista de Renglón = []
+  dato total = 0
+  por cada r en juntar(renglones):
+    fijo clave = clave_de(r.producto)
+    dato p = quedan[clave]
+    si no hay p:
+      fallar "No hay ningún producto que se llame \"{r.producto}\""
+    si r.cantidad > p.cantidad:
+      fallar "No alcanza: {quedan_de(p)}, y la venta lleva {r.cantidad}"
+    cambiar p.cantidad a p.cantidad - r.cantidad
+    cambiar quedan[clave] a p
+    agregar Renglón(producto: p.nombre, cantidad: r.cantidad) a vendidos
+    cambiar total a total + p.precio * r.cantidad
+  devolver Resultado(productos: quedan, venta: Venta(fecha: fecha, renglones: vendidos, total: total, pago: pago))
+
+acción quedan_de(p: Producto) devuelve texto:
+  devolver "{"queda" si p.cantidad == 1 si no "quedan"} {p.cantidad} de {p.nombre}"
+
+# Con un número negativo, corrige una cuenta mal hecha o descuenta lo que se rompió.
+acción ajustar(p: Producto, cambio: entero) devuelve Producto o falla:
+  asegura resultado.cantidad >= 0
+  si p.cantidad + cambio < 0:
+    fallar "No se pueden sacar {-cambio}: {quedan_de(p)}"
+  dato nuevo = p
+  cambiar nuevo.cantidad a p.cantidad + cambio
+  devolver nuevo
+
+# Los que tienen todas las palabras que se buscan. Si hay uno que se llama exactamente así, es ese.
+acción encontrar(productos: diccionario de texto a Producto, escrito: texto) devuelve lista de Producto:
+  fijo buscado = clave_de(escrito)
+  si hay exacto = productos[buscado]:
+    devolver [exacto]
+  devolver por_nombre(productos).filtrar(con p: separar(buscado, " ").todos(con palabra: contiene(clave_de(p.nombre), palabra)))
+
+acción por_nombre(productos: diccionario de texto a Producto) devuelve lista de Producto:
+  devolver valores(productos).ordenar_por(con p: clave_de(p.nombre))
+
+acción falta_reponer(p: Producto) devuelve booleano:
+  devolver p.cantidad < p.mínimo
+
+acción nombre_del_pago(pago: Pago) devuelve texto:
+  según pago:
+    caso efectivo:
+      devolver "Efectivo"
+    caso débito:
+      devolver "Débito"
+    caso crédito:
+      devolver "Crédito"
+    caso transferencia:
+      devolver "Transferencia"
+
+acción resumen_del_día(ventas: lista de Venta, fecha: texto) devuelve Resumen:
+  dato resumen = Resumen()
+  dato vendidos: lista de Renglón = []
+  por cada venta en ventas.filtrar(con v: v.fecha == fecha):
+    fijo medio = nombre_del_pago(venta.pago)
+    cambiar resumen.total a resumen.total + venta.total
+    cambiar resumen.por_pago[medio] a (resumen.por_pago[medio] si falta 0) + venta.total
+    cambiar vendidos a vendidos + venta.renglones
+  # Primero por nombre y después por cantidad: los que empatan quedan por nombre.
+  fijo ordenados = juntar(vendidos).ordenar_por(con r: clave_de(r.producto)).ordenar_por(con r: -r.cantidad)
+  cambiar resumen.más_vendidos a tramo(ordenados, 0, 3)
+  devolver resumen
+
+# ---------- pruebas: eternova probar ----------
+
+acción _negocio() devuelve diccionario de texto a Producto:
+  dato productos: diccionario de texto a Producto = {}
+  por cada p en [Producto(nombre: "Pan", precio: 90000, cantidad: 5, mínimo: 2), Producto(nombre: "Café molido", precio: 450050, cantidad: 1), Producto(nombre: "Café en grano", precio: 600000, cantidad: 3)]:
+    cambiar productos[clave_de(p.nombre)] a p
+  devolver productos
+
+acción _r(producto: texto, cantidad: entero) devuelve Renglón:
+  devolver Renglón(producto: producto, cantidad: cantidad)
+
+acción _motivo(renglones: lista de Renglón) devuelve texto:
+  intentar:
+    fijo hecha = vender(_negocio(), renglones, Pago.efectivo, "2026-12-27")
+    devolver "se vendió por {hecha.venta.total}"
+  si falla motivo:
+    devolver motivo
+
+prueba "la plata se muestra como se lee":
+  comprobar pesos(150050) == "$1.500,50"
+  comprobar pesos(-5) == "-$0,05"
+  comprobar pesos(0) == "$0,00"
+  comprobar pesos(100000000000) == "$1.000.000.000,00"
+
+prueba "un precio se puede escribir de varias formas":
+  por cada escrito, centavos en {"1500": 150000, "1.500,5": 150050, "$ 1.500,50": 150050, " $0,05 ": 5, "12.345.678": 1234567800, "0": 0}:
+    comprobar centavos_de(escrito) == centavos
+
+prueba "un precio dudoso no se adivina":
+  por cada escrito en ["1,555", "hola", "", "$", "-5", "1.5", "1500.50", "1.50,3", ",5", "5,", "1,2,3", ".500", "1..500", "15 00", "1$5", "١٢", "123456789012"]:
+    comprobar falla centavos_de(escrito)
+
+prueba "vender descuenta y suma":
+  fijo hecha = vender(_negocio(), [_r("pan", 2), _r("CAFE MOLIDO", 1)], Pago.crédito(cuotas: 3), "2026-12-27")
+  comprobar hecha.venta == Venta(fecha: "2026-12-27", renglones: [_r("Pan", 2), _r("Café molido", 1)], total: 630050, pago: Pago.crédito(cuotas: 3))
+  comprobar hecha.productos["pan"] == Producto(nombre: "Pan", precio: 90000, cantidad: 3, mínimo: 2)
+  comprobar hecha.productos["cafe en grano"] == _negocio()["cafe en grano"]
+
+prueba "no se vende más de lo que hay":
+  comprobar _motivo([_r("Pan", 6)]) == "No alcanza: quedan 5 de Pan, y la venta lleva 6"
+  comprobar _motivo([_r("Café molido", 2)]) == "No alcanza: queda 1 de Café molido, y la venta lleva 2"
+  comprobar _motivo([_r("Pan", 5)]) == "se vendió por 450000"
+
+prueba "tampoco repartido en dos renglones":
+  comprobar _motivo([_r("Pan", 3), _r("Café molido", 1), _r(" pan ", 3)]) == "No alcanza: quedan 5 de Pan, y la venta lleva 6"
+
+prueba "una venta que no tiene sentido":
+  comprobar _motivo([]) == "La venta está vacía"
+  comprobar _motivo([_r("Pan", 0)]) == "La cantidad tiene que ser 1 o más"
+  comprobar _motivo([_r("Pan", 4), _r("Pan", -1)]) == "La cantidad tiene que ser 1 o más"
+  comprobar _motivo([_r("Queso", 1)]) == "No hay ningún producto que se llame \"Queso\""
+
+prueba "una venta que falla no descuenta nada":
+  fijo antes = _negocio()
+  comprobar falla vender(antes, [_r("Pan", 1), _r("Queso", 1)], Pago.efectivo, "2026-12-27")
+  comprobar antes == _negocio()
+
+prueba "corregir el stock":
+  fijo pan = Producto(nombre: "Pan", precio: 90000, cantidad: 5)
+  comprobar ajustar(pan, 10).cantidad == 15
+  comprobar ajustar(pan, -5).cantidad == 0
+  comprobar falla ajustar(pan, -6)
+
+prueba "buscar un producto":
+  comprobar encontrar(_negocio(), "cafe").largo() == 2
+  comprobar encontrar(_negocio(), "grano caf")[0].nombre == "Café en grano"
+  comprobar encontrar(_negocio(), "PAN")[0].nombre == "Pan"
+  comprobar encontrar(_negocio(), "té") == []
+
+prueba "avisa cuando baja del mínimo":
+  comprobar no falta_reponer(Producto(nombre: "Pan", precio: 1, cantidad: 2, mínimo: 2))
+  comprobar falta_reponer(Producto(nombre: "Pan", precio: 1, cantidad: 1, mínimo: 2))
+
+prueba "el resumen de un día":
+  fijo ventas = [
+    Venta(fecha: "2026-12-26", renglones: [_r("Té", 50)], total: 999, pago: Pago.efectivo),
+    Venta(fecha: "2026-12-27", renglones: [_r("Pan", 2), _r("Queso", 1)], total: 100, pago: Pago.crédito(cuotas: 3)),
+    Venta(fecha: "2026-12-27", renglones: [_r("Azúcar", 3), _r("pan", 1)], total: 20, pago: Pago.efectivo),
+    Venta(fecha: "2026-12-27", renglones: [_r("Ñoquis", 1), _r("Mate", 1)], total: 3, pago: Pago.crédito(cuotas: 1)),
+  ]
+  fijo resumen = resumen_del_día(ventas, "2026-12-27")
+  comprobar resumen.total == 123
+  comprobar resumen.por_pago == {"Crédito": 103, "Efectivo": 20}
+  comprobar resumen.más_vendidos == [_r("Azúcar", 3), _r("Pan", 3), _r("Mate", 1)]
+  comprobar resumen_del_día(ventas, "2020-01-01") == Resumen()

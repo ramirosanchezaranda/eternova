@@ -228,6 +228,7 @@ class Checker {
   }
 
   private offered(module: Module): string[] {
+    if (module.library) return libraryNames(module.file); // también lo que hace cada motor
     return module.ast.body.flatMap(s => ((s.kind === "Action" && !s.route) || s.kind === "Struct" || s.kind === "Union" || s.kind === "Declare") && !s.name.startsWith("_") ? [s.name] : []);
   }
 

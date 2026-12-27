@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { load, render } from "../src/index.js";
 import { from, program, run } from "./ayuda.js";
+import { LIBRARY, libraryNames } from "../src/stdlib.js";
 
 function output(files: Record<string, string>, ...lines: string[]): string[] {
   const result = run(program(...lines), { files });
@@ -80,6 +81,11 @@ describe("errores entre archivos", () => {
     expect(help({}, 'usar tramo de "textos"')).toBe('está en "listas"');
     expect(help({}, 'usar mayúscula de "textos"')).toBe('¿Quisiste decir "mayúsculas"?');
     expect(help({}, 'usar inventado de "tiempo"')).toBe("ahí hay: ahora");
+    expect(help({}, 'usar leer_archivos de "archivos"')).toBe('¿Quisiste decir "leer_archivo"?');
+  });
+  it.each(Object.keys(LIBRARY))('"%s": la ayuda dice todo lo que hay', part => {
+    const [, names] = help({}, `usar xxxxxxxxxxxx de "${part}"`)!.match(/^ahí hay: (.*)$/)!;
+    expect(names.split(", ").sort()).toEqual(libraryNames(part).sort());
   });
   const files = {
     "cuentas.nova": cuentas, "roto.nova": "dato x = 1\ndato y1 = \n", "mal.nova": 'dato x = 1\ncambiar x a "a"\nfijo ok = 1',

@@ -40,7 +40,7 @@ while (Date.now() < until) {
   }
   const source = parts.join("");
   tried++;
-  for (const translate of [build, buildNative, format, review]) {
+  for (const translate of [build, buildNative, (...[code, file]: Parameters<typeof build>) => format(code, file), review]) {
     try {
       for (const { code, message, location: l } of translate(source, "principal.nova", from(files), { tests: true }).diagnostics) {
         const exists = l.line >= 1 && l.column >= 1 && (l.endLine > l.line || l.endColumn > l.column);

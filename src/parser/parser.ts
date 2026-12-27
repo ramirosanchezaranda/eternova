@@ -6,11 +6,14 @@ import type {
 } from "../ast/nodes.js";
 import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
 import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
+import { toShort, type Short } from "../natural.js";
 
 export interface ParseResult {
   ast?: ProgramNode;
   diagnostics: Diagnostic[];
   tokens: Token[];
+  /** El mismo programa en la forma corta. */
+  short?: Short;
 }
 
 // Palabras que no pueden usarse como nombres (sin tildes: ver fold).
@@ -642,6 +645,27 @@ class Parser {
 
   private comparison(): Expression {
     const left = this.binary(() => this.sum(), () => !this.isOptionTest() && this.comparisonOp());
+    // "total no es igual a 0", "nombres está vacía", "nombres no está vacía"
+    const denied = this.isWord("no") && (this.isWord("es", 1) || this.isWord("esta", 1));
+    if (denied) this.advance();
+    if (this.isWord("esta") && (this.isWord("vacia", 1) || this.isWord("vacio", 1))) {
+      this.advance();
+      const location = join(left.location, this.advance().location);
+      const size: Expression = { kind: "Call", name: "largo", args: [left], location };
+      return { kind: "Binary", op: denied ? "!=" : "==", left: size, right: { kind: "Literal", value: 0, decimal: false, location }, location };
+    }
+    if (denied) {
+      const negate = (operand: Expression): Expression => ({ kind: "Unary", op: "no", operand, location: operand.location });
+      if (this.isOptionTest()) {
+        this.advance();
+        const option = this.advance();
+        return negate({ kind: "Is", value: left, option: option.value, location: join(left.location, option.location) });
+      }
+      const op = this.comparisonOp();
+      if (!op) fail("N201", 'comparación incompleta después de "no"', this.current().location, "por ejemplo: no es igual a, no está vacía");
+      const right = this.sum();
+      return negate({ kind: "Binary", op, left, right, location: join(left.location, right.location) });
+    }
     if (!this.isOptionTest()) return left;
     this.advance();
     const option = this.advance();
@@ -976,10 +1000,22 @@ function join(from: SourceLocation, to: SourceLocation): SourceLocation {
 export function parse(source: string, file = "<memoria>", free = false): ParseResult {
   const { tokens, diagnostics } = lex(source, file, free);
   if (diagnostics.length) return { diagnostics, tokens };
-  const parser = new Parser(tokens, linesOf(source));
+  const short = toShort(tokens);
+  if (short.diagnostics.length) return { diagnostics: short.diagnostics, tokens };
+  const parser = new Parser(short.tokens, linesOf(source));
   try {
     const ast = parser.program();
-    return parser.diagnostics.length ? { diagnostics: parser.diagnostics, tokens } : { ast, diagnostics: [], tokens };
+    if (parser.diagnostics.length) return { diagnostics: parser.diagnostics, tokens };
+    // Lo que usa una frase de la biblioteca se trae solo, si no está ya.
+    const known = new Map(ast.uses.flatMap(u => u.names.map(n => [fold(n.name), u.path])));
+    for (const s of ast.body) if (s.kind === "Action") known.set(fold(s.name), "");
+    for (const use of short.uses) {
+      const [{ name, location }] = use.names;
+      const place = known.get(fold(name));
+      if (place === undefined) ast.uses.push(use);
+      else if (place !== use.path) return { diagnostics: [{ code: "N204", message: `esta frase usa "${name}" de "${use.path}", y acá hay otra acción que se llama igual`, help: "cambiale el nombre a la tuya", location }], tokens };
+    }
+    return { ast, diagnostics: [], tokens, short };
   } catch (error) {
     if (!(error instanceof NovaError)) throw error;
     return { diagnostics: [error.diagnostic], tokens };

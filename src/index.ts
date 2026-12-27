@@ -4,6 +4,7 @@ import { NovaError, type Diagnostic } from "./diagnostics.js";
 import { loadModules, tooNested, type Loaded, type Module, type ReadFile } from "./modules.js";
 import { toRust } from "./native/native.js";
 import { parse } from "./parser/parser.js";
+import { answer } from "./natural.js";
 import type { Host } from "./runtime/runtime.js";
 import { warnings } from "./warnings.js";
 
@@ -19,7 +20,12 @@ export type { Files, Host, Reply, Request, Server } from "./runtime/runtime.js";
 interface Built { diagnostics: Diagnostic[]; sources: Map<string, string> }
 
 /** Lee, revisa y, si está todo bien, traduce con "translate". */
-function prepare<T>(source: string, file = "<memoria>", read: ReadFile | undefined, translate: (loaded: Loaded & { main: Module }) => T): Built & { result?: T } {
+function prepare<T>(source: string, file: string | undefined, read: ReadFile | undefined, translate: (loaded: Loaded & { main: Module }) => T): Built & { result?: T } {
+  const { diagnostics, ...built } = attempt(source, file, read, translate);
+  return { ...built, diagnostics: diagnostics.map(d => answer(d, built.sources.get(d.location.file))) };
+}
+
+function attempt<T>(source: string, file = "<memoria>", read: ReadFile | undefined, translate: (loaded: Loaded & { main: Module }) => T): Built & { result?: T } {
   const loaded = loadModules(source, file, read);
   const { modules, main, sources } = loaded;
   if (!main || loaded.diagnostics.length) return { sources, diagnostics: loaded.diagnostics };

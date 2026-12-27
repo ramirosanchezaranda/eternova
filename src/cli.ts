@@ -17,6 +17,7 @@ const USAGE = `eterNova: un lenguaje de programación en español
   eternova probar                     ejecuta las pruebas de esta carpeta, o las de un archivo: probar precios.nova
   eternova revisar                    busca errores y descuidos en esta carpeta, sin ejecutar
   eternova formatear                  deja parejo el código de esta carpeta; con --revisar, solo avisa
+                                      con --natural o --corto, además lo pasa a esa forma de escribir
   eternova compilar principal.nova    crea un ejecutable (necesita Rust)
   eternova explicar N303              explica un error, con ejemplos
   eternova traducir principal.nova    muestra el JavaScript que genera; con rust al final, el Rust
@@ -132,20 +133,20 @@ function check(places: string[]): void {
   else console.log(`Sin errores.${shown.size ? ` ${shown.size} ${shown.size === 1 ? "aviso" : "avisos"}.` : ""}`);
 }
 
-function tidy(places: string[], onlyCheck: boolean): void {
+function tidy(places: string[], onlyCheck: boolean, style?: "natural" | "corta"): void {
   let uneven = 0;
   let broken = false;
   for (const file of novaFiles(places)) {
     const source = read(file) ?? stop(`No se pudo leer el archivo: ${file}`);
-    const { code, diagnostics } = format(source, file);
+    const { code, diagnostics } = format(source, file, style);
     for (const d of diagnostics) console.error(`\n${showProblem(d, new Map([[file, source]]))}`);
     if (diagnostics.length) broken = true;
     if (code === source) continue;
     uneven++;
     if (!onlyCheck) writeFileSync(file, code);
-    console.log(`${onlyCheck ? "Desparejo" : "Formateado"}: ${file}`);
+    console.log(`${style ? onlyCheck ? "Para cambiar" : `En la forma ${style}` : onlyCheck ? "Desparejo" : "Formateado"}: ${file}`);
   }
-  if (!uneven && !broken) console.log("Todo está parejo.");
+  if (!uneven && !broken) console.log(style ? `Todo está en la forma ${style}.` : "Todo está parejo.");
   if (broken || (onlyCheck && uneven)) process.exitCode = 1;
 }
 
@@ -183,7 +184,10 @@ function main(args: string[]): void {
   if (command === "nuevo") return create(args.filter(a => a !== "--web"), args.includes("--web"));
   if (command === "probar") return test(args.map(slashes));
   if (command === "revisar") return check(args.map(slashes));
-  if (command === "formatear") return tidy(args.filter(a => a !== "--revisar").map(slashes), args.includes("--revisar"));
+  if (command === "formatear") {
+    const style = args.includes("--natural") ? "natural" : args.includes("--corto") ? "corta" : undefined;
+    return tidy(args.filter(a => !["--revisar", "--natural", "--corto"].includes(a)).map(slashes), args.includes("--revisar"), style);
+  }
   if (command === "explicar") {
     const code = args[0] ?? stop("Falta decir qué error, por ejemplo: eternova explicar N303");
     return console.log(explain(code) ?? stop(`No existe el error "${code}".`));

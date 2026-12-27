@@ -84,6 +84,8 @@ class Checker {
   /** ¿Hay alguien que atienda una falla en este punto? Y cuántas cosas pueden fallar acá. */
   private handled = false;
   private failures = 0;
+  /** Cuántos errores había al empezar esta instrucción: si ya tiene uno, no se le suman los que salen de él. */
+  private begun = 0;
   /** Archivos de los datos guardados. */
   private readonly files = new Set<string>();
   /** Bucles abiertos en este punto. */
@@ -435,10 +437,11 @@ class Checker {
   }
 
   private statement(s: Statement, scope: Scope): void {
+    this.begun = this.diagnostics.length;
     switch (s.kind) {
       case "Declare": {
         const actual = s.type ? this.assign(s.type, s.value, scope, `"${s.name}" es de tipo ${typeName(s.type)}`) : this.value(s.value, scope);
-        if (!s.type && typeof actual === "object" && !isComplete(actual)) {
+        if (!s.type && typeof actual === "object" && !isComplete(actual) && this.diagnostics.length === this.begun) {
           this.report("N303", `no se puede deducir el tipo de "${s.name}"`, s.value.location,
             `escribilo, por ejemplo: dato ${s.name}: ${isDict(actual) ? "diccionario de texto a entero" : isOptional(actual) ? "opcional texto" : "lista de entero"} = ...`);
         }
@@ -960,6 +963,7 @@ class Checker {
     if (isFunction(expected) && expected.params.some(p => involves(p, t => t === "desconocido"))) return "desconocido"; // otro valor ya dio su error: ver "fit"
     if (!isFunction(expected) || expected.params.some(p => !isComplete(p) || involves(p, isFresh))) {
       const [param] = e.params;
+      if (this.diagnostics.length > this.begun) return "desconocido";
       if (param) this.report("N303", `no se puede deducir el tipo de "${param.name}"`, e.location, "escribilo donde la guardás, por ejemplo: fijo f: acción(entero) devuelve entero = con n: n + 1");
       else this.report("N303", "falta decir qué tipo de acción es", e.location, "escribilo donde la guardás, por ejemplo: fijo f: acción() devuelve entero = con nada: 1");
       return "desconocido";

@@ -1,6 +1,7 @@
 import type { Place } from "../ast/nodes.js";
 import { fold, linesOf, type Diagnostic, type SourceLocation } from "../diagnostics.js";
 import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
+import { isNaturalVerb } from "../natural.js";
 import { HtmlScanner, type Problem } from "./html.js";
 
 export type TokenKind = "LINE" | "INDENT" | "DEDENT" | "STRING" | "HTML" | "NUMBER" | "WORD" | "PUNCT" | "EOF";
@@ -142,7 +143,9 @@ function track(tokens: Token[], open: Token[]): void {
 function blockKind(tokens: Token[]): "HTML" | "STRING" | undefined {
   const [word, colon] = tokens.slice(-2);
   if (tokens.length < 3 || colon.value !== ":" || word.kind !== "WORD") return undefined;
-  if (!["dato", "fijo", "cambiar", "devolver", "mostrar", "comprobar"].includes(fold(tokens[0].value))) return undefined;
+  const natural = isNaturalVerb(tokens[0].value) && !["funcion", "accion"].includes(fold(tokens[2].value)); // "... y devuelve un texto:"
+  if (!natural && !["dato", "fijo", "cambiar", "devolver", "mostrar", "comprobar"].includes(fold(tokens[0].value))) return undefined;
+  if (natural && fold(word.value) === "pagina" && fold(tokens.at(-3)!.value) === "la") return "HTML"; // respondamos con la página:
   return word.value === "html" ? "HTML" : word.value === "texto" ? "STRING" : undefined;
 }
 

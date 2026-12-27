@@ -532,6 +532,28 @@ Caja(lados: [1, 5, 9], margen: 2)
 [1, 5]
 ```
 
+Ese dato `fijo` ya vale desde el principio: una acción lo puede usar aunque se la llame antes de la línea que lo declara. Con cualquier otro dato es un error al ejecutar (N401).
+
+```nova
+acción saludar():
+  mostrar "{SALUDO}, {unir(NOMBRES, " y ")}"
+
+saludar()
+fijo NOMBRES = ["Ana", "Leo"]
+fijo SALUDO = "Hola"
+```
+
+```salida
+Hola, Ana y Leo
+```
+
+```nova error N401
+acción ver():
+  mostrar total
+ver()
+fijo total = 2 + 3
+```
+
 ```nova error N209
 dato base = 5
 acción sumar(a: entero, b: entero = base) devuelve entero:
@@ -2563,6 +2585,7 @@ Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
 - **Con qué empieza** se dice después del nombre: `prueba "vende" con respuestas ["pan", "3"]:`. Puede llevar `respuestas` y `argumentos`, que son listas, `archivos`, `entorno` e `internet`, que son diccionarios, y `momento`. Van separados con coma, y escritos ahí mismo o en un dato `fijo` (N209), porque se usan antes de que el programa empiece.
 - `internet {"https://api.com/hora": "12:30"}` dice qué contesta cada dirección. Sin lo que va después del `?`, vale para cualquier consulta. Si el contenido empieza con `HTTP/`, es la respuesta entera: `"HTTP/1.1 404 No está"`. Las demás direcciones no contestan.
 - `momento "2026-12-27 15:30"` fija la hora con la que empieza; sin hora, son las 00:00. `esperar` no espera, pero adelanta el reloj.
+- Da lo mismo en cualquier computadora: lo que sale al azar es siempre igual, y no hay huso horario.
 - `pantalla()`, de `"pruebas"`, da todo lo que se vio hasta ahí: lo que se mostró, y cada pregunta con su respuesta.
 - Si el programa hace una pregunta o termina con `salir`, llega hasta ahí, y después se ejecuta la prueba.
 - Una falla que nadie atiende hace que la prueba salga mal.
@@ -3021,8 +3044,11 @@ Son la prueba de que alcanza para cosas de verdad. Cada uno va en su carpeta de 
 
 ### 7.4 Clima
 
+✓ Hecho
+
 `examples/clima`, en la terminal: `eternova clima.nova "Buenos Aires"` muestra el tiempo de hoy y de mañana, con [Open-Meteo](https://open-meteo.com): no pide clave y es gratis para uso no comercial, pero hay que nombrarlo.
 
+- Si hay varios lugares con ese nombre, es el más conocido. Con `"Córdoba, España"` se elige el país o la provincia.
 - Guarda las respuestas 30 minutos, para no pedir de más.
 - Sin internet, muestra lo último que sabe y de cuándo es.
 - Al final dice de dónde salen los datos: `Datos de Open-Meteo.com (CC BY 4.0)`.

@@ -1487,7 +1487,7 @@ Más detalle: eternova explicar N503
 - Al ejecutar o compilar el programa, las pruebas no se ejecutan: pueden quedar en el mismo archivo.
 - `eternova probar`, sin nada, ejecuta las de todos los archivos de la carpeta.
 
-**Cada prueba empieza de cero y no toca nada de verdad.** El programa se vuelve a ejecutar para cada una. Los archivos son de mentira y empiezan vacíos, `esperar` no espera (solo adelanta el reloj), internet no contesta y no hay nadie para responder preguntas: si el programa hace una, llega hasta ahí y sigue la prueba.
+**Cada prueba empieza de cero y no toca nada de verdad.** El programa se vuelve a ejecutar para cada una. Los archivos son de mentira y empiezan vacíos, `esperar` no espera (solo adelanta el reloj), internet no contesta y no hay nadie para responder preguntas: si el programa hace una, llega hasta ahí y sigue la prueba. Además da lo mismo en cualquier computadora: lo que sale al azar es siempre igual, y no hay diferencia horaria.
 
 ### Probar un programa que pregunta
 

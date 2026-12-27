@@ -33,7 +33,7 @@ it("las cuentas de la web de tareas son las del login: si cambia uno, cambia el 
 /** Los archivos que deja un programa, para que los encuentre la próxima vez. */
 type Disk = ReturnType<typeof memoryFiles>;
 
-/** Usa un programa de la terminal: devuelve todo lo que se vio, con las respuestas en su lugar. */
+/** Usa un programa de la terminal, sin internet: devuelve todo lo que se vio, con las respuestas en su lugar. */
 function use(name: string, answers: string[], { disk = memoryFiles(), args = [] as string[], now = Date.UTC(2026, 11, 27, 15) } = {}): string {
   const path = join(examples, name).replaceAll("\\", "/");
   const { program, diagnostics } = build(read(path)!, path, read);
@@ -43,7 +43,7 @@ function use(name: string, answers: string[], { disk = memoryFiles(), args = [] 
   try {
     program.run({
       ...nodeHost(d => { screen += `${d.code} ${d.message}\n`; }, line => { screen += `${line}\n`; }),
-      files: disk, args, now: () => now, wait() {},
+      files: disk, args, now: () => now, wait() {}, curl: () => ({ problem: "6" }),
       ask(question) {
         const answer = left.shift();
         screen += `${question} ${answer ?? "(sin respuesta)"}\n`;
@@ -109,5 +109,19 @@ describe("stock", () => {
     const before = disk.all()["negocio.json"];
     expect(session(disk, "1", "pan", "3").at(-1)).toBe("N405 se terminó la entrada y falta una respuesta");
     expect(disk.all()["negocio.json"]).toBe(before);
+  });
+});
+
+describe("clima", () => {
+  const ask = (disk: Disk, ...args: string[]) => use("clima/clima.nova", [], { disk, args });
+  it("sin internet y sin nada guardado termina con código 1, y no crea el archivo", () => {
+    const disk = memoryFiles();
+    expect(ask(disk, "Córdoba")).toBe("No se pudo saber: no se encontró geocoding-api.open-meteo.com.\n(sale con 1)\n");
+    expect(ask(disk)).toBe('¿De qué lugar? Por ejemplo: eternova clima.nova "Buenos Aires"\n(sale con 1)\n');
+    expect(disk.all()).toEqual({});
+  });
+  it("sin comillas también se entiende, y con algo guardado termina bien", () => {
+    const copy = { cuándo: Date.UTC(2026, 11, 27, 14, 45) / 1000, lugar: { nombre: "Buenos Aires, Argentina", latitud: -34.6, longitud: -58.4 }, pronóstico: { código: null, temperatura: null, desfase: -10800, días: [] } };
+    expect(ask(memoryFiles({ "clima.json": JSON.stringify({ "buenos aires": copy }) }), "Buenos", "Aires")).toBe("Buenos Aires, Argentina\n\nAhora: ?, sin datos.\n\nDatos de Open-Meteo.com (CC BY 4.0)\n");
   });
 });

@@ -409,7 +409,9 @@ class Checker {
           this.files.add(s.saved.path);
         }
         const global = scope === this.here.globals;
-        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name), written: global ? this.fixed(s.name) : undefined }, s.location);
+        const written = global ? this.fixed(s.name) : undefined;
+        s.written = !!written;
+        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name), written }, s.location);
         break;
       }
       case "Change": {

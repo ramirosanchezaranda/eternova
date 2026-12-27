@@ -362,7 +362,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       save();
       throw new NovaExit(code);
     },
-    zone: (seconds: number) => -new Date(seconds * 1000).getTimezoneOffset() * 60,
+    zone: (seconds: number) => host.testing ? 0 : -new Date(seconds * 1000).getTimezoneOffset() * 60,
     randomInt: () => { const [a, b] = new Uint32Array(random(8).buffer); return (a & 0xFFFFF) * 2 ** 32 + b; },
     curl(config: string, l: number): string {
       save();

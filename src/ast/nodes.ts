@@ -110,7 +110,7 @@ export interface CaseNode extends Base {
 }
 
 export type Statement =
-  | (Base & { kind: "Declare"; name: string; mutable: boolean; type?: NovaType; value: Expression; /** guardado en "archivo.json" */ saved?: { path: string; location: SourceLocation } })
+  | (Base & { kind: "Declare"; name: string; mutable: boolean; type?: NovaType; value: Expression; /** guardado en "archivo.json" */ saved?: { path: string; location: SourceLocation }; /** Lo completa el revisor: es fijo, y vale lo que tiene escrito, sin cuentas. */ written?: boolean })
   | (Base & { kind: "Change"; target: Expression; value: Expression })
   | (Base & { kind: "Append"; target: Expression; value: Expression })
   | (Base & { kind: "Print"; value: Expression })

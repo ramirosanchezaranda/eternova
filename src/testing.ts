@@ -3,6 +3,7 @@ import { NovaError, render, type Diagnostic } from "./diagnostics.js";
 import { build } from "./index.js";
 import type { ReadFile } from "./modules.js";
 import { memoryFiles } from "./runtime/memory.js";
+import { randomFrom } from "./runtime/random.js";
 import { FileProblem, type Host } from "./runtime/runtime.js";
 import { momentOf } from "./types.js";
 
@@ -14,7 +15,10 @@ export interface TestReport {
   sources: Map<string, string>;
 }
 
-/** Donde se ejecuta cada prueba: nada de lo que haga el programa llega afuera. Empieza con lo que la prueba dice. */
+/**
+ * Donde se ejecuta cada prueba: nada de lo que haga el programa llega afuera. Empieza con lo que la prueba dice.
+ * Lo demás es igual en cualquier computadora: el azar repite la misma serie, y no hay huso horario.
+ */
 export function testHost(scrypt?: Host["scrypt"], { respuestas, argumentos = [], archivos, entorno = {}, internet = {}, momento }: Given = {}): Host {
   const files = memoryFiles(archivos);
   const start = momento === undefined ? undefined : momentOf(momento);
@@ -32,6 +36,7 @@ export function testHost(scrypt?: Host["scrypt"], { respuestas, argumentos = [],
     }),
     screen: () => shown.join("\n"),
     now: () => (start ?? Date.now()) + waited,
+    random: randomFrom(1),
     wait(milliseconds) { waited += milliseconds; },
     exit() {}, serve() {},
     curl(config) {

@@ -72,8 +72,8 @@ function expected({ source, answers, file = "p.nova", read }: Case): string {
 }
 
 const folder = mkdtempSync(join(tmpdir(), "eternova-test-"));
-const run = (command: string, args: string[], input = "", cwd = folder) => new Promise<{ status: number | null; out: string; err: string }>(done => {
-  const child = spawn(command, args, { cwd });
+const run = (command: string, args: string[], input = "", cwd = folder, env = process.env) => new Promise<{ status: number | null; out: string; err: string }>(done => {
+  const child = spawn(command, args, { cwd, env });
   let [out, err] = ["", ""];
   child.stdout.setEncoding("utf8").on("data", d => { out += d; });
   child.stderr.setEncoding("utf8").on("data", d => { err += d; });
@@ -110,6 +110,25 @@ async function compare(c: Case, i: number): Promise<void> {
     return expected(c);
   });
   if (out + err !== wanted) differ(c.name, c.source, wanted, out + err);
+}
+
+/** Programas que se usan desde la terminal: lo que muestran, con qué código terminan y los archivos que dejan. */
+async function compareRuns(c: Case, runs: { args: string[]; disk?: Record<string, string>; input?: string }[]): Promise<void> {
+  const program = await compile(c, "terminal", 1);
+  if (!program) return;
+  const nowhere = "http://127.0.0.1:1"; // sin internet: lo que se pida va a un lugar donde no hay nadie
+  const env = { ...process.env, https_proxy: nowhere, HTTPS_PROXY: nowhere, http_proxy: nowhere, HTTP_PROXY: nowhere };
+  for (const { args, disk = {}, input } of runs) {
+    checked++;
+    const [mine, theirs] = await Promise.all([[process.execPath, "--import", import.meta.resolve("tsx"), here("../src/cli.ts"), c.file!], [program]].map(async ([command, ...first]) => {
+      const cwd = mkdtempSync(join(folder, "d"));
+      writeAll(cwd, disk);
+      const { status, out, err } = await run(command, [...first, ...args], input, cwd, env);
+      const left = readdirSync(cwd, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => join(e.parentPath, e.name)).sort().map(path => `${path.slice(cwd.length)}: ${readFileSync(path, "utf8")}`);
+      return [out + err, `termina con ${status}`, ...left].join("\n");
+    }));
+    if (mine !== theirs) differ(`${c.name} ${args.join(" ")}`, "", mine, theirs);
+  }
 }
 
 // ---------- programas que atienden rutas ----------
@@ -336,6 +355,9 @@ await compareServer(fromDisk("./programas/web/permitir.nova"), ["http://localhos
     { route: "PUT /p/1", form: "", headers: { ...headers, "Content-Length": "1000001" } }, { route: "PUT /p/1", form: "x", headers: { ...headers, "Content-Type": "multipart/form-data" } }
   ];
 }));
+
+const weather = (minutes: number) => ({ "clima.json": JSON.stringify({ "san martin": { cuándo: Math.floor(Date.now() / 1000) - minutes * 60, lugar: { nombre: "San Martín, Mendoza, Argentina", latitud: -33.08103, longitud: -68.46814 }, pronóstico: { código: 1, temperatura: -0.4, desfase: -10800, días: [{ fecha: { año: 2026, mes: 12, día: 27 }, código: 95, mínima: -3.5, máxima: 2.5, lluvia: 0 }, { fecha: { año: 2099, mes: 2, día: 28 }, código: null, mínima: null, máxima: 30, lluvia: null }] } } }) });
+await compareRuns(fromDisk("../examples/clima/clima.nova"), [{ args: [] }, { args: ["Córdoba, España"] }, { args: ["San", "MARTÍN "], disk: weather(10) }, { args: ["san martin"], disk: weather(60) }, { args: ["san martin"], disk: { "clima.json": "[]" } }]);
 
 const lan = Object.values(networkInterfaces()).flat().find(i => i && !i.internal && i.family === "IPv4")?.address;
 await compareServer(fromDisk("./programas/web/red.nova"), ["127.0.0.1", ...(lan ? [lan] : [])].flatMap(by => ["/ip", "/cookie"].flatMap(path => [

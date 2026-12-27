@@ -250,13 +250,13 @@ export function pathOf(target: Expression): { root: string; rootNode: Expression
   return { root: node.name, rootNode: node, steps };
 }
 
-/** "2026-12-27 15:30", en la hora de esta computadora, en milisegundos desde 1970. */
+/** "2026-12-27 15:30" en milisegundos desde 1970. En las pruebas no hay huso horario. */
 export function momentOf(text: string): number | undefined {
   const parts = text.match(/^(\d{4})-(\d\d)-(\d\d)(?: ([01]\d|2[0-3]):([0-5]\d))?$/)?.slice(1).map(n => Number(n ?? 0));
   if (!parts) return;
   const [year, month, day, hour, minute] = parts;
-  const date = new Date(year, month - 1, day, hour, minute);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date.getTime() : undefined;
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? date.getTime() : undefined;
 }
 
 /** Una prueba se revisa y se traduce como una acción que puede fallar. Ningún nombre empieza con un número: el suyo no choca con otro. */
@@ -273,11 +273,14 @@ export function dispatcherOf(modules: { ast: ProgramNode; routes?: unknown }[]):
 export const DEFINITIONS: Statement["kind"][] = ["Action", "Struct", "Union", "Test"];
 
 /**
- * Separa las instrucciones del nivel principal. "unready" son los datos declarados
- * después de la primera llamada: una acción podría leerlos antes de que tengan valor.
+ * Separa las instrucciones del nivel principal. Los datos fijos con un valor escrito no dependen de nada: van
+ * primero. "unready" son los demás que se declaran después de la primera llamada: una acción podría leerlos
+ * antes de que tengan valor.
  */
 export function splitProgram(program: ProgramNode): { main: Statement[]; unready: Set<string> } {
-  const main = program.body.filter(s => !DEFINITIONS.includes(s.kind));
+  const isWritten = (s: Statement): boolean => s.kind === "Declare" && !!s.written;
+  const all = program.body.filter(s => !DEFINITIONS.includes(s.kind));
+  const main = [...all.filter(isWritten), ...all.filter(s => !isWritten(s))];
   const first = main.findIndex(hasCall);
   const late = first < 0 ? [] : main.slice(first);
   return { main, unready: new Set(late.flatMap(s => s.kind === "Declare" ? [s.name] : [])) };

@@ -205,6 +205,22 @@ describe("con qué empieza una prueba", () => {
     expect(test('usar pedir, consultar, Consulta de "internet"', 'prueba "a" con internet {"http://a.com/b?q=t%C3%A9%20%26%201&%C3%B1=": "uno", "http://a.com/b?x=1&q=2#fin": "dos", "http://a.com/b?": "tres"}:',
       '  comprobar pedir("http://a.com/b", {"q": "té & 1", "ñ": ""}).cuerpo == "uno"', '  comprobar pedir("http://a.com/b?x=1#fin", {"q": "2"}).cuerpo == "dos"', '  comprobar consultar(Consulta(dirección: "http://a.com/b?", parámetros: {})).cuerpo == "tres"')).toEqual(["bien"]);
   });
+  it("dan lo mismo en cualquier computadora: ni el huso horario ni el azar cambian", () => {
+    const before = process.env.TZ;
+    const at = (zone: string) => {
+      process.env.TZ = zone;
+      try {
+        const { results } = runTests(program('usar ahora de "tiempo"', 'usar momento_actual, hora_a_texto de "fechas"', 'usar entero_al_azar, mezclar de "azar"',
+          'prueba "a" con momento "2026-12-27 15:30":', '  comprobar "{ahora()} {hora_a_texto(momento_actual())} {entero_al_azar(1, 1000000)} {mezclar([1, 2, 3, 4, 5])}" == ""'), "p.nova");
+        return results[0].problem!.help;
+      } finally {
+        if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+      }
+    };
+    const first = at("America/Argentina/Buenos_Aires");
+    expect(first).toMatch(/1798385400 15:30 \d+ \[/);
+    expect(at("Asia/Tokyo")).toBe(first);
+  });
   it("esperar adelanta el reloj, también sin momento", () => {
     expect(test('usar ahora de "tiempo"', 'usar esperar de "sistema"', 'prueba "a":', "  fijo antes = ahora()", "  esperar(1800.5)", "  comprobar ahora() - antes >= 1800 y ahora() - antes < 1810")).toEqual(["bien"]);
   });

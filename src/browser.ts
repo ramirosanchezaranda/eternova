@@ -3,6 +3,7 @@ import type { Diagnostic } from "./diagnostics.js";
 import { NovaError } from "./diagnostics.js";
 import { build } from "./index.js";
 import { memoryFiles } from "./runtime/memory.js";
+import { randomFrom } from "./runtime/random.js";
 import type { Reply, Server } from "./runtime/runtime.js";
 import { scrypt } from "./runtime/scrypt.js";
 
@@ -55,18 +56,6 @@ function spin(milliseconds: number): void {
 
 export function newSession(time: () => number = Date.now, wait: (milliseconds: number) => void = spin, files: Record<string, string> = {}): Session {
   return { answers: [], seed: crypto.getRandomValues(new Uint32Array(1))[0], clock: [], files, time, wait };
-}
-
-/** Bytes al azar que salen de una semilla (mulberry32). Alcanzan para un juego, no para una clave de verdad. */
-function randomFrom(seed: number): (length: number) => Uint8Array {
-  let state = seed;
-  const next = () => {
-    state = (state + 0x6D2B79F5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) & 0xFF;
-  };
-  return length => Uint8Array.from({ length }, next);
 }
 
 /** Da la misma hora que la vez anterior mientras haya anotada; después, la de verdad. */

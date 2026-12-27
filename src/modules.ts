@@ -82,7 +82,7 @@ export function loadModules(source: string, file: string, read: ReadFile = () =>
     return text === undefined ? problem(`no se encontró el archivo "${use.path}"`, `tiene que estar en ${path}`) : load(path, text, false);
   };
 
-  const main = load(normalize(file), source, false);
+  const main = load(normalize(file.replaceAll("\\", "/")), source, false); // "C:\programas\principal.nova"
   if (main && !diagnostics.length) {
     const routes = modules.flatMap(m => m.ast.body.filter(s => s.kind === "Action" && s.route) as ActionNode[]);
     const publishes = modules.some(m => m.ast.body.some(s => s.kind === "Publish"));
@@ -93,14 +93,14 @@ export function loadModules(source: string, file: string, read: ReadFile = () =>
 
 /** a/./b/../c → a/c */
 export function normalize(path: string): string {
-  const absolute = path.startsWith("/");
+  const root = path.match(/^\/\/(?=[^/])|^\/?/)![0]; // en Windows, "//servidor/carpeta" está en otra computadora
   const parts: string[] = [];
   for (const part of path.split("/")) {
     if (part === "" || part === ".") continue;
     if (part === ".." && parts.length && parts.at(-1) !== "..") parts.pop();
-    else if (part !== ".." || !absolute) parts.push(part);
+    else if (part !== ".." || !root) parts.push(part);
   }
-  return (absolute ? "/" : "") + parts.join("/");
+  return root + parts.join("/");
 }
 
 function parseFile(source: string, file: string): Pick<ReturnType<typeof parse>, "ast" | "diagnostics"> {

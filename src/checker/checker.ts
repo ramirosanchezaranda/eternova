@@ -211,7 +211,9 @@ class Checker {
         if (hidden || !own) {
           const part = target.library && Object.keys(LIBRARY).find(p => libraryNames(p).includes(name));
           const offered = this.offered(target);
-          this.report("N301", `"${name}" no está en ${file}`, location, part ? `está en "${part}"` : suggest(name, offered) ?? (offered.length ? `ahí hay: ${offered.join(", ")}` : "ese archivo no define nada para usar"));
+          const common = Object.hasOwn(BUILTINS, fold(name)) ? BUILTINS[fold(name)] : undefined;
+          const everywhere = common && !common.internal && !common.from;
+          this.report("N301", `"${name}" no está en ${file}`, location, part ? `está en "${part}"` : everywhere ? "está en todos los programas: se usa sin traerla" : suggest(name, offered) ?? (offered.length ? `ahí hay: ${offered.join(", ")}` : "ese archivo no define nada para usar"));
           this.here.lost.add(name);
           continue;
         }

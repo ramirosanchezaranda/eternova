@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { load, render } from "../src/index.js";
+import { build, load, render } from "../src/index.js";
+import type { Host } from "../src/runtime/runtime.js";
 import { from, program, run } from "./ayuda.js";
 import { LIBRARY, libraryNames } from "../src/stdlib.js";
 
@@ -82,6 +83,18 @@ describe("errores entre archivos", () => {
     expect(help({}, 'usar mayúscula de "textos"')).toBe('¿Quisiste decir "mayúsculas"?');
     expect(help({}, 'usar inventado de "tiempo"')).toBe("ahí hay: ahora");
     expect(help({}, 'usar leer_archivos de "archivos"')).toBe('¿Quisiste decir "leer_archivo"?');
+    expect(help({}, 'usar separar de "textos"')).toBe('está en todos los programas: se usa sin traerla');
+    expect(help({}, 'usar constructor de "textos"')).toMatch(/^ahí hay: /);
+  });
+  it("con una ubicación de Windows, encuentra los demás archivos", () => {
+    const read = from({ "C:/Mis cosas/partes/b.nova": 'usar uno de "../a.nova"\nfijo dos = uno + 1', "C:/Mis cosas/a.nova": "fijo uno = 1" });
+    const main = 'usar dos de "partes/b.nova"\nmostrar dos';
+    const { program, diagnostics } = build(main, "C:\\Mis cosas\\principal.nova", read);
+    expect(diagnostics).toEqual([]);
+    expect(build(main, "\\\\servidor\\datos\\principal.nova", from({ "//servidor/datos/partes/b.nova": "fijo dos = 2" })).diagnostics).toEqual([]);
+    const lines: string[] = [];
+    program!.run({ print: line => lines.push(line) } as Host);
+    expect(lines).toEqual(["2"]);
   });
   it.each(Object.keys(LIBRARY))('"%s": la ayuda dice todo lo que hay', part => {
     const [, names] = help({}, `usar xxxxxxxxxxxx de "${part}"`)!.match(/^ahí hay: (.*)$/)!;

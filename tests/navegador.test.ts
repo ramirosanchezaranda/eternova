@@ -1,4 +1,5 @@
 import { randomBytes, scryptSync } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { build as bundle } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { fromLink, newSession, runInBrowser, toLink, type Session } from "../src/browser.js";
@@ -23,7 +24,7 @@ function play(source: string, answers: string[] = [], session: Session = newSess
 
 describe("en el navegador", () => {
   it("no usa nada de Node", async () => {
-    const { outputFiles: [{ text }] } = await bundle({ entryPoints: [new URL("../src/browser.ts", import.meta.url).pathname], bundle: true, platform: "browser", format: "esm", write: false, logLevel: "silent" });
+    const { outputFiles: [{ text }] } = await bundle({ entryPoints: [fileURLToPath(new URL("../src/browser.ts", import.meta.url))], bundle: true, platform: "browser", format: "esm", write: false, logLevel: "silent" });
     expect(text).not.toMatch(/from "node:|require\("node:/);
   });
 

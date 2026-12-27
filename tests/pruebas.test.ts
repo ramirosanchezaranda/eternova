@@ -129,8 +129,8 @@ describe("archivos de mentira", () => {
   it("hacen lo mismo que los de verdad, con miles de operaciones al azar", () => {
     let state = 20261223;
     const below = (n: number) => { state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0; return state % n; };
-    // Windows entiende ".." distinto ("nada/.." existe, aunque "nada" no), y a "x\0y" le encuentra otro problema.
-    const paths = ["a", "a/b", "a/b/c", "b.txt", "b.txt/x", "a/../b.txt", "./a", "a/", "c//d", "c", "", ".", "..", "a/b/..", "ñ 🙂", "x\0y", "b.txt/", "b.txt/.."].filter(p => process.platform !== "win32" || !/\.\.|\0/.test(p));
+    // Windows entiende distinto ".." ("nada/.." existe, aunque "nada" no) y la barra después de un archivo, y a "x\0y" le encuentra otro problema.
+    const paths = ["a", "a/b", "a/b/c", "b.txt", "b.txt/x", "a/../b.txt", "./a", "a/", "c//d", "c", "", ".", "..", "a/b/..", "ñ 🙂", "x\0y", "b.txt/", "b.txt/.."].filter(p => process.platform !== "win32" || !/\.\.|\0|b\.txt\//.test(p));
     const path = () => paths[below(paths.length)];
     const steps: [string, (files: Files) => unknown][] = [];
     for (let i = 0; i < 4000; i++) {

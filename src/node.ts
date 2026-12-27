@@ -88,6 +88,8 @@ function attempt<T>(path: string, work: () => T, folder = false): T {
   try {
     const isFolder = statSync(path, { throwIfNoEntry: false })?.isDirectory();
     if (isFolder === !folder) throw new FileProblem(isFolder ? "carpeta" : "no es carpeta", path);
+    // En Windows, Node no mira la barra del final: "nuevo/" sería "nuevo".
+    if (!folder && process.platform === "win32" && /[\\/]$/.test(path)) throw new FileProblem("no existe", path);
     return work();
   } catch (error) {
     if (error instanceof FileProblem) throw error;

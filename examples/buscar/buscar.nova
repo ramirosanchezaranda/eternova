@@ -1,0 +1,175 @@
+# Busca un texto en todos los archivos de una carpeta: eternova buscar.nova carpeta "texto"
+programa "Buscar"
+
+usar es_archivo, es_carpeta, es_enlace, existe, leer_archivo, listar_carpeta de "archivos"
+usar convertir, posición, tramo de "listas"
+usar pantalla de "pruebas"
+usar argumentos, salir de "sistema"
+usar sin_tildes de "textos"
+
+fijo USO = "Se usa así: eternova buscar.nova carpeta \"texto\" [--sin-tildes]"
+fijo ANCHO = 200  # letras que se muestran de cada línea
+
+estructura Opciones:
+  carpeta: texto
+  qué: texto
+  parecido: booleano = falso  # sin mirar tildes ni mayúsculas
+
+estructura Hallazgo:
+  línea: entero
+  contenido: texto
+
+estructura Cuenta:
+  líneas: entero = 0
+  archivos: entero = 0
+  salteados: entero = 0
+
+dato cuenta = Cuenta()
+
+# Después de "--" todo se toma tal cual: así se puede buscar algo que empieza con dos guiones.
+acción leer_opciones(escritas: lista de texto) devuelve Opciones o falla:
+  dato sueltas: lista de texto = []
+  dato parecido = falso
+  dato textual = falso
+  por cada e en escritas:
+    si textual o no empieza_con(e, "--"):
+      agregar e a sueltas
+    si no si e == "--":
+      cambiar textual a verdadero
+    si no si e == "--sin-tildes":
+      cambiar parecido a verdadero
+    si no:
+      fallar "No conozco la opción {e}"
+  si largo(sueltas) == 0:
+    fallar "Falta decir en qué carpeta y qué texto"
+  si largo(sueltas) == 1 o sueltas[1] == "":
+    fallar "Falta decir qué texto buscar"
+  si largo(sueltas) > 2:
+    fallar "Sobra \"{sueltas[2]}\": un texto con espacios va entre comillas"
+  si no existe(sueltas[0]):
+    fallar "No existe \"{sueltas[0]}\""
+  devolver Opciones(carpeta: sueltas[0], qué: sueltas[1], parecido: parecido)
+
+acción simple(t: texto) devuelve texto:
+  devolver sin_tildes(minúsculas(t))
+
+# Una línea muy larga se corta alrededor de lo encontrado, para que siempre se vea.
+acción recorte(línea: texto, dónde: entero) devuelve texto:
+  si largo(línea) <= ANCHO:
+    devolver recortar(línea)
+  fijo desde = dónde - cociente(ANCHO, 4) si dónde > cociente(ANCHO, 4) si no 0
+  fijo hasta = desde + ANCHO
+  devolver ("…" si desde > 0 si no "") + recortar(tramo(línea, desde, hasta)) + ("…" si hasta < largo(línea) si no "")
+
+acción buscar_en(contenido: texto, qué: texto, parecido: booleano) devuelve lista de Hallazgo:
+  dato r: lista de Hallazgo = []
+  fijo buscado = simple(qué) si parecido si no qué
+  fijo mirado = simple(contenido) si parecido si no contenido
+  # En la mayoría de los archivos no está: mirar primero el texto entero ahorra separarlo en líneas.
+  si contiene(mirado, buscado):
+    fijo líneas = separar(contenido, "\n")
+    por cada i, línea en separar(mirado, "\n"):
+      fijo dónde = posición(línea, buscado)
+      si hay dónde:
+        agregar Hallazgo(línea: i + 1, contenido: recorte(líneas[i], dónde)) a r
+  devolver r
+
+acción ruta_de(carpeta: texto, nombre: texto) devuelve texto:
+  si carpeta == ".":
+    devolver nombre
+  devolver "{carpeta}{"" si termina_con(carpeta, "/") si no "/"}{nombre}"
+
+# Lo que no se puede leer se saltea y se cuenta: una foto, un programa, una carpeta sin permiso.
+acción recorrer(ruta: texto, opciones: Opciones):
+  intentar:
+    si es_carpeta(ruta):
+      por cada nombre en listar_carpeta(ruta):
+        fijo adentro = ruta_de(ruta, nombre)
+        # Los enlaces no se siguen: uno que apunta más arriba daría vueltas para siempre.
+        si no empieza_con(nombre, ".") y nombre != "node_modules" y no es_enlace(adentro):
+          recorrer(adentro, opciones)
+      devolver
+    si no es_archivo(ruta):
+      fallar "no es un archivo común"
+    fijo hallazgos = buscar_en(leer_archivo(ruta), opciones.qué, opciones.parecido)
+    por cada h en hallazgos:
+      mostrar "{ruta}:{h.línea}: {h.contenido}"
+    si largo(hallazgos) > 0:
+      cambiar cuenta.archivos a cuenta.archivos + 1
+      cambiar cuenta.líneas a cuenta.líneas + largo(hallazgos)
+  si falla:
+    cambiar cuenta.salteados a cuenta.salteados + 1
+
+acción cantidad(n: entero, uno: texto, varios: texto) devuelve texto:
+  devolver "{n} {uno si n == 1 si no varios}"
+
+# Termina con 0 si encontró algo, 1 si no, y 2 si algo está mal escrito, como los otros buscadores.
+acción buscar(escritas: lista de texto) devuelve entero:
+  intentar:
+    fijo opciones = leer_opciones(escritas)
+    recorrer(opciones.carpeta, opciones)
+  si falla motivo:
+    mostrar "{motivo}."
+    mostrar USO
+    devolver 2
+  si cuenta.líneas == 0:
+    mostrar "No está en ningún archivo."
+  si no:
+    mostrar ""
+    mostrar "{cantidad(cuenta.líneas, "línea", "líneas")} en {cantidad(cuenta.archivos, "archivo", "archivos")}."
+  si cuenta.salteados > 0:
+    mostrar cantidad(cuenta.salteados, "archivo salteado: no es de texto, o no se puede leer.", "archivos salteados: no son de texto, o no se pueden leer.")
+  devolver 0 si cuenta.líneas > 0 si no 1
+
+salir(buscar(argumentos()))
+
+# ---------- pruebas ----------
+
+prueba "la primera línea y la última, con y sin salto al final":
+  comprobar buscar_en("pan\nleche\nmás pan", "pan", falso) == [Hallazgo(línea: 1, contenido: "pan"), Hallazgo(línea: 3, contenido: "más pan")]
+  comprobar buscar_en("leche\npan\n", "pan", falso) == [Hallazgo(línea: 2, contenido: "pan")]
+  comprobar buscar_en("", "pan", falso) == []
+
+prueba "sin tildes ni mayúsculas":
+  comprobar largo(buscar_en("Una acción", "ACCION", verdadero)) == 1
+  comprobar largo(buscar_en("Una accion", "ACCIÓN", verdadero)) == 1
+  comprobar buscar_en("Una acción", "ACCION", falso) == []
+
+prueba "una línea muy larga se corta alrededor de lo encontrado":
+  fijo relleno = unir([1, 2, 3, 4, 5].convertir(con _: "relleno, y más relleno, y otra vez relleno, y ya está; "), "")
+  comprobar largo(recorte(relleno, 0)) <= ANCHO + 1
+  fijo h = buscar_en(relleno + "ACÁ" + relleno, "ACÁ", falso)[0]
+  comprobar contiene(h.contenido, "ACÁ") y empieza_con(h.contenido, "…") y termina_con(h.contenido, "…")
+
+prueba "lo que se escribe en la terminal":
+  comprobar falla leer_opciones([])
+  comprobar falla leer_opciones(["."])
+  comprobar falla leer_opciones([".", ""])
+  comprobar falla leer_opciones([".", "dos", "palabras"])
+  comprobar falla leer_opciones([".", "a", "--todo"])
+  comprobar falla leer_opciones(["no-está", "a"])
+  comprobar leer_opciones(["--sin-tildes", ".", "a"]) == Opciones(carpeta: ".", qué: "a", parecido: verdadero)
+  comprobar leer_opciones([".", "--", "--sin-tildes"]) == Opciones(carpeta: ".", qué: "--sin-tildes")
+
+prueba "entra en las subcarpetas, siempre en el mismo orden" con argumentos ["src", "hola"], archivos {
+  "src/b.txt": "hola",
+  "src/a/z.txt": "nada\r\n\tchau, hola\r\n",
+  "src/.git/config": "hola",
+  "src/node_modules/x/x.js": "hola",
+  "afuera.txt": "hola",
+}:
+  comprobar pantalla() == texto:
+    src/a/z.txt:2: chau, hola
+    src/b.txt:1: hola
+
+    2 líneas en 2 archivos.
+
+prueba "la carpeta donde estoy, o un archivo solo" con argumentos [".", "hola"], archivos {"a.txt": "hola", "b/c.txt": "hola"}:
+  comprobar contiene(pantalla(), "\nb/c.txt:1: hola\n")
+  comprobar buscar(["b/c.txt", "hola"]) == 0
+
+prueba "si no está, lo dice" con argumentos ["a.txt", "hola"], archivos {"a.txt": "chau"}:
+  comprobar pantalla() == "No está en ningún archivo."
+
+prueba "si falta algo, explica cómo se usa":
+  comprobar pantalla() == "Falta decir en qué carpeta y qué texto.\n" + USO

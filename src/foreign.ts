@@ -59,7 +59,7 @@ library("azar", { entero_al_azar: "random randint" });
 library("json", { a_json: "stringify dumps", de_json: "loads" });
 library("archivos", {
   leer_archivo: "readfile readfilesync readtextfile", escribir_archivo: "writefile writefilesync", agregar_a_archivo: "appendfile appendfilesync", borrar_archivo: "unlink unlinksync", mover_archivo: "rename renamesync",
-  existe: "exists existssync", es_carpeta: "isdir isdirectory", listar_carpeta: "readdir readdirsync listdir", crear_carpeta: "mkdir mkdirsync makedirs", borrar_carpeta: "rmdir rmdirsync"
+  existe: "exists existssync", es_carpeta: "isdir isdirectory", es_archivo: "isfile", es_enlace: "islink issymlink issymboliclink", listar_carpeta: "readdir readdirsync listdir", crear_carpeta: "mkdir mkdirsync makedirs", borrar_carpeta: "rmdir rmdirsync"
 });
 library("sistema", { salir: "exit", esperar: "sleep settimeout", argumentos: "argv", variable: "getenv env" });
 library("internet", { pedir: "fetch" });

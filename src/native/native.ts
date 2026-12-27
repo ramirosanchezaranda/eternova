@@ -677,6 +677,8 @@ class NativeCompiler {
       case "borrar_archivo": return this.attended(`remove_file(${text()})`);
       case "existe": return `exists(${text()})`;
       case "es_carpeta": return `is_folder(${text()})`;
+      case "es_archivo": return `is_file(${text()})`;
+      case "es_enlace": return `is_link(${text()})`;
       case "listar_carpeta": return this.attended(`list_folder(${text()})`);
       case "crear_carpeta": return this.attended(`make_folder(${text()})`);
       case "borrar_carpeta": return this.attended(`remove_folder(${text()})`);

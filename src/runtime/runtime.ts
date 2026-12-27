@@ -55,6 +55,9 @@ export interface Files {
   /** Solo si está vacía. */
   removeFolder(path: string): void;
   isFolder(path: string): boolean;
+  /** Un archivo común: ni una carpeta, ni un dispositivo del sistema. */
+  isFile(path: string): boolean;
+  isLink(path: string): boolean;
   /** La ubicación completa, sin enlaces, con "/" entre carpetas y sin "/" al final. Nada si no existe. */
   real(path: string): string | undefined;
   /** "tamaño-milisegundos" de un archivo que se puede leer. */
@@ -146,7 +149,8 @@ const escapeHtml = (text: string) => text.replace(/[&<>"']/g, c => HTML[c]);
 
 // Letras con marca y su letra base, para ordenar como un diccionario en español. La ñ va aparte: después de la n.
 const BASES: Record<string, string> = { a: "áàâäãåāăą", c: "çćĉċč", d: "ďđ", e: "éèêëēĕėęě", g: "ĝğġģ", h: "ĥħ", i: "íìîïĩīĭįı", j: "ĵ", k: "ķ", l: "ĺļľŀł", n: "ńņňŉ", o: "óòôöõøōŏő", r: "ŕŗř", s: "śŝşš", t: "ţťŧ", u: "úùûüũūŭůűų", w: "ŵ", y: "ýÿŷ", z: "źżž" };
-const WEIGHTS = new Map(Object.entries(BASES).flatMap(([base, all]) => [...all].map(c => [c.codePointAt(0)!, base.codePointAt(0)! * 2] as const)));
+const BASE_OF = new Map(Object.entries(BASES).flatMap(([base, all]) => [...all].map(c => [c, base] as const)));
+const WEIGHTS = new Map([...BASE_OF].map(([c, base]) => [c.codePointAt(0)!, base.codePointAt(0)! * 2]));
 WEIGHTS.set("ñ".codePointAt(0)!, "n".codePointAt(0)! * 2 + 1);
 function weight(c: string): number {
   const code = c.toLowerCase().codePointAt(0)!;
@@ -155,7 +159,7 @@ function weight(c: string): number {
 const compare = (a: Value, b: Value) => typeof a === "string" ? order(a, b as string) : (a as number) - (b as number);
 function plain(c: string): string {
   const lower = c.toLowerCase();
-  const base = lower === "ñ" ? "n" : Object.keys(BASES).find(b => BASES[b].includes(lower));
+  const base = lower === "ñ" ? "n" : BASE_OF.get(lower);
   return !base ? c : lower === c ? base : base.toUpperCase();
 }
 /** Menor que 0 si a va antes que b. Solo da 0 si son iguales. */
@@ -338,6 +342,8 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     removeFile: (path: string, l: number) => file(l, files => files.remove(path)),
     exists: (path: string, l: number) => file(l, files => files.exists(path)),
     isFolder: (path: string, l: number) => file(l, files => files.isFolder(path)),
+    isFile: (path: string, l: number) => file(l, files => files.isFile(path)),
+    isLink: (path: string, l: number) => file(l, files => files.isLink(path)),
     listFolder: (path: string, l: number): Value[] => file(l, files => files.list(path)).sort(order),
     makeFolder: (path: string, l: number) => file(l, files => files.makeFolder(path)),
     removeFolder: (path: string, l: number) => file(l, files => files.removeFolder(path)),
@@ -421,7 +427,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       return finite(exponent < 0 ? 1 / r : r, l);
     },
     upper: (text: string) => text.toUpperCase(),
-    plain: (text: string) => [...text].map(plain).join(""),
+    plain: (text: string) => text.replace(/[^\0-\x7f]/gu, plain),
     code: (text: string) => text.codePointAt(0) ?? 0,
     letter(code: number): string {
       if (code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)) throw new NovaFailure(`el código ${code} no es de ninguna letra`);

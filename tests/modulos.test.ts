@@ -73,6 +73,14 @@ describe("un dato fijo de otro archivo como valor escrito", () => {
 });
 
 describe("errores entre archivos", () => {
+  it("lo que no se pudo traer da un solo error", () => {
+    expect(errors({ "b.nova": "fijo x = 1" }, 'usar v, Z, w de "b.nova"', "mostrar v", "mostrar v(1)", "dato z: Z = Z(a: 1)", "cambiar w a 2", "agregar 1 a w", "acción f(n: lista de Z) devuelve Z:", "  devolver n[0]", "mostrar otro")).toEqual(["N301 principal.nova:1", "N301 principal.nova:1", "N301 principal.nova:1", "N301 principal.nova:9"]);
+  });
+  it("si está en otra parte de la biblioteca, la ayuda dice en cuál", () => {
+    expect(help({}, 'usar tramo de "textos"')).toBe('está en "listas"');
+    expect(help({}, 'usar mayúscula de "textos"')).toBe('¿Quisiste decir "mayúsculas"?');
+    expect(help({}, 'usar inventado de "tiempo"')).toBe("ahí hay: ahora");
+  });
   const files = {
     "cuentas.nova": cuentas, "roto.nova": "dato x = 1\ndato y1 = \n", "mal.nova": 'dato x = 1\ncambiar x a "a"\nfijo ok = 1',
     "yo.nova": 'usar b de "vos.nova"\nfijo a1 = 1', "vos.nova": 'usar a1 de "yo.nova"\nfijo b = 1', "puente.nova": 'usar crear de "cuentas.nova"\nfijo propio = 1'

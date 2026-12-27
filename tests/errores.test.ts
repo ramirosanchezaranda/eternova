@@ -16,6 +16,8 @@ describe("un error no trae otros", () => {
     ["el tipo de un dato fijo por defecto se mira donde se usa", program('fijo partes = ["a", "b"]', "acción f(n: lista de entero = partes):", "  mostrar n", "f()"), ["N303@2"]],
     ["un caso con un dato que cambia", program("dato a = 5", "según 5:", "  caso a:", "    mostrar 1", "  si no:", "    mostrar 2"), ["N303@3"]],
     ["un caso con un dato de la acción, que tapa al fijo", program("fijo a = 5", "acción f(a: entero):", "  según 5:", "    caso a:", "      mostrar 1", "    si no:", "      mostrar 2", "f(5)"), ["N303@4"]],
+    ["una acción de la biblioteca traída de otra parte", program('usar tramo de "textos"', 'mostrar tramo("a", 0, 1)', 'mostrar "ab".tramo(0, 1) + 1'), ["N301@1"]],
+    ["un tipo de la biblioteca traído de otra parte", program('usar Fecha, hoy de "tiempo"', "dato f: Fecha = hoy()", "mostrar f.día", "mostrar Fecha(año: 1, mes: 1, día: 1)", "cambiar f a hoy()", "mostrar hoy"), ["N301@1", "N301@1"]],
     ["algo de la biblioteca sin traer", program("fijo xs = [1, 2]", "mostrar xs.filtrar(con n: n > 1)"), ["N301@2"]],
     ["una cuenta con los dos lados mal", program("acción sumar de A(a: A, b: A) devuelve A:", "  devolver a + b", "mostrar sumar(1, 2)"), ["N303@2"]],
     ["dos condiciones sumadas", "mostrar verdadero + falso > 1", ["N303@1"]],

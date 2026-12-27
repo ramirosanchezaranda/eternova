@@ -37,6 +37,8 @@ interface Names {
   builtins: Set<string>;
   actions: Map<string, ActionNode>;
   globals: Scope;
+  /** Lo que no se pudo traer con "usar": ya dio su error. */
+  lost: Set<string>;
   /** Datos del nivel principal que cambian adentro de una acción. */
   shared: Set<string>;
 }
@@ -107,7 +109,7 @@ class Checker {
     this.module = module;
     this.known = NONE;
     const shared = new Set(changes([...actions, ...body.filter(s => s.kind === "Test")]).map(s => rootOf(s.target)));
-    this.here = { structs: new Map(), unions: new Map(), builtins: new Set(), actions: new Map(), globals: new Scope(), shared };
+    this.here = { structs: new Map(), unions: new Map(), builtins: new Set(), actions: new Map(), globals: new Scope(), lost: new Set(), shared };
     this.names.set(module, this.here);
     this.bringNames(module);
 
@@ -132,9 +134,9 @@ class Checker {
         ref.type.struct = struct.id;
         if (n !== given) this.report("N203", n ? `falta decir de qué es "${ref.name}"` : `"${ref.name}" no lleva "de"`, ref.location, n ? `se escribe: ${ref.name} de ${["texto", "entero"].slice(0, n).join(" a ")}` : undefined);
       } else {
-        this.report("N203", `el tipo "${ref.name}" no existe`, ref.location,
+        this.unknown(ref.name, `el tipo "${ref.name}" no existe`, ref.location,
           this.elsewhere(ref.name) ?? foreign(ref.name, true) ?? suggest(ref.name, ["texto", "entero", "decimal", "booleano", "opcional", "html", ...this.here.structs.keys()])
-          ?? "los tipos son: texto, entero, decimal, booleano, html, lista de ..., diccionario de ... a ..., opcional ... y tus estructuras");
+          ?? "los tipos son: texto, entero, decimal, booleano, html, lista de ..., diccionario de ... a ..., opcional ... y tus estructuras", "N203");
       }
     }
     if (wrong.size) forget(body, wrong);
@@ -198,10 +200,14 @@ class Checker {
         const own = target.ast.body.some(s => (s.kind === "Struct" || s.kind === "Union" || s.kind === "Action" || s.kind === "Declare") && s.name === name);
         if (hidden && own && !target.library) {
           this.report("N301", `"${name}" es privado de ${file}`, location, "lo que empieza con _ solo se usa en su archivo; para usarlo afuera, sacale el _");
+          this.here.lost.add(name);
           continue;
         }
         if (hidden || !own) {
-          this.report("N301", `"${name}" no está en ${file}`, location, suggest(name, this.offered(target)) ?? (this.offered(target).length ? `ahí hay: ${this.offered(target).join(", ")}` : "ese archivo no define nada para usar"));
+          const part = target.library && Object.keys(LIBRARY).find(p => libraryNames(p).includes(name));
+          const offered = this.offered(target);
+          this.report("N301", `"${name}" no está en ${file}`, location, part ? `está en "${part}"` : suggest(name, offered) ?? (offered.length ? `ahí hay: ${offered.join(", ")}` : "ese archivo no define nada para usar"));
+          this.here.lost.add(name);
           continue;
         }
         if ([this.here.structs, this.here.unions, this.here.actions, this.here.globals.names].some(names => names.has(name))) {
@@ -817,7 +823,7 @@ class Checker {
           : this.here.unions.has(e.name) ? `falta decir cuál: ${e.name}.${this.here.unions.get(e.name)!.options[0].name}`
           : e.name === "resultado" ? 'solo existe en "asegura", dentro de una acción que devuelve algo'
           : this.asOption(e.name) ?? this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, isFunction(inner) ? [...scope.all(), ...this.here.actions.keys()] : scope.all());
-        this.report("N301", `"${e.name}" no existe`, e.location, help);
+        this.unknown(e.name, `"${e.name}" no existe`, e.location, help);
         return "desconocido";
       }
       case "List": return { list: this.common(e.items, scope, "todos los elementos de una lista son del mismo tipo", isList(inner) ? inner.list : undefined) };
@@ -1160,7 +1166,7 @@ class Checker {
       if (!declared) this.unknownField(struct, field.name, field.location);
     }
     if (!struct) {
-      this.report("N301", `la estructura "${e.name}" no existe`, e.location,
+      this.unknown(e.name, `la estructura "${e.name}" no existe`, e.location,
         this.here.actions.has(e.name) ? `es una acción: los valores van sin nombre: ${e.name}(...)` : this.asOption(e.name) ?? this.elsewhere(e.name) ?? suggest(e.name, this.here.structs.keys()));
       return "desconocido";
     }
@@ -1224,7 +1230,7 @@ class Checker {
     if (!action) {
       this.ignore(e.args, scope);
       if (e.dotted && e.args[0].type === "desconocido") return "desconocido"; // console.log("a"): ya se avisó de "console"
-      this.report("N301", `la acción "${e.name}" no existe`, e.location,
+      this.unknown(e.name, `la acción "${e.name}" no existe`, e.location,
         ["cortar", "seguir"].includes(fold(e.name)) ? `va solo, sin paréntesis: ${e.name}` : this.elsewhere(e.name) ?? foreign(e.name) ?? suggest(e.name, [...this.here.actions.keys(), ...Object.values(BUILTINS).filter(b => !b.internal).map(b => b.name)]));
       return "desconocido";
     }
@@ -1374,7 +1380,7 @@ class Checker {
     const { name, location } = e;
     const variable = scope.find(name);
     if (!variable) {
-      this.report("N301", `"${name}" no existe`, location, this.elsewhere(name) ?? suggest(name, scope.all()) ?? `para crearlo: dato ${name} = ...`);
+      this.unknown(name, `"${name}" no existe`, location, this.elsewhere(name) ?? suggest(name, scope.all()) ?? `para crearlo: dato ${name} = ...`);
       return e.type = "desconocido";
     }
     if (!variable.mutable) {
@@ -1392,6 +1398,11 @@ class Checker {
       variable = { ...variable, type: "desconocido" }; // puede ser cualquiera de los dos
     }
     scope.names.set(name, variable);
+  }
+
+  /** Un nombre que no existe. Si es algo que no se pudo traer, el error ya está en su "usar". */
+  private unknown(name: string, message: string, location: SourceLocation, help?: string, code = "N301"): void {
+    if (!this.here.lost.has(name)) this.report(code, message, location, help);
   }
 
   private report(code: string, message: string, location: SourceLocation, help?: string): void {

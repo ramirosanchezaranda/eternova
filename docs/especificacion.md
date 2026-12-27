@@ -1830,12 +1830,13 @@ mostrar de_json("1") como entero
 | `mover_archivo(desde, hasta)` | Lo cambia de lugar o de nombre. Si `hasta` ya existe, lo reemplaza |
 | `borrar_archivo(ruta)` | Lo borra |
 | `existe(ruta)` | Un booleano. También con carpetas. No falla |
-| `es_carpeta(ruta)` | Un booleano. Si no existe, es falso. No falla |
+| `es_archivo(ruta)`, `es_carpeta(ruta)` | Un booleano. Si no existe, es falso. No fallan |
+| `es_enlace(ruta)` | Un booleano: si es un enlace a otra ubicación. Al recorrer carpetas, un enlace puede dar vueltas para siempre. No falla |
 | `listar_carpeta(ruta)` | Los nombres de lo que hay adentro, ordenados como en `ordenar` |
 | `crear_carpeta(ruta)` | La crea, con las de arriba. No falla si ya existe |
 | `borrar_carpeta(ruta)` | La borra solo si está vacía: así nadie borra de más sin querer |
 
-Todas menos `existe` y `es_carpeta` pueden fallar. Los motivos son siempre estos, sin textos del sistema operativo: `no existe "x"`, `no hay permiso para usar "x"`, `"x" es una carpeta`, `"x" no es una carpeta`, `"x" no está vacía`, `"x" no es un archivo de texto`, `no se pudo usar "x"`.
+Todas menos `existe` y las que empiezan con `es_` pueden fallar. Los motivos son siempre estos, sin textos del sistema operativo: `no existe "x"`, `no hay permiso para usar "x"`, `"x" es una carpeta`, `"x" no es una carpeta`, `"x" no está vacía`, `"x" no es un archivo de texto`, `no se pudo usar "x"`.
 
 Donde no hay archivos, como en el navegador, dan el error N406.
 
@@ -1873,7 +1874,7 @@ no existe "notas/a.txt"
 ```
 
 ```nova
-usar crear_carpeta, borrar_carpeta, es_carpeta, listar_carpeta, escribir_archivo, leer_archivo, mover_archivo, existe de "archivos"
+usar crear_carpeta, borrar_carpeta, es_archivo, es_carpeta, es_enlace, listar_carpeta, escribir_archivo, leer_archivo, mover_archivo, existe de "archivos"
 
 acción motivo(ruta: texto) devuelve texto:
   intentar:
@@ -1887,6 +1888,7 @@ intentar:
   escribir_archivo("a/uno.txt", "1")
   escribir_archivo("a/dos.txt", "2")
   mostrar [es_carpeta("a"), es_carpeta("a/uno.txt"), es_carpeta("z")]
+  mostrar [es_archivo("a"), es_archivo("a/uno.txt"), es_archivo("z"), es_enlace("a")]
   mover_archivo("a/uno.txt", "a/b/uno.txt")
   mover_archivo("a/dos.txt", "a/b/uno.txt")
   mostrar leer_archivo("a/b/uno.txt")
@@ -1914,6 +1916,7 @@ si falla m:
 
 ```salida
 [verdadero, falso, falso]
+[falso, verdadero, falso, falso]
 2
 ["b"]
 "a" no está vacía
@@ -3054,6 +3057,8 @@ Son la prueba de que alcanza para cosas de verdad. Cada uno va en su carpeta de 
 - Al final dice de dónde salen los datos: `Datos de Open-Meteo.com (CC BY 4.0)`.
 
 ### 7.5 Buscar en archivos
+
+✓ Hecho
 
 `examples/buscar`, en la terminal: `eternova buscar.nova carpeta "texto"` muestra cada línea que lo tiene, con su archivo y número.
 

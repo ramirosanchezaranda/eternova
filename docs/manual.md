@@ -1654,7 +1654,8 @@ Ayer no compré nada
 | `copiar_archivo(desde, hasta)`, `mover_archivo(desde, hasta)` | Con cualquier archivo, también una foto. Si `hasta` ya existe, lo reemplazan. Mover también sirve para cambiarle el nombre |
 | `borrar_archivo(ruta)` | Lo borra |
 | `existe(ruta)` | Dice si hay un archivo o una carpeta con ese nombre. No falla nunca |
-| `es_carpeta(ruta)` | Dice si es una carpeta. Tampoco falla |
+| `es_archivo(ruta)`, `es_carpeta(ruta)` | Dicen si es una cosa o la otra. Tampoco fallan |
+| `es_enlace(ruta)` | Dice si es un enlace a otra ubicación. Si recorrés carpetas, salteá los enlaces: uno que apunta más arriba da vueltas para siempre |
 | `listar_carpeta(ruta)` | Una lista con los nombres de lo que hay adentro, en orden alfabético |
 | `crear_carpeta(ruta)` | Crea la carpeta, y las de arriba si faltan |
 | `borrar_carpeta(ruta)` | La borra, si está vacía |
@@ -2292,7 +2293,7 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 | `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `completar_al_final`, `renglones`, `código_de`, `letra_de` | [Cuentas y textos](#4-cuentas-y-textos) |
 | `"números"` | `pi`, `piso`, `techo`, `con_formato`, `absoluto`, `máximo`, `mínimo`, `raíz`, `potencia`, `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` | [Cuentas y textos](#4-cuentas-y-textos) |
 | `"json"` | `a_json`, `a_json_legible`, `de_json` | [Guardar datos](#20-guardar-datos) |
-| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `copiar_archivo`, `mover_archivo`, `borrar_archivo`, `existe`, `es_carpeta`, `listar_carpeta`, `crear_carpeta`, `borrar_carpeta` | [Guardar datos](#20-guardar-datos) |
+| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `copiar_archivo`, `mover_archivo`, `borrar_archivo`, `existe`, `es_archivo`, `es_carpeta`, `es_enlace`, `listar_carpeta`, `crear_carpeta`, `borrar_carpeta` | [Guardar datos](#20-guardar-datos) |
 | `"sistema"` | `argumentos`, `variable`, `esperar`, `salir` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
 | `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `hora_a_texto`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
 | `"pruebas"` | `visitar`, `pantalla` | [Pruebas](#19-pruebas) |

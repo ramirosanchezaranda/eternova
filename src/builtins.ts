@@ -73,6 +73,8 @@ export const BUILTINS: Record<string, Builtin> = {
   borrar_archivo: { name: "borrar_archivo", from: "archivos", params: ["texto"], returns: "nada", fails: true },
   existe: { name: "existe", from: "archivos", params: ["texto"], returns: "booleano" },
   es_carpeta: { name: "es_carpeta", from: "archivos", params: ["texto"], returns: "booleano" },
+  es_archivo: { name: "es_archivo", from: "archivos", params: ["texto"], returns: "booleano" },
+  es_enlace: { name: "es_enlace", from: "archivos", params: ["texto"], returns: "booleano" },
   listar_carpeta: { name: "listar_carpeta", from: "archivos", params: ["texto"], returns: { list: "texto" }, fails: true },
   crear_carpeta: { name: "crear_carpeta", from: "archivos", params: ["texto"], returns: "nada", fails: true },
   borrar_carpeta: { name: "borrar_carpeta", from: "archivos", params: ["texto"], returns: "nada", fails: true },

@@ -14,12 +14,13 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 - En la página para probarlo, una web también puede recibir archivos y mostrar fotos.
 - **`variable("CLAVE")` también mira en un archivo `.env`:** las claves quedan a mano, y fuera del código.
 - **`pedir("https://api.com/buscar", {"q": "té & mate"})`** codifica solo lo que va después del `?`. Para lo que va en el medio de la dirección está `codificar`.
-- En `"listas"`: `buscar_posición`, `insertar`, `claves` y `valores`. En `"textos"`: `completar_al_final`. En `"fechas"`: `hora_a_texto`. En `"archivos"`: `mover_archivo`, `es_carpeta` y `borrar_carpeta`.
+- En `"listas"`: `buscar_posición`, `insertar`, `claves` y `valores`. En `"textos"`: `completar_al_final`. En `"fechas"`: `hora_a_texto`. En `"archivos"`: `mover_archivo`, `es_archivo`, `es_carpeta`, `es_enlace` y `borrar_carpeta`.
 - Más ayuda para quien viene de otro lenguaje: `keys`, `findIndex`, `padEnd`, `readFileSync`, `fetch`, `sleep` y otras cincuenta dicen cómo se llaman acá.
 
 **Arreglado:**
 
 - Una acción que devolvía un tipo mal escrito daba dos errores.
+- Un `usar` de algo que no está ahí daba un error más por cada vez que se usaba. Ahora da uno, y si está en otra parte de la biblioteca dice en cuál.
 - Un valor de otro tipo en una acción que acepta cualquier tipo daba dos o tres errores por la misma causa. Ahora da uno.
 - En un programa compilado, lo que se muestra antes de `esperar` se ve en el momento, aunque la salida vaya a un archivo o al registro de un servidor.
 - Compilar `tienda.nova` cuando al lado hay una carpeta `tienda`, o con el programa anterior abierto en Windows, daba un error interno. Ahora dice qué pasa.

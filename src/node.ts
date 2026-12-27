@@ -1,6 +1,6 @@
 import { scryptSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
@@ -134,6 +134,8 @@ const files: Files = {
   makeFolder: path => attempt(path, () => { mkdirSync(path, { recursive: true }); }, true),
   removeFolder: path => attempt(path, () => rmdirSync(path), true),
   isFolder: path => orElse(() => statSync(path).isDirectory(), false),
+  isFile: path => orElse(() => statSync(path).isFile(), false),
+  isLink: path => orElse(() => lstatSync(path).isSymbolicLink(), false),
   // La versión "native" también cambia los nombres cortos de Windows: "GIT~1" es ".git".
   real: path => orElse(() => realpathSync.native(path).split(sep).join("/").replace(/\/$/, ""), undefined),
   mark: path => attempt(path, () => {

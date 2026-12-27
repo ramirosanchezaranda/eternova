@@ -112,8 +112,11 @@ async function compare(c: Case, i: number): Promise<void> {
   if (out + err !== wanted) differ(c.name, c.source, wanted, out + err);
 }
 
+/** Los archivos de una carpeta y sus subcarpetas, sin seguir enlaces. */
+const filesIn = (place: string): string[] => readdirSync(place, { withFileTypes: true }).flatMap(e => e.isDirectory() ? filesIn(join(place, e.name)) : e.isFile() ? [join(place, e.name)] : []);
+
 /** Programas que se usan desde la terminal: lo que muestran, con qué código terminan y los archivos que dejan. */
-async function compareRuns(c: Case, runs: { args: string[]; disk?: Record<string, string>; input?: string }[]): Promise<void> {
+async function compareRuns(c: Case, runs: { args: string[]; disk?: Case["disk"]; input?: string }[], links: Record<string, string> = {}): Promise<void> {
   const program = await compile(c, "terminal", 1);
   if (!program) return;
   const nowhere = "http://127.0.0.1:1"; // sin internet: lo que se pida va a un lugar donde no hay nadie
@@ -123,8 +126,9 @@ async function compareRuns(c: Case, runs: { args: string[]; disk?: Record<string
     const [mine, theirs] = await Promise.all([[process.execPath, "--import", import.meta.resolve("tsx"), here("../src/cli.ts"), c.file!], [program]].map(async ([command, ...first]) => {
       const cwd = mkdtempSync(join(folder, "d"));
       writeAll(cwd, disk);
+      for (const [name, to] of Object.entries(links)) symlinkSync(join(cwd, to), join(cwd, name));
       const { status, out, err } = await run(command, [...first, ...args], input, cwd, env);
-      const left = readdirSync(cwd, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => join(e.parentPath, e.name)).sort().map(path => `${path.slice(cwd.length)}: ${readFileSync(path, "utf8")}`);
+      const left = filesIn(cwd).sort().map(path => `${path.slice(cwd.length)}: ${readFileSync(path, "utf8")}`);
       return [out + err, `termina con ${status}`, ...left].join("\n");
     }));
     if (mine !== theirs) differ(`${c.name} ${args.join(" ")}`, "", mine, theirs);
@@ -358,6 +362,8 @@ await compareServer(fromDisk("./programas/web/permitir.nova"), ["http://localhos
 
 const weather = (minutes: number) => ({ "clima.json": JSON.stringify({ "san martin": { cuándo: Math.floor(Date.now() / 1000) - minutes * 60, lugar: { nombre: "San Martín, Mendoza, Argentina", latitud: -33.08103, longitud: -68.46814 }, pronóstico: { código: 1, temperatura: -0.4, desfase: -10800, días: [{ fecha: { año: 2026, mes: 12, día: 27 }, código: 95, mínima: -3.5, máxima: 2.5, lluvia: 0 }, { fecha: { año: 2099, mes: 2, día: 28 }, código: null, mínima: null, máxima: 30, lluvia: null }] } } }) });
 await compareRuns(fromDisk("../examples/clima/clima.nova"), [{ args: [] }, { args: ["Córdoba, España"] }, { args: ["San", "MARTÍN "], disk: weather(10) }, { args: ["san martin"], disk: weather(60) }, { args: ["san martin"], disk: { "clima.json": "[]" } }]);
+const papers = { "uno.txt": "Una acción\r\n\totra ACCION", "sub/á/dos.txt": `${"relleno, ".repeat(60)}accion${" y más".repeat(60)}\n`, "sub/foto.bin": Uint8Array.from({ length: 300 }, (_, i) => i), ".git/x": "acción", "sub/node_modules/x": "acción", "vacío": "" };
+await compareRuns(fromDisk("../examples/buscar/buscar.nova"), [[], ["."], [".", "acción"], [".", "ÁCCION", "--sin-tildes"], ["sub/", "accion"], ["sub/á/dos.txt", "accion"], ["arriba", "acción"], ["nada", "x"], [".", "x", "y"], [".", "--x"], [".", "--", "--x"]].map(args => ({ args, disk: papers })), process.platform === "win32" ? {} : { arriba: ".", "sub/arriba": ".", "sub/otro": "uno.txt" });
 
 const lan = Object.values(networkInterfaces()).flat().find(i => i && !i.internal && i.family === "IPv4")?.address;
 await compareServer(fromDisk("./programas/web/red.nova"), ["127.0.0.1", ...(lan ? [lan] : [])].flatMap(by => ["/ip", "/cookie"].flatMap(path => [

@@ -363,6 +363,7 @@ fn power(base: f64, exponent: i64, l: usize) -> f64 {
     finite(if exponent < 0 { 1.0 / r } else { r }, l)
 }
 fn plain(c: char) -> char {
+    if c.is_ascii() { return c }
     let lower = c.to_lowercase().next().unwrap();
     let base = if lower == 'ñ' { 'n' } else { BASES.iter().find(|(_, all)| all.contains(lower)).map_or(lower, |(b, _)| *b) };
     if base == lower { c } else if lower == c { base } else { base.to_ascii_uppercase() }
@@ -450,6 +451,8 @@ fn list_folder(path: &T) -> Result<L<T>, T> {
 fn make_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| if p.is_empty() { Err(io::ErrorKind::NotFound.into()) } else { std::fs::create_dir_all(p) }) }
 fn remove_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| std::fs::remove_dir(p)) }
 fn is_folder(path: &T) -> bool { std::path::Path::new(path.s()).is_dir() }
+fn is_file(path: &T) -> bool { std::path::Path::new(path.s()).is_file() }
+fn is_link(path: &T) -> bool { std::path::Path::new(path.s()).is_symlink() }
 /// La ubicación completa, sin enlaces, con "/" entre carpetas y sin "/" al final. Nada si no existe.
 fn real(path: &str) -> Option<String> {
     let full = std::fs::canonicalize(path).ok()?.to_string_lossy().into_owned();

@@ -1,5 +1,5 @@
 # Tres mil operaciones sobre archivos y carpetas con ubicaciones raras: siempre dan lo mismo.
-usar agregar_a_archivo, borrar_archivo, borrar_carpeta, copiar_archivo, crear_carpeta, es_carpeta, escribir_archivo, existe, leer_archivo, listar_carpeta, mover_archivo de "archivos"
+usar agregar_a_archivo, borrar_archivo, borrar_carpeta, copiar_archivo, crear_carpeta, es_archivo, es_carpeta, es_enlace, escribir_archivo, existe, leer_archivo, listar_carpeta, mover_archivo de "archivos"
 
 fijo lugares = ["a", "a/b", "a/b/c", "b.txt", "b.txt/x", "a/../b.txt", "./a", "a/", "c//d", "c", "", ".", "a/b/..", "ñ 🙂", "b.txt/", "b.txt/.."]
 dato número = 20261227
@@ -36,7 +36,7 @@ acción hacer(qué: entero, p: texto, q: texto) devuelve texto o falla:
       borrar_carpeta(p)
       devolver "borrar carpeta"
     si no:
-      devolver "existe: {existe(p)}, es carpeta: {es_carpeta(p)}"
+      devolver "existe: {existe(p)}, es archivo: {es_archivo(p)}, es carpeta: {es_carpeta(p)}, es enlace: {es_enlace(p)}"
 
 repetir 3000 veces:
   fijo qué = azar(10)

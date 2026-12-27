@@ -19,7 +19,7 @@ export interface MemoryFiles extends Files {
 }
 
 /** Archivos de mentira: viven en memoria y fallan con los mismos motivos que los de verdad. Empiezan con los de "initial". */
-export function memoryFiles(initial: Record<string, string> = {}): MemoryFiles {
+export function memoryFiles(initial: Record<string, Content> = {}): MemoryFiles {
   // null es una carpeta. El programa se ejecuta en "/casa": así también existe una carpeta de arriba.
   const all = new Map<string, Content | null>([["", null], ["/casa", null], ["/tmp", null]]);
   let [changes, arrivals] = [0, 0];
@@ -108,6 +108,8 @@ export function memoryFiles(initial: Record<string, string> = {}): MemoryFiles {
     remove(path) { all.delete(file(path)); },
     exists: path => !!inspect(path),
     isFolder: path => inspect(path)?.content === null,
+    isFile: path => inspect(path)?.content != null,
+    isLink: () => false,
     list(path) {
       const start = `${folder(path)}/`;
       return [...all.keys()].filter(p => p.startsWith(start) && p.length > start.length && !p.slice(start.length).includes("/")).map(p => p.slice(start.length));
@@ -132,10 +134,10 @@ export function memoryFiles(initial: Record<string, string> = {}): MemoryFiles {
     real: path => inspect(path)?.place,
     mark: path => { const place = file(path); return `${toBytes(all.get(place)!).length}-${times.get(place) ?? 0}`; }
   };
-  for (const [path, text] of Object.entries(initial)) {
+  for (const [path, content] of Object.entries(initial)) {
     try {
       if (path.includes("/")) files.makeFolder(path.slice(0, path.lastIndexOf("/")));
-      files.write(path, text);
+      all.set(target(path), toContent(toBytes(content)));
     } catch (error) {
       throw error instanceof FileProblem ? new FileProblem(error.trouble, path) : error;
     }

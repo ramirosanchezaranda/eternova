@@ -133,7 +133,7 @@ describe("archivos de mentira", () => {
       const [p, q, text] = [path(), path(), ["", "hola", "ñ🙂\r\n"][below(3)]];
       steps.push(([
         [`leer ${p}`, f => f.read(p)], [`escribir ${p}`, f => f.write(p, text)], [`agregar ${p}`, f => f.append(p, text)], [`copiar ${p} ${q}`, f => f.copy(p, q)], [`borrar ${p}`, f => f.remove(p)], [`existe ${p}`, f => f.exists(p)],
-        [`listar ${p}`, f => f.list(p).filter(n => !n.startsWith("eternova-")).sort()], [`carpeta ${p}`, f => f.makeFolder(p)], [`es carpeta ${p}`, f => f.isFolder(p)], [`tamaño ${p}`, f => f.mark(p).split("-")[0]], [`está ${p}`, f => f.real(p) !== undefined],
+        [`listar ${p}`, f => f.list(p).filter(n => !n.startsWith("eternova-")).sort()], [`carpeta ${p}`, f => f.makeFolder(p)], [`es carpeta ${p}`, f => [f.isFolder(p), f.isFile(p), f.isLink(p)]], [`tamaño ${p}`, f => f.mark(p).split("-")[0]], [`está ${p}`, f => f.real(p) !== undefined],
         [`mover ${p} ${q}`, f => f.move(p, q)], [`borrar carpeta ${p}`, f => f.removeFolder(p)]
       ] as [string, (files: Files) => unknown][])[below(13)]);
     }

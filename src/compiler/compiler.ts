@@ -515,6 +515,8 @@ class Compiler {
       case "borrar_archivo": return `$.removeFile(${all}, ${l})`;
       case "existe": return `$.exists(${all}, ${l})`;
       case "es_carpeta": return `$.isFolder(${all}, ${l})`;
+      case "es_archivo": return `$.isFile(${all}, ${l})`;
+      case "es_enlace": return `$.isLink(${all}, ${l})`;
       case "listar_carpeta": return `$.listFolder(${all}, ${l})`;
       case "crear_carpeta": return `$.makeFolder(${all}, ${l})`;
       case "borrar_carpeta": return `$.removeFolder(${all}, ${l})`;

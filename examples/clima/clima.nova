@@ -289,12 +289,12 @@ prueba "si el servicio contesta con un error" con argumentos ["Córdoba"], inter
 prueba "el país va después de la coma":
   comprobar leer_lugar(_lugares, "Córdoba").longitud == -64.18853
   comprobar leer_lugar(_lugares, "Córdoba, espana").nombre == "Córdoba, Andalucía, España"
-  comprobar falla leer_lugar(_lugares, "Córdoba, Francia")
+  comprobar falla leer_lugar(_lugares, "Córdoba, Francia") con "no encontré \"Córdoba, Francia\""
 
 prueba "un pronóstico con otra forma no se acepta":
   comprobar falla leer_pronóstico("<html>")
-  comprobar falla leer_pronóstico(_lugares)
-  comprobar falla leer_pronóstico(reemplazar(_pronóstico, "[2, 95]", "[2]"))
+  comprobar falla leer_pronóstico(_lugares) con "falta \"utc_offset_seconds\""
+  comprobar falla leer_pronóstico(reemplazar(_pronóstico, "[2, 95]", "[2]")) con "faltan datos del 2026-12-28"
 
 prueba "el día es el de allá":
   fijo f = Fecha(año: 2026, mes: 12, día: 28)

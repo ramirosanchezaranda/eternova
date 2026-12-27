@@ -163,12 +163,8 @@ acción _negocio() devuelve diccionario de texto a Producto:
 acción _r(producto: texto, cantidad: entero) devuelve Renglón:
   devolver Renglón(producto: producto, cantidad: cantidad)
 
-acción _motivo(renglones: lista de Renglón) devuelve texto:
-  intentar:
-    fijo hecha = vender(_negocio(), renglones, Pago.efectivo, "2026-12-27")
-    devolver "se vendió por {hecha.venta.total}"
-  si falla motivo:
-    devolver motivo
+acción _vender(renglones: lista de Renglón) devuelve Resultado o falla:
+  devolver vender(_negocio(), renglones, Pago.efectivo, "2026-12-27")
 
 prueba "la plata se muestra como se lee":
   comprobar pesos(150050) == "$1.500,50"
@@ -191,18 +187,18 @@ prueba "vender descuenta y suma":
   comprobar hecha.productos["cafe en grano"] == _negocio()["cafe en grano"]
 
 prueba "no se vende más de lo que hay":
-  comprobar _motivo([_r("Pan", 6)]) == "No alcanza: quedan 5 de Pan, y la venta lleva 6"
-  comprobar _motivo([_r("Café molido", 2)]) == "No alcanza: queda 1 de Café molido, y la venta lleva 2"
-  comprobar _motivo([_r("Pan", 5)]) == "se vendió por 450000"
+  comprobar falla _vender([_r("Pan", 6)]) con "No alcanza: quedan 5 de Pan, y la venta lleva 6"
+  comprobar falla _vender([_r("Café molido", 2)]) con "No alcanza: queda 1 de Café molido, y la venta lleva 2"
+  comprobar _vender([_r("Pan", 5)]).venta.total == 450000
 
 prueba "tampoco repartido en dos renglones":
-  comprobar _motivo([_r("Pan", 3), _r("Café molido", 1), _r(" pan ", 3)]) == "No alcanza: quedan 5 de Pan, y la venta lleva 6"
+  comprobar falla _vender([_r("Pan", 3), _r("Café molido", 1), _r(" pan ", 3)]) con "No alcanza: quedan 5 de Pan, y la venta lleva 6"
 
 prueba "una venta que no tiene sentido":
-  comprobar _motivo([]) == "La venta está vacía"
-  comprobar _motivo([_r("Pan", 0)]) == "La cantidad tiene que ser 1 o más"
-  comprobar _motivo([_r("Pan", 4), _r("Pan", -1)]) == "La cantidad tiene que ser 1 o más"
-  comprobar _motivo([_r("Queso", 1)]) == "No hay ningún producto que se llame \"Queso\""
+  comprobar falla _vender([]) con "La venta está vacía"
+  comprobar falla _vender([_r("Pan", 0)]) con "La cantidad tiene que ser 1 o más"
+  comprobar falla _vender([_r("Pan", 4), _r("Pan", -1)]) con "La cantidad tiene que ser 1 o más"
+  comprobar falla _vender([_r("Queso", 1)]) con "No hay ningún producto que se llame \"Queso\""
 
 prueba "una venta que falla no descuenta nada":
   fijo antes = _negocio()

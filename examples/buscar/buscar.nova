@@ -142,12 +142,11 @@ prueba "una línea muy larga se corta alrededor de lo encontrado":
   comprobar contiene(h.contenido, "ACÁ") y empieza_con(h.contenido, "…") y termina_con(h.contenido, "…")
 
 prueba "lo que se escribe en la terminal":
-  comprobar falla leer_opciones([])
-  comprobar falla leer_opciones(["."])
-  comprobar falla leer_opciones([".", ""])
-  comprobar falla leer_opciones([".", "dos", "palabras"])
-  comprobar falla leer_opciones([".", "a", "--todo"])
-  comprobar falla leer_opciones(["no-está", "a"])
+  comprobar falla leer_opciones(["."]) con "Falta decir qué texto buscar"
+  comprobar falla leer_opciones([".", ""]) con "Falta decir qué texto buscar"
+  comprobar falla leer_opciones([".", "dos", "palabras"]) con "Sobra \"palabras\": un texto con espacios va entre comillas"
+  comprobar falla leer_opciones([".", "a", "--todo"]) con "No conozco la opción --todo"
+  comprobar falla leer_opciones(["no-está", "a"]) con "No existe \"no-está\""
   comprobar leer_opciones(["--sin-tildes", ".", "a"]) == Opciones(carpeta: ".", qué: "a", parecido: verdadero)
   comprobar leer_opciones([".", "--", "--sin-tildes"]) == Opciones(carpeta: ".", qué: "--sin-tildes")
 

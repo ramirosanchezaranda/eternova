@@ -1484,6 +1484,7 @@ Más detalle: eternova explicar N503
 ```
 
 - `comprobar` lleva una condición. `comprobar falla` se cumple si lo que sigue falla.
+- Con el motivo al final, tiene que fallar por eso y no por otra cosa: `comprobar falla dividir(1, 0) con "no se puede dividir por cero"`.
 - Para comparar con un texto de varias líneas va un bloque: `comprobar carta("Ana") == texto:`.
 - Adentro de una prueba puede ir cualquier instrucción. Si algo falla y nadie lo atiende, la prueba sale mal.
 - Al ejecutar o compilar el programa, las pruebas no se ejecutan: pueden quedar en el mismo archivo.

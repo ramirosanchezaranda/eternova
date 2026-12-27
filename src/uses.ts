@@ -80,7 +80,7 @@ export function lastUses(action: ActionNode): Set<Expression> {
       case "Append": return read([s.value, s.target], live);
       case "Remove": return read([s.target], live);
       case "Print": case "Expression": return read([s.value], live);
-      case "Expect": names(s.value, live); return live; // el valor se muestra si la comprobación no se cumple
+      case "Expect": names([s.value, s.reason], live); return live; // el valor se muestra si la comprobación no se cumple
       case "Return": return read([s.value], new Set(after));
       case "Fail": return read([s.value], new Set(onFail));
       case "Break": case "Continue": return new Set(loop);

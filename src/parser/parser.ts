@@ -241,8 +241,10 @@ class Parser {
       if (!this.testing) fail("N202", '"comprobar" va adentro de una prueba', location, 'se escribe: prueba "nombre": y debajo, con dos espacios más, lo que hay que comprobar');
       const fails = this.word("falla");
       const value = this.expression();
+      if (!fails && this.isWord("con")) fail("N201", '"con" dice por qué tenía que fallar', this.current().location, 'se escribe: comprobar falla acción(...) con "motivo"');
+      const reason = this.word("con") ? this.expression() : undefined;
       this.endLine();
-      return { kind: "Expect", value, fails, text: this.textOf(value.location), location };
+      return { kind: "Expect", value, fails, reason, text: this.textOf(value.location), location };
     }
     if (this.isWord("caso") && next && ["WORD", "STRING", "NUMBER"].includes(next.kind)) fail("N201", '"caso" va adentro de un "según"', location, "arriba va qué se compara, por ejemplo: según día:");
     if (token.kind === "WORD" && next?.kind === "PUNCT" && next.value === "(") {

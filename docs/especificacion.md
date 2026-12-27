@@ -2615,6 +2615,7 @@ Plan: [versión 0.11](plans/2026-12-22-0.11-herramientas.md).
 
 - Va en el nivel principal. Al ejecutar o compilar el programa, las pruebas se revisan pero no se ejecutan.
 - Adentro va cualquier instrucción, y además `comprobar condición` y `comprobar falla acción(...)`. Las dos existen solo ahí (N202).
+- `comprobar falla acción(...) con "motivo"` pide además que falle por ese motivo, y no por otro.
 - Para comparar con varias líneas: `comprobar carta("Ana") == texto:`, y el texto debajo.
 - **Cada prueba empieza de cero:** el programa se ejecuta de nuevo hasta el final, sin mostrar nada, y después la prueba.
 - **No tocan nada de verdad.** Los archivos son de mentira y empiezan vacíos, `escuchar` no abre ningún puerto, `esperar` no espera, internet no contesta y no hay nadie para responder preguntas.
@@ -2730,6 +2731,49 @@ prueba "a":
 ```nova error N309
 prueba "a":
   comprobar falla 1 + 1
+```
+
+```nova probar
+acción sacar(saldo: entero, monto: entero) devuelve entero o falla:
+  si monto <= 0:
+    fallar "El monto tiene que ser mayor que 0"
+  si monto > saldo:
+    fallar "No alcanza: hay {saldo}"
+  devolver saldo - monto
+
+prueba "no alcanza":
+  fijo saldo = 100
+  comprobar falla sacar(saldo, 500) con "No alcanza: hay {saldo}"
+
+prueba "falla por otra cosa":
+  comprobar falla sacar(100, -5) con "No alcanza: hay 100"
+```
+
+```salida
+principal.nova
+  ✓ no alcanza
+  ✗ falla por otra cosa
+
+Error N503 en principal.nova, línea 13, columna 38
+
+  13 |   comprobar falla sacar(100, -5) con "No alcanza: hay 100"
+     |                                      ^^^^^^^^^^^^^^^^^^^^^
+
+Problema: falló, pero por otro motivo: sacar(100, -5)
+Solución: el motivo fue "El monto tiene que ser mayor que 0"
+Más detalle: eternova explicar N503
+
+2 pruebas: 1 bien, 1 mal
+```
+
+```nova error N201
+prueba "a":
+  comprobar entero("1") == 1 con "a"
+```
+
+```nova error N303
+prueba "a":
+  comprobar falla entero("a") con 5
 ```
 
 Un programa que pregunta se prueba entero:

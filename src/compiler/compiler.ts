@@ -285,10 +285,11 @@ class Compiler {
   }
 
   /** Si es una comparación, guarda los dos lados: al no cumplirse, se muestra cuánto dio cada uno. */
-  private expect({ value: e, fails, text }: Statement & { kind: "Expect" }, scope: Scope): void {
+  private expect({ value: e, fails, reason, text }: Statement & { kind: "Expect" }, scope: Scope): void {
     const [n, words, l] = [this.counter++, JSON.stringify(text), this.at(e.location)];
     if (fails) {
-      this.out.push(`let $x${n}, $ok${n} = true;`, `try { $x${n} = ${this.expression(e, scope)}; } catch ($e) { if (!$.isFailure($e)) throw $e; $ok${n} = false; }`, `if ($ok${n}) $.expected(${words}, ${l}, "tenía que fallar", [$x${n}]);`);
+      this.out.push(`let $x${n}, $why${n};`, `try { $x${n} = ${this.expression(e, scope)}; } catch ($e) { if (!$.isFailure($e)) throw $e; $why${n} = $e.message; }`, `if ($why${n} === undefined) $.expected(${words}, ${l}, "tenía que fallar", [$x${n}]);`);
+      if (reason) this.out.push(`if ($why${n} !== ${this.expression(reason, scope)}) $.expected(${words}, ${this.at(reason.location)}, "falló, pero por otro motivo", [], $why${n});`);
       return;
     }
     if (e.kind !== "Binary" || !["==", "!=", ">", "<", ">=", "<="].includes(e.op)) {

@@ -147,6 +147,7 @@ export function grammar(): Grammar {
           begin: `^\\s*(${word("prueba")})(?=\\s*")`, end: `(?=:${END})|$`, beginCaptures: named(KEYWORD),
           patterns: [{ match: `(?:${AFTER}(con)\\s+|(?<=,\\s))(respuestas|argumentos|archivos|entorno|internet|momento)(?=\\s*[\\[{"])`, captures: named(KEYWORD, KEYWORD) }, ...use("código")]
         },
+        { begin: `^\\s*(${word("comprobar")})\\s+(${word("falla")})`, end: "$", beginCaptures: named(KEYWORD, KEYWORD), patterns: [{ name: KEYWORD, match: `${AFTER}con(?=\\s+(?!${NAME}\\s*[,:]|nada\\s*:))` }, ...use("código")] },
         { match: `^\\s*(${word("comprobar")})(?![(.\\[]|\\s*=(?!=))`, captures: named(KEYWORD) },
         { match: `^\\s*(${word("cortar", "seguir")})(?=${END})`, captures: named(KEYWORD) },
         { match: `^\\s*(${word("caso")})(?=\\s*["\\p{L}\\p{Nd}_-])`, captures: named(KEYWORD) },

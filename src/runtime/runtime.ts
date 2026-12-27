@@ -576,8 +576,8 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     finish() { running = false; },
     tests,
     define(all: (() => void)[]) { tests.push(...all); },
-    expected: (text: string, l: number, what: string, values: Value[]): never => fail("N503", `${what}: ${text}`, locations[l],
-      values.length === 2 ? `a la izquierda dio ${clip(values[0])} y a la derecha ${clip(values[1])}` : values[0] !== undefined ? `dio ${clip(values[0])}` : "revisá la acción, o la prueba"),
+    expected: (text: string, l: number, what: string, values: Value[], why?: string): never => fail("N503", `${what}: ${text}`, locations[l],
+      why !== undefined ? `el motivo fue ${clip(why)}` : values.length === 2 ? `a la izquierda dio ${clip(values[0])} y a la derecha ${clip(values[1])}` : values[0] !== undefined ? `dio ${clip(values[0])}` : "revisá la acción, o la prueba"),
 
     // Si falla "requiere", la culpa es de quien llama. Si falla "asegura", de la acción.
     requires: (action: string, text: string, names: string[], values: (Value | typeof HIDDEN)[], l: number) =>

@@ -39,8 +39,8 @@ for (const { id, title, done, examples } of chosen) {
     console.log(`${done ? "✓" : "·"} ${id.padEnd(5)} ${title.padEnd(42)} ${done ? "hecha" : "sin ejemplos: se marca a mano"}`);
     continue;
   }
-  // Un ejemplo que tiene que dar error no prueba nada hasta que la función exista.
-  if (!examples.some(e => !e.error && results.get(e)!.ok)) for (const e of examples) if (e.error) results.get(e)!.ok = false;
+  // Mientras la sección esté por hacer, un ejemplo que tiene que dar error no prueba nada: puede darlo porque la función no existe.
+  if (!done && !examples.some(e => !e.error && results.get(e)!.ok)) for (const e of examples) if (e.error) results.get(e)!.ok = false;
   const good = examples.filter(e => results.get(e)!.ok).length;
   if (done && good < examples.length) broken++;
   console.log(`${good === examples.length ? "✓" : good ? "~" : "·"} ${id.padEnd(5)} ${title.padEnd(42)} ${good}/${examples.length}${done && good < examples.length ? "  ← estaba hecha y se rompió" : ""}`);

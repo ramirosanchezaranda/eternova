@@ -802,6 +802,27 @@
      ]
     },
     {
+     "begin": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:comprobar)(?![\\p{L}\\p{Nd}_]))\\s+((?<![\\p{L}\\p{Nd}_])(?:falla)(?![\\p{L}\\p{Nd}_]))",
+     "end": "$",
+     "beginCaptures": {
+      "1": {
+       "name": "keyword.control.nova"
+      },
+      "2": {
+       "name": "keyword.control.nova"
+      }
+     },
+     "patterns": [
+      {
+       "name": "keyword.control.nova",
+       "match": "(?<=[\\p{L}\\p{Nd}_)\\]}\"] )con(?=\\s+(?![\\p{L}_][\\p{L}\\p{Nd}_]*\\s*[,:]|nada\\s*:))"
+      },
+      {
+       "include": "#código"
+      }
+     ]
+    },
+    {
      "match": "^\\s*((?<![\\p{L}\\p{Nd}_])(?:comprobar)(?![\\p{L}\\p{Nd}_]))(?![(.\\[]|\\s*=(?!=))",
      "captures": {
       "1": {

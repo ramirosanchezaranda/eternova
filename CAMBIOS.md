@@ -12,6 +12,7 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 - **`con nada: 1`**, para una acción corta que no recibe nada.
 - **`nada`, sola en un renglón**, para un bloque donde no hay nada que hacer.
 - **Un programa que pregunta se puede probar entero:** `prueba "vende" con respuestas ["pan", "3"]:`, y `pantalla()` dice todo lo que se vio. También se le pueden dar archivos, argumentos, variables de entorno, lo que contesta internet y qué día es.
+- **`comprobar falla sacar(500) con "No alcanza"`** comprueba además por qué falló.
 - En una prueba, `comprobar carta("Ana") == texto:` compara con varias líneas, y `visitar` puede mandar archivos.
 - En la página para probarlo, una web también puede recibir archivos y mostrar fotos.
 - **`variable("CLAVE")` también mira en un archivo `.env`:** las claves quedan a mano, y fuera del código.

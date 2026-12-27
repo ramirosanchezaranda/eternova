@@ -541,6 +541,7 @@ class Checker {
       case "Expect":
         if (s.fails) this.withHandler(s.value.location, () => this.expression(s.value, scope));
         else this.sure(s.value, scope, '"comprobar" lleva una condición: algo que sea verdadero o falso');
+        if (s.reason) this.assign("texto", s.reason, scope, "el motivo de una falla es un texto");
         break;
       case "Action": case "Struct": case "Union": case "Test": case "Pass": break;
     }

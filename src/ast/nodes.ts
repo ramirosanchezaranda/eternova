@@ -132,8 +132,8 @@ export type Statement =
   | (Base & { kind: "Listen"; port: Expression; /** escuchar 3000 en "0.0.0.0" */ address?: Expression })
   | (Base & { kind: "Publish"; folder: Expression })
   | (Base & { kind: "Allow"; origin: Expression })
-  /** Solo en una prueba. "fails": lo que tiene que pasar es que falle. */
-  | (Base & { kind: "Expect"; value: Expression; text: string; fails: boolean })
+  /** Solo en una prueba. "fails": lo que tiene que pasar es que falle, y "reason", por qué. */
+  | (Base & { kind: "Expect"; value: Expression; text: string; fails: boolean; reason?: Expression })
   | ActionNode
   | StructNode
   | UnionNode

@@ -10,6 +10,7 @@ import { fold } from "../src/diagnostics.js";
 import { build, format } from "../src/index.js";
 import { newProject } from "../src/nuevo.js";
 import { CONTEXTUAL, parse, RESERVED } from "../src/parser/parser.js";
+import { colorLines, highlight } from "../sitio/src/colores.js";
 import { examples, from, program } from "./ayuda.js";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -165,7 +166,8 @@ describe("los colores", () => {
           const piece = pieces.find(p => p.line === line && p.start <= index && index < p.start + p.text.length)!;
           if (/comment/.test(piece.scopes)) continue;
           const other = disguised(word);
-          if (!other || word === "html" || word === "de_json") continue; // "html" va siempre sin tilde, y "de_json" es una acción que el lenguaje conoce
+          // "html" y el "texto:" de un bloque van siempre sin tilde, y "de_json" es una acción que el lenguaje conoce.
+          if (!other || word === "html" || word === "de_json" || /^texto\s*:$/.test(text.slice(index))) continue;
           const changed = [...lines.slice(0, line), text.slice(0, index) + other + text.slice(index + word.length), ...lines.slice(line + 1)].join("\n");
           const isWord = tree(changed) === original;
           if (isWord) seen.add(fold(word));
@@ -203,6 +205,7 @@ describe("los colores", () => {
     expect(colorOf(source, "otro")).toBe("string.unquoted.block.nova");
     expect(colorOf(source, "mostrar", 1)).toMatch(/keyword/);
     expect(colorOf(source, "nota")).toMatch(/comment/);
+    for (const [line, kind] of [["fijo pie = texto:", "texto"], ["  devolver html: # nota", "html"]]) expect(colors(source).find(p => p.line === source.split("\n").indexOf(line) && p.text === kind)!.scopes).toMatch(KEYWORD);
     expect(colorOf(source, "class")).toMatch(/entity\.other\.attribute-name/);
     expect(colorOf(source, "b ")).toMatch(/string\.quoted\.double\.html/);
     expect(colors(source).find(p => p.text === "c")!.scopes).toMatch(/string\.quoted\.double\.html.* meta\.embedded.* variable/);
@@ -228,6 +231,31 @@ describe("los colores", () => {
     for (const broken of ['mostrar "hola', 'mostrar "hola {largo(', 'mostrar html "<a href=\\"', 'mostrar html "<!--', 'mostrar html "<script>', "acción a(b: ", "acción a(b: lista de", "estructura", "dato x: ", "cambiar x", "por cada x", "agregar 1", "usar a", "repetir 3", "fijo x = (1 +"]) {
       expect(colors(`${broken}\nmostrar 5\n`).filter(p => p.line === 1).map(p => p.scopes), broken).toEqual(colors("\nmostrar 5\n").filter(p => p.line === 1).map(p => p.scopes));
     }
+  });
+});
+
+describe("la página pinta con las mismas reglas", () => {
+  /** Los nombres que le tocan a cada letra. */
+  const letters = (lines: { from: number; to: number; scopes: string }[][]) => lines.map(line => line.flatMap(({ from, to, scopes }) => Array<string>(to - from).fill(scopes)));
+  const theirs = (source: string) => letters(source.split("\n").map((_, line) => colors(source).filter(p => p.line === line).map(p => ({ from: p.start, to: p.start + p.text.length, scopes: p.scopes }))));
+  const mine = (source: string) => letters(colorLines(source).map(line => line.map(p => ({ ...p, scopes: p.scopes.join(" ") }))));
+
+  it("letra por letra, en todos los programas y en la mitad de cada uno", () => {
+    for (const [name, source] of programs) for (const text of [source, source.slice(0, source.length / 2)]) expect(mine(text), `${name}\n${text}`).toEqual(theirs(text));
+  });
+  it("también con cualquier cosa escrita", () => {
+    let state = 20261224;
+    const below = (n: number) => { state = Math.imul(state ^ (state >>> 15), 2246822519) >>> 0; state = Math.imul(state ^ (state >>> 13), 3266489917) >>> 0; return (state ^ (state >>> 16)) % n; };
+    const pieces = [..."\n\n\n  \"\"{}[]():,.#=+-*<>/\\&;'", "  ", "\n  ", "\n    ", " a ", " de ", " en ", "html:", "html \"", "texto:", "<b class=\"", "</", "<!--", "-->", "<style>", "</style>", "&amp;", "acción ", "estructura Caja de A:", "opciones P:", "dato ", "cambiar ", "agregar ", "por cada ", "repetir ", " veces:", "es mayor que ", "si no", "con a: ", "como ", "x", "Ñandú", "12.5", "nada", "usar ", "\\\"", "\\{"];
+    for (let i = 0; i < 1500; i++) {
+      const text = Array.from({ length: 5 + below(40) }, () => pieces[below(pieces.length)]).join("");
+      expect(mine(text), JSON.stringify(text)).toEqual(theirs(text));
+    }
+  });
+  it("los pedazos juntos son el programa", () => {
+    for (const [, source] of programs) for (const text of [source, source.slice(0, source.length / 2)]) expect(highlight(text).map(p => p.text).join("")).toBe(text);
+    expect(highlight('mostrar "a {b}"  # c')).toEqual([{ text: "mostrar", kind: "palabra" }, { text: " ", kind: "signo" }, { text: '"a ', kind: "texto" }, { text: "{", kind: "signo" }, { text: "b", kind: "nombre" }, { text: "}", kind: "signo" }, { text: '"', kind: "texto" }, { text: "  ", kind: "signo" }, { text: "# c", kind: "comentario" }]);
+    expect(highlight("")).toEqual([]);
   });
 });
 

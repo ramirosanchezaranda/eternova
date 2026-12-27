@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>eterNova: programá en español</title>
+  <meta name="description" content="Probá eterNova sin instalar nada: un lenguaje de programación en español.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1746b0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c1f19" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <header class="tapa">
+    <h1 class="nombre">eterNova</h1>
+    <p class="lema">Un lenguaje de programación en español</p>
+    <nav class="enlaces">
+      <a href="https://github.com/ramirosanchezaranda/eternova/blob/main/docs/manual.md">Manual</a>
+      <a href="https://github.com/ramirosanchezaranda/eternova#empezar">Instalarlo</a>
+    </nav>
+  </header>
+
+  <main class="cuaderno">
+    <section class="programa" aria-label="Programa">
+      <div class="margen-superior">
+        <label class="elegir">Programa <select id="elegir"></select></label>
+        <button type="button" id="formatear">Formatear</button>
+        <button type="button" id="enlace">Copiar enlace</button>
+      </div>
+      <div id="editor"></div>
+      <p class="salir" id="salir">Para salir del editor con el teclado: Escape y después Tab.</p>
+    </section>
+
+    <div class="barra">
+      <button type="button" id="ejecutar" class="principal">Ejecutar</button>
+      <p id="estado" role="status"></p>
+    </div>
+
+    <section class="resultado" aria-label="Resultado">
+      <div id="salida" role="log"></div>
+      <form id="visitar" class="direccion" hidden>
+        <label for="ruta" id="sitio"></label>
+        <input id="ruta" value="/" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button>Ir</button>
+      </form>
+      <iframe id="pagina" title="La web de tu programa" sandbox="allow-scripts allow-forms" hidden></iframe>
+      <section id="archivos" class="archivos" hidden>
+        <h2>Archivos que guardó</h2>
+        <div id="lista"></div>
+        <button type="button" id="borrar">Borrarlos</button>
+      </section>
+    </section>
+  </main>
+
+  <noscript>Para ejecutar programas hace falta JavaScript.</noscript>
+  <script src="principal.js"></script>
+</body>
+</html>

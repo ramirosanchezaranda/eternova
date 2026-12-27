@@ -427,13 +427,23 @@
   "definición": {
    "patterns": [
     {
-     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_])html\\s*:\\s*(?:#.*)?$)",
+     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(html)(\\s*:\\s*(?:#.*)?$)",
      "while": "^(?=\\1\\s+\\S|\\s*$)",
      "beginCaptures": {
       "2": {
        "patterns": [
         {
          "include": "#código"
+        }
+       ]
+      },
+      "3": {
+       "name": "support.type.nova"
+      },
+      "4": {
+       "patterns": [
+        {
+         "include": "#comentario"
         }
        ]
       }
@@ -446,13 +456,23 @@
      ]
     },
     {
-     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_])texto\\s*:\\s*(?:#.*)?$)",
+     "begin": "^(\\s*)((?<![\\p{L}\\p{Nd}_])(?:dato|fijo|cambiar|devolver|mostrar)(?![\\p{L}\\p{Nd}_]).*(?<![\\p{L}\\p{Nd}_]))(texto)(\\s*:\\s*(?:#.*)?$)",
      "while": "^(?=\\1\\s+\\S|\\s*$)",
      "beginCaptures": {
       "2": {
        "patterns": [
         {
          "include": "#código"
+        }
+       ]
+      },
+      "3": {
+       "name": "support.type.nova"
+      },
+      "4": {
+       "patterns": [
+        {
+         "include": "#comentario"
         }
        ]
       }

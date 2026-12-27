@@ -1,0 +1,524 @@
+/*
+ * De día es una hoja de cuaderno y de noche, un pizarrón.
+ * Los colores del código son los de una birome de cuatro: azul para las palabras del lenguaje, negro para
+ * lo que nombra cada uno y verde para los valores. El rojo queda solo para las correcciones.
+ */
+@font-face {
+  font-family: "Atkinson Next";
+  src: url("fuentes/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Atkinson Mono";
+  src: url("fuentes/atkinson-hyperlegible-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --tapa: light-dark(#1746b0, #0c1f19);
+  --en-tapa: light-dark(#ffffff, #f0f4ea);
+  --hoja: light-dark(#ffffff, #17322a);
+  --raya: light-dark(#d9e6f6, #1f3f35);
+  --margen: light-dark(#e98b93, #7d5a58);
+  --tinta: light-dark(#17213a, #f0f4ea);
+  --lapiz: light-dark(#586174, #a3bbb0);
+  --azul: light-dark(#1746b0, #a6d2ff);
+  --verde: light-dark(#126b3d, #f3dc8c);
+  --rojo: light-dark(#b8202b, #ffa3a0);
+  --sobre-azul: light-dark(#ffffff, #0c1f19);
+  --renglon: 1.75rem;
+  --texto: "Atkinson Next", system-ui, sans-serif;
+  --codigo: "Atkinson Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  min-height: 100dvh;
+  background: var(--hoja);
+  color: var(--tinta);
+  font: 1rem/1.75 var(--texto);
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--azul);
+  outline-offset: 2px;
+}
+
+/* La tapa */
+.tapa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--tapa);
+  color: var(--en-tapa);
+}
+
+.nombre {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.enlaces {
+  display: flex;
+  gap: 1.25rem;
+  margin-left: auto;
+}
+
+.enlaces a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.tapa :focus-visible {
+  outline-color: var(--en-tapa);
+}
+
+/* Botones y campos */
+button,
+select,
+input {
+  min-height: 2.5rem;
+  border: 1px solid var(--azul);
+  border-radius: 0.375rem;
+  background: var(--hoja);
+  color: var(--azul);
+  font: 600 1rem/1.25 var(--texto);
+}
+
+button {
+  padding: 0.375rem 0.875rem;
+  cursor: pointer;
+}
+
+button:hover {
+  background: color-mix(in srgb, var(--azul) 10%, var(--hoja));
+}
+
+select {
+  max-width: 100%;
+  padding: 0.375rem 0.5rem;
+  text-overflow: ellipsis;
+}
+
+input {
+  padding: 0.375rem 0.625rem;
+  font-weight: 400;
+}
+
+.principal {
+  min-width: 8rem;
+  background: var(--azul);
+  color: var(--sobre-azul);
+  font-weight: 700;
+}
+
+.principal:hover {
+  background: color-mix(in srgb, var(--azul) 86%, var(--tinta));
+}
+
+.principal.frenar {
+  border-color: var(--rojo);
+  background: var(--rojo);
+}
+
+/* El cuaderno: una hoja abajo de la otra en el teléfono, y enfrentadas en una pantalla grande */
+.cuaderno {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.margen-superior,
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--raya);
+  background: var(--hoja);
+}
+
+.elegir {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.elegir select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 22rem;
+}
+
+.barra {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  border-top: 1px solid var(--raya);
+}
+
+.barra p {
+  flex: 1 1 0;
+  color: var(--lapiz);
+}
+
+.programa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+#editor {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.programa .cm-editor {
+  height: 100%;
+}
+
+.programa .cm-editor.cm-focused {
+  outline: none;
+}
+
+.programa .cm-scroller,
+.resultado {
+  background-image:
+    linear-gradient(to bottom, transparent calc(var(--renglon) - 1px), var(--raya) 0);
+  background-size: 100% var(--renglon);
+  background-attachment: local;
+}
+
+.programa .cm-scroller {
+  min-height: calc(var(--renglon) * 12);
+  font: 1rem/var(--renglon) var(--codigo);
+}
+
+.programa .cm-content {
+  padding: 0;
+  caret-color: var(--tinta);
+}
+
+.programa .cm-line {
+  padding: 0 1.25rem 0 0.875rem;
+}
+
+.programa .cm-cursor {
+  border-left: 2px solid var(--tinta);
+}
+
+.programa .cm-selectionBackground,
+.programa .cm-focused .cm-selectionBackground {
+  background: color-mix(in srgb, var(--azul) 22%, transparent) !important;
+}
+
+/* El margen, con los números. Las dos clases le ganan a los colores que trae el editor. */
+.programa .cm-gutters.cm-gutters-before {
+  min-width: 3.25rem;
+  border-right: 2px solid var(--margen);
+  background: none;
+  color: var(--lapiz);
+}
+
+.programa .cm-lineNumbers {
+  width: 100%;
+}
+
+.programa .cm-lineNumbers .cm-gutterElement {
+  padding: 0 0.625rem 0 0;
+}
+
+.programa .cm-gutterElement.mal {
+  color: var(--rojo);
+  font-weight: 700;
+}
+
+.c-palabra {
+  color: var(--azul);
+}
+
+.c-valor {
+  color: var(--verde);
+}
+
+.c-etiqueta {
+  color: var(--verde);
+  font-weight: 600;
+}
+
+.c-comentario {
+  color: var(--lapiz);
+}
+
+.c-accion,
+.c-tipo {
+  font-weight: 650;
+}
+
+/* Las correcciones */
+.error {
+  text-decoration: underline wavy var(--rojo) 1.5px;
+  text-underline-offset: 0.25em;
+  text-decoration-skip-ink: none;
+}
+
+.aviso {
+  text-decoration: underline dotted var(--lapiz) 2px;
+  text-underline-offset: 0.25em;
+}
+
+.correccion {
+  padding: 0 1.25rem 0 0.875rem;
+  color: var(--rojo);
+  font: 1.0625rem/var(--renglon) var(--texto);
+}
+
+.correccion.leve {
+  color: var(--lapiz);
+}
+
+.correccion button {
+  min-height: 0;
+  margin-right: 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.correccion pre {
+  padding: 0 0 var(--renglon);
+  color: var(--tinta);
+  font: 1rem/var(--renglon) var(--codigo);
+  white-space: pre-wrap;
+}
+
+.salir {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 1.25rem;
+  background: var(--hoja);
+  color: var(--lapiz);
+  clip-path: inset(100%);
+}
+
+.programa:has(.cm-content:focus-visible) .salir {
+  clip-path: none;
+}
+
+/* El resultado */
+.resultado {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--renglon) * 12);
+  scroll-margin-top: 4rem;
+}
+
+#salida {
+  padding: 0 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.linea {
+  min-height: var(--renglon);
+  font: 1rem/var(--renglon) var(--codigo);
+  white-space: pre-wrap;
+}
+
+.mio {
+  color: var(--azul);
+}
+
+.invitacion,
+.problema {
+  line-height: var(--renglon);
+}
+
+.invitacion {
+  color: var(--lapiz);
+}
+
+.problema button {
+  min-height: 0;
+  margin-right: 0.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.pregunta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.625rem;
+  font: 1rem/var(--renglon) var(--codigo);
+}
+
+.pregunta label {
+  flex: 0 1 auto;
+}
+
+.pregunta input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  height: var(--renglon);
+  min-height: 0;
+  padding: 0 0.25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -2px var(--azul);
+  color: var(--azul);
+  font: inherit;
+}
+
+.pregunta button {
+  height: calc(var(--renglon) - 5px);
+  min-height: 0;
+  margin-top: 2px;
+  padding: 0 0.625rem;
+}
+
+.direccion {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--hoja);
+  font-family: var(--codigo);
+}
+
+.direccion input {
+  flex: 1 1 4rem;
+  min-width: 0;
+  font-family: var(--codigo);
+}
+
+.resultado iframe {
+  flex: 1 1 24rem;
+  width: calc(100% - 2.5rem);
+  min-height: 24rem;
+  margin: 0 1.25rem 1.25rem;
+  border: 1px solid var(--lapiz);
+  background: #ffffff;
+  color-scheme: light;
+}
+
+.archivos {
+  padding: 0.75rem 1.25rem 1.25rem;
+  border-top: 1px solid var(--raya);
+  background: var(--hoja);
+}
+
+.archivos h2 {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.archivos summary {
+  font-family: var(--codigo);
+  cursor: pointer;
+}
+
+.archivos pre {
+  max-height: 14rem;
+  overflow: auto;
+  font: 0.9375rem/1.5 var(--codigo);
+  white-space: pre-wrap;
+}
+
+.archivos button {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 859.98px) {
+  .lema {
+    order: 1;
+    width: 100%;
+  }
+
+  .elegir {
+    flex-basis: 100%;
+  }
+
+  .elegir select {
+    max-width: none;
+  }
+
+  .margen-superior > button {
+    flex: 1 1 0;
+    white-space: nowrap;
+  }
+
+  .programa .cm-gutters.cm-gutters-before {
+    min-width: 2.625rem;
+  }
+
+  .programa .cm-lineNumbers .cm-gutterElement {
+    padding-right: 0.5rem;
+  }
+
+  .programa .cm-line,
+  .correccion {
+    padding-left: 0.625rem;
+  }
+}
+
+@media (min-width: 860px) {
+  body {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+  }
+
+  .cuaderno {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 6fr) minmax(0, 5fr);
+    min-height: 0;
+  }
+
+  .programa {
+    grid-row: 1 / 3;
+    min-height: 0;
+    border-right: 1px solid color-mix(in srgb, var(--lapiz) 45%, var(--hoja));
+  }
+
+  .barra {
+    position: static;
+    border-top: 0;
+  }
+
+  .programa .cm-scroller,
+  .resultado {
+    min-height: 0;
+  }
+
+  .resultado {
+    overflow: auto;
+  }
+}

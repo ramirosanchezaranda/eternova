@@ -2,6 +2,8 @@ import { randomBytes, scryptSync } from "node:crypto";
 import { build as bundle } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { fromLink, newSession, runInBrowser, toLink, type Session } from "../src/browser.js";
+import { EXAMPLES } from "../sitio/src/ejemplos.js";
+import { format } from "../src/index.js";
 import { scrypt } from "../src/runtime/scrypt.js";
 import { program } from "./ayuda.js";
 
@@ -114,9 +116,26 @@ describe("en el navegador", () => {
     expect(visit("GET", "/").body).toBe("<b>4</b>");
     expect(visit("GET", "/nada").status).toBe(404);
   });
+  it("también manda archivos, pero no puede recibirlos", () => {
+    const { server, content, problems } = play(program('usar escribir_archivo, crear_carpeta de "archivos"', "intentar:", '  crear_carpeta("publico")', '  escribir_archivo("publico/a.css", "a \\{ color: red }")', "si falla motivo:", "  mostrar motivo", 'publicar "publico"', 'atender "POST /" con pedido:', '  devolver html "{largo(pedido.archivos)}"', "escuchar 3000"));
+    const ask = (method: string, target: string, type = "", body = "") => server!.handle({ method, target, headers: [["host", "a"], ["content-type", type]], body: new TextEncoder().encode(body), ip: "" })!;
+    expect(content(ask("GET", "/a.css"))).toBe("a { color: red }");
+    expect(content(ask("GET", "/nada"))).toContain("no existe");
+    expect(ask("POST", "/", "multipart/form-data; boundary=X", '--X\r\nContent-Disposition: form-data; name="f"; filename="a.txt"\r\n\r\nhola\r\n--X--').status).toBe(500);
+    expect(problems.map(p => [p.code, p.message])).toEqual([["N406", "acá no se pueden recibir archivos"]]);
+  });
   it("una pregunta adentro de una ruta no tiene quién la conteste", () => {
     const { server } = play(program('atender "GET /":', '  devolver html "{preguntar("a")}"', "escuchar 3000"));
     expect(server!.handle({ method: "GET", target: "/", headers: [["host", "a"]], body: new Uint8Array(), ip: "" })!.status).toBe(500);
+  });
+});
+
+describe("los ejemplos de la página", () => {
+  it.each(EXAMPLES.map(({ name, source }) => [name, source]))("%s: está prolijo, y anda o tiene los errores que tiene que tener", (name, source) => {
+    expect(format(source).code).toBe(source);
+    const { problems, question, server, shown } = play(source, name === "Saludo" ? ["Ana"] : []);
+    expect(problems.map(p => p.code)).toEqual(name.startsWith("Con errores") ? ["N301", "N303"] : []);
+    if (!problems.length) expect(shown.length > 0 || question !== undefined || server !== undefined).toBe(true);
   });
 });
 

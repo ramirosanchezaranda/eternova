@@ -3,7 +3,7 @@ import type { Diagnostic } from "./diagnostics.js";
 import { NovaError } from "./diagnostics.js";
 import { build } from "./index.js";
 import { memoryFiles } from "./runtime/memory.js";
-import type { Server } from "./runtime/runtime.js";
+import type { Reply, Server } from "./runtime/runtime.js";
 import { scrypt } from "./runtime/scrypt.js";
 
 /** Un programa que muestra más que esto seguramente no termina nunca. */
@@ -38,6 +38,8 @@ export interface Outcome {
   stopped?: boolean;
   /** Cómo quedaron los archivos. */
   files: Record<string, string>;
+  /** Lo que manda una respuesta, esté escrito en ella o en un archivo. */
+  content(reply: Reply): string;
 }
 
 /** Corta el programa desde adentro. No es una falla: ningún "si falla" la atiende. */
@@ -86,7 +88,7 @@ function clockOf({ clock, time }: Session): () => number {
 export function runInBrowser(source: string, session: Session, print: (line: string, fresh: boolean) => void): Outcome {
   const { program, diagnostics, sources } = build(source, "programa.nova");
   const files = memoryFiles(session.files);
-  const outcome: Outcome = { problems: diagnostics, sources, get files() { return files.all(); } };
+  const outcome: Outcome = { problems: diagnostics, sources, get files() { return files.all(); }, content: ({ file, body }) => file ? files.read(file.path) : body };
   if (!program) return outcome;
   const { answers } = session;
   let [asked, lines, running] = [0, 0, true];

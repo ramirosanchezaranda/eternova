@@ -613,8 +613,9 @@ export function compile(modules: Module[], main: Module, options: { tests?: bool
       if (!host.serve) throw new NovaError({ code: "N407", message: "acá no se puede escuchar pedidos", location: locations[l], help: "ejecutalo desde la terminal" });
       const dispatch = dispatcherOf(modules)!;
       const temporary = (files: Part[]) => {
+        if (!host.temporary) throw new NovaError({ code: "N406", message: "acá no se pueden recibir archivos", location: locations[l], help: "ejecutalo desde la terminal" });
         try {
-          return host.temporary!(files.map(f => f.content));
+          return host.temporary(files.map(f => f.content));
         } catch {
           throw new NovaError({ code: "N406", message: "no se pudieron guardar los archivos que llegaron", location: locations[l], help: "revisá que haya lugar en el disco, y permiso para usar la carpeta de temporales" });
         }

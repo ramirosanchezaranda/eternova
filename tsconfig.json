@@ -10,5 +10,5 @@
     "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "docs/**/*.ts", "examples/**/*.ts", "editor/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "docs/**/*.ts", "examples/**/*.ts", "editor/**/*.ts", "sitio/**/*.ts"]
 }

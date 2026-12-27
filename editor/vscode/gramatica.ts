@@ -1,13 +1,10 @@
 /**
  * Los colores de eterNova, en el formato de VS Code (TextMate). La página usa los mismos.
- *   npm run editor:gramatica    la escribe en editor/vscode/syntaxes/nova.tmLanguage.json
+ * Después de tocarlos: npm run editor:gramatica
  *
  * Las expresiones usan solo lo que VS Code y JavaScript entienden igual: sin \b, que en
  * JavaScript no conoce las tildes, y con largo fijo para mirar hacia atrás.
  */
-import { writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
 export interface Rule {
   name?: string;
   contentName?: string;
@@ -77,7 +74,7 @@ function markup(prefix: string, quote: string, stop: string, escape: string): Re
 /** Un bloque: empieza con esa línea y sigue mientras haya más indentación. */
 const block = (header: string, more: Rule): Rule => ({ begin: `^(\\s*)${header}`, while: `^(?=\\1\\s+\\S|\\s*$)`, ...more });
 /** "fijo pie = html:" y "devolver texto:", con lo que va debajo. */
-const text = (kind: string, more: Rule): Rule => block(`(${word("dato", "fijo", "cambiar", "devolver", "mostrar")}.*(?<!${LETTER})${kind}\\s*:${END})`, { beginCaptures: { 2: { patterns: use("código") } }, ...more });
+const text = (kind: string, more: Rule): Rule => block(`(${word("dato", "fijo", "cambiar", "devolver", "mostrar")}.*(?<!${LETTER}))(${kind})(\\s*:${END})`, { beginCaptures: named(undefined, { patterns: use("código") }, "support.type.nova", { patterns: use("comentario") }), ...more });
 /** Una definición: "estructura Caja de A:", con sus líneas debajo. */
 const definition = (kind: string, patterns: Rule[]): Rule => block(`(${kind})\\s+(${NAME})((?:\\s+(?:de|a)\\s+${NAME})*)\\s*(?=:)`, { beginCaptures: named(undefined, STORAGE, TYPE, { patterns: use("tipo") }), patterns });
 
@@ -179,8 +176,4 @@ export function grammar(): Grammar {
     }
   };
   return { name: "eterNova", scopeName: "source.nova", patterns: use("definición", "código"), repository };
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  writeFileSync(new URL("./syntaxes/nova.tmLanguage.json", import.meta.url), `${JSON.stringify(grammar(), null, 1)}\n`);
 }

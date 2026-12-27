@@ -1,13 +1,18 @@
 /**
  * Arma la extensión: junta el código en dos archivos y crea editor/vscode/eternova-<versión>.vsix.
  *   npm run editor
+ *   npm run editor:gramatica    solo escribe los colores, en syntaxes/nova.tmLanguage.json
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { grammar } from "./gramatica.js";
 
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+writeFileSync(here("syntaxes/nova.tmLanguage.json"), `${JSON.stringify(grammar(), null, 1)}\n`);
+if (process.argv.includes("--gramatica")) process.exit();
+
 const { version } = JSON.parse(readFileSync(here("../../package.json"), "utf8"));
 const manifest = readFileSync(here("package.json"), "utf8").replace(/"version": "[^"]*"/, `"version": "${version}"`);
 writeFileSync(here("package.json"), manifest); // siempre la misma que la del lenguaje

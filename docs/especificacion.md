@@ -2471,6 +2471,8 @@ Funciona sin instalar nada más: lleva el compilador adentro. Se instala desde u
 
 ### 5.6 En el navegador
 
+✓ Hecho
+
 Una página para probar eterNova sin instalar nada, en `sitio`:
 
 - Editor con colores, resultado al lado y los errores señalados en la línea.

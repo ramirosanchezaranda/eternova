@@ -98,6 +98,18 @@ pedido → leerlo → elegir la ruta → tu acción → armar la respuesta
 
 **Las claves se cifran con scrypt.** Es lento y usa 32 MB a propósito, para que probar millones de claves salga caro. Cada motor entiende lo que cifró el otro.
 
+## Las herramientas
+
+**El formato trabaja con los tokens, no con el árbol.** `src/format.ts` vuelve a escribir los mismos tokens con otros espacios. Así no puede cambiar lo que hace el programa, y una prueba compara el árbol de antes y el de después.
+
+**Los colores están escritos una sola vez.** `editor/vscode/gramatica.ts` los describe en el formato de VS Code, y la página usa los mismos. Para controlarlos, una prueba le cambia una tilde a cada palabra de cada ejemplo: si el programa sigue siendo igual, era una palabra del lenguaje y tiene que estar pintada; si no, era un nombre.
+
+**En la página, cada respuesta ejecuta el programa de nuevo.** Un navegador no puede dejar un programa a la mitad para esperar una respuesta. Entonces se repite desde el principio con las respuestas que ya hay, el mismo azar y la misma hora, y se muestra solo lo nuevo. Corre en otro hilo: por eso uno que no termina se puede frenar.
+
+**Una web se puede visitar sin red.** La página le pasa cada pedido al programa y muestra la respuesta en un marco aislado, que no puede tocar nada de afuera.
+
+La página ya armada son archivos sueltos, así que se publica en cualquier lado. Si el servidor manda la cabecera `Content-Security-Policy`, tiene que permitir `script-src 'unsafe-eval'` y `worker-src blob:`, porque el motor arma JavaScript mientras anda.
+
 ## Por qué Rust es más rápido
 
 1. **Compila a código máquina antes de ejecutar.** JavaScript se compila mientras corre, con menos tiempo para optimizar.
@@ -152,6 +164,7 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 | `npm run romper` | Rompe programas a propósito: ninguno puede dar un error interno |
 | `npm run paquete` | Arma el paquete, lo instala en una carpeta vacía y lo usa como lo usaría cualquiera |
 | `npm run editor` | Arma la extensión de VS Code, que está en `editor/vscode` |
+| `npm run sitio` | Arma la página para probarlo sin instalar nada, en `sitio/dist` |
 | `npm run medir` | Cuánto tardan los programas de `tests/velocidad`, contra la medición guardada y contra Rust escrito a mano |
 
 **Los dos motores se comparan.** `npm run test:nativo` compila los ejemplos, el manual, las explicaciones de errores y `tests/programas`, y comprueba que el ejecutable muestre **exactamente** lo mismo que JavaScript, errores incluidos. A los programas que atienden una web les hace los mismos pedidos y compara las respuestas. Necesita Rust y no forma parte de `npm test`.

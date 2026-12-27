@@ -350,7 +350,7 @@ class Checker {
     this.handled = action.fails;
     this.block(action.body, params);
     this.handled = false;
-    if (action.returns !== "nada" && !alwaysLeaves(action.body)) {
+    if (action.returns !== "nada" && action.returns !== "desconocido" && !alwaysLeaves(action.body)) {
       this.report("N306", `${label(action)} no siempre devuelve ${action.route ? "una respuesta" : "un valor"}`, action.location,
         `todos los caminos tienen que terminar en "devolver" con ${action.route ? "html o una Respuesta" : `un valor de tipo ${typeName(action.returns)}`}`);
     }
@@ -471,7 +471,7 @@ class Checker {
         if (s.fails) this.withHandler(s.value.location, () => this.expression(s.value, scope));
         else this.sure(s.value, scope, '"comprobar" lleva una condición: algo que sea verdadero o falso');
         break;
-      case "Action": case "Struct": case "Union": case "Test": break;
+      case "Action": case "Struct": case "Union": case "Test": case "Pass": break;
     }
   }
 

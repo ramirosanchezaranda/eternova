@@ -788,6 +788,7 @@ verdadero
 - Con `caso tarjeta(cuotas: c)` el dato se llama `c`: sirve si `cuotas` ya existe.
 - Lo que trae un caso no se puede cambiar.
 - `cortar` y `seguir` adentro de un `según` se refieren al bucle que lo contiene.
+- **Un bloque no puede quedar vacío.** Si en un caso no hay nada que hacer, lleva `nada`. Sirve en cualquier bloque.
 
 ```nova
 opciones Pago:
@@ -813,6 +814,28 @@ mostrar describir(Pago.transferencia(banco: "Nación"))
 en efectivo
 en 3 cuotas
 desde Nación
+```
+
+```nova
+opciones Aviso:
+  silencio
+  correo(a: texto)
+
+por cada aviso en [Aviso.silencio, Aviso.correo(a: "ana@mail.com")]:
+  según aviso:
+    caso silencio:
+      nada
+    caso correo(a: quién):
+      mostrar "Aviso a {quién}"
+```
+
+```salida
+Aviso a ana@mail.com
+```
+
+```nova error N201
+si 1 == 1:
+mostrar "falta el bloque"
 ```
 
 `es` pregunta por una sola opción:

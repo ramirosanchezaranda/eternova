@@ -68,6 +68,7 @@ for (const word of ["entries", "items"]) WORDS.set(word, "un diccionario se reco
 for (const word of ["push", "append"]) WORDS.set(word, "se escribe: agregar valor a lista");
 for (const word of ["str", "string", "tostring"]) WORDS.set(word, 'para pasar un valor a texto se usan llaves: "{valor}"');
 WORDS.set("new", 'no hace falta: se crea con su nombre, por ejemplo Persona(nombre: "Ana")');
+WORDS.set("pass", "un bloque sin nada que hacer lleva: nada");
 WORDS.set("lambda", "una acción corta se escribe: con n: n + 1");
 for (const word of ["await", "async"]) WORDS.set(word, "no hace falta: cada instrucción espera a que termine la anterior");
 

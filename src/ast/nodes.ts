@@ -125,6 +125,8 @@ export type Statement =
   | (Base & { kind: "ForEach"; name: string; valueName?: string; list: Expression; body: Statement[] })
   | (Base & { kind: "Count"; name: string; from: Expression; to: Expression; step?: Expression; body: Statement[] })
   | (Base & { kind: "Break" | "Continue" })
+  /** "nada": no hace nada. Es lo que lleva un bloque que no puede quedar vacío. */
+  | (Base & { kind: "Pass" })
   | (Base & { kind: "Match"; value: Expression; cases: CaseNode[]; otherwise?: Statement[] })
   | (Base & { kind: "Expression"; value: Expression })
   | (Base & { kind: "Listen"; port: Expression; /** escuchar 3000 en "0.0.0.0" */ address?: Expression })

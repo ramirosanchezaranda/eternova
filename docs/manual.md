@@ -894,7 +894,7 @@ según Luz.roja:
     mostrar "Seguí"
 ```
 
-Si para las demás da lo mismo, `si no:` al final las cubre.
+Si para las demás da lo mismo, `si no:` al final las cubre. Y si en un caso no hay nada que hacer, se escribe `nada`: un bloque no puede quedar vacío.
 
 Cada opción puede llevar sus propios datos, y en el `caso` se nombran los que hacen falta:
 

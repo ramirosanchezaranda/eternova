@@ -141,7 +141,7 @@ export function invent(seed: number): string {
         if (below(2)) { put("si no:"); block(scope, `${indent}  `, depth - 1, 2); }
       });
       kinds.push(() => { put(`repetir ${1 + below(3)} veces:`); times *= 3; loops++; block(scope, `${indent}  `, depth - 1, 2); loops--; times /= 3; });
-      if (loops) kinds.push(() => { put(`si ${condition(scope)}:`); put(`  ${pick(["cortar", "seguir"])}`); });
+      if (loops) kinds.push(() => { put(`si ${condition(scope)}:`); put(`  ${pick(["cortar", "seguir", "nada"])}`); });
       kinds.push(() => {
         const name = `v${names++}`;
         put(`por cada ${name} desde ${below(4)} hasta ${below(6)}${pick(["", " de a 2", " de a -1"])}:`);

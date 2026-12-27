@@ -219,6 +219,11 @@ class Parser {
       this.endLine();
       return { kind, location };
     }
+    if (this.isWord("nada") && next?.kind === "LINE") {
+      this.advance();
+      this.endLine();
+      return { kind: "Pass", location };
+    }
     // Son palabras del lenguaje solo acá: seguidas de "(" o "=", son algo del programa que se llama así.
     const named = next?.kind === "PUNCT" && ["(", ".", "[", "="].includes(next.value);
     if ((this.isWord("publicar") || this.isWord("permitir")) && !named) {
@@ -520,7 +525,7 @@ class Parser {
     this.expectPunct(":", this.isPunct("=") ? 'para comparar se escribe "==" o "es igual a"' : 'los bloques empiezan con ":" al final de la línea');
     if (!this.is("LINE")) fail("N201", "el bloque va en la línea de abajo", this.current().location, "escribilo debajo, con dos espacios más");
     this.endLine();
-    if (!this.is("INDENT")) fail("N201", "falta el bloque indentado", this.tokens[this.index - 1].location, "escribí las instrucciones debajo, con dos espacios más");
+    if (!this.is("INDENT")) fail("N201", "falta el bloque indentado", this.tokens[this.index - 1].location, "escribí las instrucciones debajo, con dos espacios más; si no hay nada que hacer, lleva: nada");
     this.advance();
     this.depth++;
     try {

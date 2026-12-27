@@ -22,6 +22,8 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
 **Arreglado:**
 
+- **En la consola de Windows, lo que se contestaba con acentos o eñes llegaba roto:** "Sánchez" era "S�nchez". Pasaba al ejecutar, no en el programa compilado.
+- En Windows, copiar un archivo sobre sí mismo fallaba, y un programa compilado podía redondear mal 0,49999999999999994.
 - Una acción que devolvía un tipo mal escrito daba dos errores.
 - Un valor por defecto puede ser una estructura con todos sus datos por defecto, como `caja: Caja = Caja()`, y no importa en qué orden estén escritas. Uno que nunca terminaría se avisa bien.
 - Un `usar` de algo que no está ahí daba un error más por cada vez que se usaba. Ahora da uno, y si está en otra parte de la biblioteca dice en cuál. Y si no está en ninguna, la ayuda nombra todo lo que hay: antes le faltaba más de la mitad.

@@ -5,6 +5,8 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { pipeline } from "node:stream";
+import { isatty } from "node:tty";
+import { Worker } from "node:worker_threads";
 import type { Diagnostic } from "./diagnostics.js";
 import { isMultipart } from "./runtime/forms.js";
 import { FileProblem, type Files, type Host, type Reply, type Server } from "./runtime/runtime.js";
@@ -106,14 +108,19 @@ const files: Files = {
   write: (path, text) => attempt(path, () => rewrite(path, file => writeFileSync(file, text))),
   append: (path, text) => attempt(path, () => appendFileSync(path, text)),
   copy(from, to) {
-    const source = attempt(from, () => openSync(from, "r"));
+    let source: number | undefined = attempt(from, () => openSync(from, "r"));
+    const close = () => {
+      if (source !== undefined) closeSync(source);
+      source = undefined;
+    };
     try {
       const chunk = Buffer.alloc(1 << 16);
       attempt(to, () => rewrite(to, file => {
-        for (let count; (count = readSync(source, chunk)) > 0;) writeFileSync(file, chunk.subarray(0, count));
+        for (let count; (count = readSync(source!, chunk)) > 0;) writeFileSync(file, chunk.subarray(0, count));
+        close(); // si es el mismo archivo, Windows no deja reemplazarlo mientras está abierto
       }));
     } finally {
-      closeSync(source);
+      close();
     }
   },
   move(from, to) {
@@ -154,8 +161,48 @@ function orElse<T>(work: () => T, fallback: T): T {
   }
 }
 
+/**
+ * En la consola de Windows, "readSync" recibe las letras en una codificación vieja: "ñ" llega rota.
+ * Node las lee bien solo como un flujo, que necesita seguir andando. Lo hace otro hilo, y este espera.
+ */
+const CONSOLE_READER = `
+const { workerData: { state, bytes } } = require("node:worker_threads");
+let size = 0;
+const end = result => {
+  Atomics.store(state, 1, size);
+  Atomics.store(state, 0, result);
+  Atomics.notify(state, 0);
+};
+try {
+  const input = new (require("node:tty").ReadStream)(0);
+  const stop = result => { input.destroy(); end(result); };
+  input.on("data", chunk => {
+    const part = chunk.subarray(0, bytes.length - size);
+    bytes.set(part, size);
+    size += part.length;
+    if (part.includes(10) || size === bytes.length) stop(1);
+  });
+  input.on("end", () => stop(1));
+  input.on("error", () => stop(2));
+} catch {
+  end(2);
+}`;
+function readConsole(): { line?: string } | undefined {
+  const state = new Int32Array(new SharedArrayBuffer(8));
+  const bytes = new Uint8Array(new SharedArrayBuffer(1 << 17));
+  new Worker(CONSOLE_READER, { eval: true, execArgv: [], workerData: { state, bytes } });
+  Atomics.wait(state, 0, 0);
+  if (state[0] === 2) return undefined;
+  const text = Buffer.from(bytes.slice(0, state[1])).toString("utf8");
+  return { line: text && !text.startsWith("\x1A") ? text.replace(/\r?\n$/, "") : undefined }; // Ctrl+Z es el final
+}
+
 /** Lee una línea del teclado (o de un archivo) y espera a que llegue. */
 function readLine(): string | undefined {
+  if (process.platform === "win32" && isatty(0)) {
+    const typed = readConsole();
+    if (typed) return typed.line;
+  }
   const bytes: number[] = [];
   const byte = Buffer.alloc(1);
   for (;;) {

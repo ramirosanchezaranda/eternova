@@ -192,7 +192,12 @@ fn by_zero(l: usize) -> ! { fail("N402", "no se puede dividir por cero", l, "com
 fn non_zero(n: i64, l: usize) -> i64 { if n == 0 { by_zero(l) } else { n } }
 #[inline(always)]
 fn divisor(n: f64, l: usize) -> f64 { if n == 0.0 { by_zero(l) } else { finite(n, l) } }
-fn round(n: f64, l: usize) -> i64 { let r = n.round(); if r.abs() <= MAX as f64 { r as i64 } else { too_big(l) } }
+/// Al entero más cercano, y el medio, hacia afuera. El "round" de algunos sistemas da 1 con 0.49999999999999994.
+fn round(n: f64, l: usize) -> i64 {
+    let whole = n.trunc();
+    let r = if (n - whole).abs() >= 0.5 { whole + n.signum() } else { whole };
+    if r.abs() <= MAX as f64 { r as i64 } else { too_big(l) }
+}
 fn times(n: i64, l: usize) -> i64 {
     if n >= 0 { n } else { fail("N404", &format!("no se puede repetir {} veces", n), l, "tiene que ser 0 o más") }
 }
@@ -416,7 +421,8 @@ fn rewrite(path: &str, fill: impl FnOnce(&mut std::fs::File) -> io::Result<()>) 
 fn write_file(path: &T, text: &T) -> Result<(), T> { attempt(path, false, |p| rewrite(p, |file| file.write_all(text.s().as_bytes()))) }
 fn copy_file(from: &T, to: &T) -> Result<(), T> {
     let mut source = attempt(from, false, |p| std::fs::File::open(p))?;
-    attempt(to, false, |p| rewrite(p, |file| io::copy(&mut source, file).map(|_| ())))
+    // "move" lo cierra antes de reemplazar: si es el mismo archivo, Windows no deja mientras está abierto.
+    attempt(to, false, |p| rewrite(p, move |file| io::copy(&mut source, file).map(|_| ())))
 }
 fn append_file(path: &T, text: &T) -> Result<(), T> {
     attempt(path, false, |p| std::fs::OpenOptions::new().append(true).create(true).open(p)?.write_all(text.s().as_bytes()))

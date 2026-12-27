@@ -2,41 +2,38 @@
 
 **Meta:** que `npm run progreso` dé 100% y se cumplan las cuatro condiciones de la [especificación](../especificacion.md#qué-significa-completo).
 
-**Hoy:** 94%, 133 de 141. El porcentaje cuenta ejemplos y programas, no esfuerzo.
+**Hoy:** 98%, 164 de 166. Está todo hecho. Las dos que faltan son [instalar](../especificacion.md#57-instalar) y [publicar](../especificacion.md#77-publicación): se marcan cuando el paquete esté en npm y otra persona lo haya usado.
 
 | Plan | Qué deja | Tareas | Estado |
 |---|---|---|---|
 | [0.9 Cerrar lo adelantado](2026-12-22-0.9-cerrar-lo-adelantado.md) | Todo lo que ya anda, endurecido, probado en Windows y explicado en el manual | 9 | Hecha, menos la tarea 1: necesita tu PC con Windows |
 | [0.10 Web](2026-12-22-0.10-web.md) | API en JSON, archivos, subir fotos, un front en otra dirección, y la guía para publicar | 10 | Hecha, menos los pasos 2 y 3 de la tarea 10: necesitan un servidor y un dominio |
 | [0.11 Herramientas](2026-12-22-0.11-herramientas.md) | Pruebas, formato, avisos, VS Code, página para probarlo, instalación | 12 | Hecha, menos probar la extensión en tu PC (tarea 9, paso 4) |
-| [1.0 Lanzamiento](2026-12-22-1.0-lanzamiento.md) | Seis programas de verdad, documentación final, npm | 9 | **Próxima: tarea 1** |
+| [1.0 Lanzamiento](2026-12-22-1.0-lanzamiento.md) | Seis programas de verdad, documentación final, npm | 10 | Hecha, menos la tarea 9: necesita tus cuentas |
 
-Van en este orden. Cada plan termina en una versión que se puede usar. Quien termina una tarea actualiza esta tabla y el porcentaje.
+Cada plan termina en una versión que se puede usar.
 
-## Cómo se ejecuta
+## Lo que falta, en orden
 
-**Una sola vez**, en la carpeta del proyecto: `npm install`. El historial ya viene: `git log` muestra qué cambió en cada tarea.
+Todo esto necesita a Ramiro: su computadora, sus cuentas o su nombre.
 
-**Por cada tarea**, una sesión nueva de Claude Code con Sonnet 5.6 (`/model sonnet`) y este pedido:
+1. **Probarlo en Windows.** Es lo único que puede traer sorpresas, así que va primero. En la carpeta del proyecto: `npm install`, `npm test` y, con Rust instalado, `npm run test:nativo` y `npm run paquete`. Después, a mano, contestar una pregunta con `ñ` ([0.9, tarea 1](2026-12-22-0.9-cerrar-lo-adelantado.md)). Si algo falla, se arregla antes de seguir.
+2. **Probar la extensión** en VS Code: `npm run editor` crea el `.vsix` ([0.11, tarea 9](2026-12-22-0.11-herramientas.md)).
+3. **Probar el clima con el servicio de verdad:** `eternova examples/clima/clima.nova "Buenos Aires"`. Se escribió sin poder conectarse a esa web.
+4. **Dárselo a alguien** que no conozca el proyecto, con el enlace al README y nada más. Ver dónde se traba.
+5. **Subir el código** a GitHub, público, y publicar el paquete: `npm login`, `npm publish --dry-run` para ver qué se sube, y `npm publish`.
+6. **Publicar la página** (`npm run sitio` la deja en `sitio/dist`) y adjuntar el `.vsix` a la versión de GitHub.
+7. **Cerrar:** la fecha en `CAMBIOS.md`, sacar del README que no está publicado, ✓ en 5.7 y 7.7, `git tag v1.0.0`.
 
-> Hacé la próxima tarea pendiente de docs/plans/README.md. Seguí CLAUDE.md.
+Aparte, y sin apuro: seguir [la guía para publicar una web](../publicar.md) en un servidor de verdad, con dominio ([0.10, tarea 10](2026-12-22-0.10-web.md)).
 
-Al terminar, mirá qué cambió y probá algo a mano. Si algo no te gusta, decilo en esa misma sesión: después es más difícil. Una sesión nueva por tarea sale más barata y se equivoca menos, porque no arrastra lo anterior.
+## Cómo sigue
 
-## Qué necesita a Ramiro
-
-| Cuándo | Qué |
-|---|---|
-| 0.9, tarea 1 | Ejecutarla en la PC con Windows, y contestar una pregunta con `ñ` |
-| 0.10, tarea 10 | Una computadora con Linux prendida y un dominio |
-| 0.11, tarea 8 | Elegir la licencia. Si no, MIT |
-| 0.11, tareas 9 y 11 | Probar la extensión, y decidir el diseño de la página |
-| 1.0, tarea 2 | Decidir el diseño de la web de tareas |
-| 1.0, tarea 9 | Dos personas que lo prueben, y las cuentas de npm y GitHub |
+Para agregar algo, una sesión nueva de Claude Code en esta carpeta y un pedido concreto. `CLAUDE.md` tiene las reglas: primero el ejemplo en la especificación, después el código en los dos motores. Una sesión por cosa sale más barata y se equivoca menos, porque no arrastra lo anterior.
 
 ## Decisiones tomadas
 
-Si alguna no te convence, cambiarla ahora cuesta poco. Después de la 0.9, cuesta más, porque ya va a estar en el manual.
+Si alguna no te convence, cambiala antes de publicar: después, cambiar el lenguaje rompe los programas de otros.
 
 | Decisión | En vez de |
 |---|---|
@@ -47,14 +44,18 @@ Si alguna no te convence, cambiarla ahora cuesta poco. Después de la 0.9, cuest
 | `dato x: Tipo = inicial guardado en "x.json"` | Una base de datos |
 | Lo que empieza con `_` es privado de su archivo | `export`, `private` |
 | Quedan afuera clases, tareas a la vez, paquetes de terceros y expresiones regulares | Hacer un lenguaje más grande y más difícil |
+| Licencia MIT: cualquiera lo puede usar, también para vender | Una que obligue a compartir los cambios |
+| La página para probarlo es un cuaderno de día y un pizarrón de noche, con una ñ de ícono | Otra identidad: está en `sitio/estilos.css` y `sitio/icono.svg` |
+| La web de tareas es un almanaque de pared | Otro diseño: está en `examples/tareas/publico/estilos.css` |
+| La extensión da formato al guardar | Que cada uno lo prenda |
 
 ## Qué tan firme es la base
 
-Lo que está escrito como hecho, está probado así, en Linux:
+Probado en Linux, con todo lo que está escrito como hecho:
 
-- Los 104 ejemplos de las partes 1, 2, 3 y 6 pasan en los dos motores, y los del manual también.
-- 430 programas inventados al azar, con casi todo el lenguaje, muestran exactamente lo mismo en los dos.
-- Cientos de miles de programas rotos a propósito: ninguno dio un error interno.
-- Las reglas de las partes 1, 2 y 3 que no tenían ejemplo se revisaron una por una: es la tarea 5b de la 0.9. **Conviene hacer lo mismo al terminar cada versión**, porque una sección puede figurar como hecha y prometer algo que nadie probó.
+- Los ejemplos de la especificación y del manual pasan en los dos motores.
+- 450 programas inventados al azar, con casi todo el lenguaje, muestran exactamente lo mismo en los dos.
+- Casi 300.000 programas rotos a propósito: ninguno dio un error interno.
+- Los seis programas de `examples` se usaron de verdad, también compilados, y las dos webs, en un navegador.
 
-Lo que **no** está probado: nada en Windows (0.9, tarea 1), y los ejemplos de las partes 4 y 5, que están escritos pero todavía no se pueden ejecutar. Si uno de esos no cierra al implementarlo, puede ser el ejemplo el que está mal: hay que parar y preguntar.
+Lo que **no** está probado: nada en Windows ni en macOS, el clima con el servicio de verdad, y la guía para publicar desde el dominio en adelante.

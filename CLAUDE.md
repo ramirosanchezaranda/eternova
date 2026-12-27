@@ -4,10 +4,12 @@ Lenguaje de programación en español, de Ramiro. Un archivo `.nova` se revisa y
 
 ## Cómo se trabaja
 
-1. Leé [`docs/plans/README.md`](docs/plans/README.md): dice cuál es la próxima tarea. **Una tarea por sesión.**
-2. Leé la tarea completa y la sección de [`docs/especificacion.md`](docs/especificacion.md) que nombra, antes de tocar nada.
-3. Seguí los pasos en orden: primero la prueba, verla fallar, y recién ahí el código. Marcá cada casillero al terminarlo.
-4. Comprobá, hacé el commit, actualizá la tabla de `docs/plans/README.md` y contale a Ramiro en pocas líneas qué cambió y qué probaste.
+El lenguaje está completo. Lo que falta para publicarlo está en [`docs/plans/README.md`](docs/plans/README.md), y casi todo lo tiene que hacer Ramiro. Para agregar o arreglar algo:
+
+1. **Una cosa por sesión.** Leé la sección de [`docs/especificacion.md`](docs/especificacion.md) que toca, antes de tocar nada.
+2. Escribí ahí qué tiene que hacer, con un ejemplo y su salida: es la prueba. Verla fallar, y recién ahí el código.
+3. Explicalo en el manual, y en `CAMBIOS.md` si lo nota quien usa el lenguaje.
+4. Comprobá, hacé el commit y contale a Ramiro en pocas líneas qué cambió y qué probaste.
 
 **Pará y preguntale a Ramiro** si un ejemplo de la especificación parece estar mal, si dos reglas se contradicen, si hace falta agregar un paquete, o si un paso no sale después de tres intentos distintos. No cambies un ejemplo o una prueba para que pase.
 
@@ -63,8 +65,11 @@ npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo
 - `{` abre un valor adentro de un texto: en los ejemplos con JSON va `\{`.
 - Una regla de la especificación sin ejemplo no la prueba nadie: `seno` figuraba como hecha y no existía. Regla nueva, ejemplo nuevo.
 - Un nombre nuevo de la biblioteca no puede ocupar el de una acción propia: mientras no se traiga con `usar`, está libre (`tests/programas/propias.nova`).
+- Un valor por defecto se copia donde se usa, que puede ser otro archivo: no le puede quedar adentro ningún nombre del suyo (`written`, en `src/types.ts`).
+- Los archivos de las pruebas (`src/runtime/memory.ts`) tienen que portarse como los de verdad hasta en los errores. Lo que se agrega en `src/node.ts` va también ahí.
+- Si para escribir un ejemplo hace falta un rodeo, falta algo en el lenguaje.
 - `largo` y las posiciones cuentan letras, no bytes ni unidades de JavaScript: `"🙂"` mide 1. En JavaScript se recorre con `[...texto]` y en Rust con `chars()`.
 
 ## Terminado quiere decir
 
-Las pruebas de la tarea pasan, `npm test` y `npm run test:nativo` también, la sección de la especificación dice `✓ Hecho` debajo del título si está completa, el manual lo explica con un ejemplo, y hay un commit. En los planes, "✓ en 4.2" quiere decir escribir esa línea en la sección 4.2.
+Las pruebas de la tarea pasan, `npm test` y `npm run test:nativo` también, la sección de la especificación dice `✓ Hecho` debajo del título, el manual lo explica con un ejemplo, y hay un commit.

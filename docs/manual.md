@@ -1,6 +1,6 @@
 # Manual de eterNova
 
-Versión 0.11. Para aprender el lenguaje desde cero y para consultarlo después.
+Versión 1.0. Para aprender el lenguaje desde cero y para consultarlo después.
 
 **Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Pruebas](#19-pruebas) · [20. Guardar datos](#20-guardar-datos) · [21. Fechas, azar y sistema](#21-fechas-azar-y-sistema) · [22. Internet](#22-internet) · [23. Páginas HTML](#23-páginas-html) · [24. Servidor web](#24-servidor-web) · [25. Biblioteca](#25-biblioteca) · [26. Errores](#26-errores) · [27. Herramientas](#27-herramientas) · [28. Crear un ejecutable](#28-crear-un-ejecutable) · [29. Usarlo desde JavaScript](#29-usarlo-desde-javascript) · [30. Consulta rápida](#30-consulta-rápida) · [31. Lo que eterNova no hace](#31-lo-que-eternova-no-hace)
 

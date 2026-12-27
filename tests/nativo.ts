@@ -365,6 +365,11 @@ await compareRuns(fromDisk("../examples/clima/clima.nova"), [{ args: [] }, { arg
 const papers = { "uno.txt": "Una acción\r\n\totra ACCION", "sub/á/dos.txt": `${"relleno, ".repeat(60)}accion${" y más".repeat(60)}\n`, "sub/foto.bin": Uint8Array.from({ length: 300 }, (_, i) => i), ".git/x": "acción", "sub/node_modules/x": "acción", "vacío": "" };
 await compareRuns(fromDisk("../examples/buscar/buscar.nova"), [[], ["."], [".", "acción"], [".", "ÁCCION", "--sin-tildes"], ["sub/", "accion"], ["sub/á/dos.txt", "accion"], ["arriba", "acción"], ["nada", "x"], [".", "x", "y"], [".", "--x"], [".", "--", "--x"]].map(args => ({ args, disk: papers })), process.platform === "win32" ? {} : { arriba: ".", "sub/arriba": ".", "sub/otro": "uno.txt" });
 
+// Las partidas salen distintas cada vez: acá va lo que no depende del azar.
+const quiz = { "preguntas.json": '[{"nivel":"difícil","pregunta":"¿Dos y dos?","correcta":"4","otras":["4 "]},{"nivel":"facil","pregunta":"","correcta":"","otras":[]}]' };
+const table = { "preguntas.json": '[{"nivel":"medio","pregunta":"¿Dos y dos?","correcta":"4","otras":["5"]}]', "mejores.json": JSON.stringify([["Ñandú 🙂", 1500], ["Ana", 7]].map(([nombre, puntos]) => ({ nombre, puntos, fecha: "27/12/2026" }))) };
+await compareRuns(fromDisk("../examples/preguntas/juego.nova"), [{ args: [] }, { args: [], disk: quiz }, { args: [], disk: { "preguntas.json": quiz["preguntas.json"].replace("facil", "fácil") } }, { args: [], disk: { "preguntas.json": "[]" } }, { args: [], disk: table, input: "1\n3\nocho\n8\n5\n6\n" }, { args: [], disk: table, input: "5\n" }]);
+
 const lan = Object.values(networkInterfaces()).flat().find(i => i && !i.internal && i.family === "IPv4")?.address;
 await compareServer(fromDisk("./programas/web/red.nova"), ["127.0.0.1", ...(lan ? [lan] : [])].flatMap(by => ["/ip", "/cookie"].flatMap(path => [
   {}, { Host: `${by}:3000` }, { Host: "mi-web.com", "X-Forwarded-For": "1.1.1.1, 9.9.9.9" }, { Host: "mi-web.com", "X-Forwarded-Proto": "http" }, { Host: "[::1]", "X-Forwarded-Proto": "https", "X-Forwarded-For": "" }

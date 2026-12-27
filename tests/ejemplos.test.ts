@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { build, format, memoryFiles, NovaError, review, runTests, testHost } from "../src/index.js";
 import { nodeHost } from "../src/node.js";
+import { randomFrom } from "../src/runtime/random.js";
 
 const examples = fileURLToPath(new URL("../examples", import.meta.url));
 const read = (path: string): string | undefined => {
@@ -26,6 +27,16 @@ describe("todos los ejemplos", () => {
   });
 });
 
+it("cada LEEME dice bien cuántas pruebas hay", () => {
+  const guides = readdirSync(examples, { recursive: true, encoding: "utf8" }).filter(name => name.endsWith("LEEME.md"));
+  expect(guides).toHaveLength(6);
+  for (const guide of guides) {
+    const folder = dirname(join(examples, guide)).replaceAll("\\", "/");
+    const count = programs.filter(p => dirname(p) === folder).reduce((n, p) => n + build(read(p)!, p, read, { tests: true }).program!.tests.length, 0);
+    expect(read(join(examples, guide)), guide).toContain(`sus ${count} pruebas`);
+  }
+});
+
 it("las cuentas de la web de tareas son las del login: si cambia uno, cambia el otro", () => {
   for (const name of ["cuentas", "reglas"]) expect(read(join(examples, `tareas/${name}.nova`))).toBe(read(join(examples, `login/${name}.nova`)));
 });
@@ -43,7 +54,7 @@ function use(name: string, answers: string[], { disk = memoryFiles(), args = [] 
   try {
     program.run({
       ...nodeHost(d => { screen += `${d.code} ${d.message}\n`; }, line => { screen += `${line}\n`; }),
-      files: disk, args, now: () => now, wait() {}, curl: () => ({ problem: "6" }),
+      files: disk, args, now: () => now, wait() {}, curl: () => ({ problem: "6" }), random: randomFrom(7),
       ask(question) {
         const answer = left.shift();
         screen += `${question} ${answer ?? "(sin respuesta)"}\n`;
@@ -133,5 +144,24 @@ describe("buscar", () => {
     expect(search(disk, ".", "accion", "--sin-tildes")).toBe("a/nota.txt:1: Una acción\n\n1 línea en 1 archivo.\n2 archivos salteados: no son de texto, o no se pueden leer.\n(sale con 0)\n");
     expect(search(disk, "b.bin", "a")).toBe("No está en ningún archivo.\n1 archivo salteado: no es de texto, o no se puede leer.\n(sale con 1)\n");
     expect(search(disk, "a", "acción", "--sin-tilde")).toMatch(/^No conozco la opción --sin-tilde\.\nSe usa así: .*\n\(sale con 2\)\n$/);
+  });
+});
+
+describe("preguntas", () => {
+  const questions = read(join(examples, "preguntas/preguntas.json"))!;
+  const play = (disk: Disk, ...answers: string[]) => use("preguntas/juego.nova", answers, { disk });
+  it("las que vienen están bien hechas: diez de cada nivel, con cuatro opciones", () => {
+    const all = JSON.parse(questions) as { nivel: string; correcta: string; otras: string[] }[];
+    expect(["fácil", "medio", "difícil"].map(level => all.filter(q => q.nivel === level).length)).toEqual([10, 10, 10]);
+    expect(all.every(q => q.otras.length === 3)).toBe(true);
+    expect(play(memoryFiles({ "preguntas.json": questions }), "5", "6")).toContain("Todavía no jugó nadie.");
+  });
+  it("una partida entera, y después otra desde lo guardado", () => {
+    const disk = memoryFiles({ "preguntas.json": questions });
+    const seen = play(disk, "4", ...Array<string>(10).fill("1"), "", "6");
+    const [, right, points] = seen.match(/Terminaste: (\d+) de 10 bien, (\d+) punto/)!;
+    expect(seen.match(/¡Bien!/g)).toHaveLength(Number(right));
+    expect(JSON.parse(disk.all()["mejores.json"])).toEqual([{ nombre: "Alguien", puntos: Number(points), fecha: "27/12/2026" }]);
+    expect(play(disk, "5", "6")).toContain("Los mejores\n   1  Alguien  ");
   });
 });

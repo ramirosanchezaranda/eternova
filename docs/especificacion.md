@@ -3067,6 +3067,8 @@ Son la prueba de que alcanza para cosas de verdad. Cada uno va en su carpeta de 
 
 ### 7.6 Preguntas
 
+✓ Hecho
+
 `examples/preguntas`, en la terminal: un juego de preguntas con niveles.
 
 - Las preguntas están en un archivo JSON, y las opciones salen mezcladas.

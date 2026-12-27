@@ -1,0 +1,91 @@
+# Las reglas del juego. Acá no se pregunta ni se muestra nada: por eso se prueba solo.
+usar buscar_posición, convertir, insertar, sin_repetir, tramo de "listas"
+usar máximo de "números"
+usar sin_tildes de "textos"
+
+opciones Nivel:
+  fácil
+  medio
+  difícil
+
+estructura Pregunta:
+  nivel: Nivel
+  pregunta: texto
+  correcta: texto
+  otras: lista de texto
+
+estructura Puntaje:
+  nombre: texto
+  puntos: entero
+  fecha: texto
+
+fijo LUGARES = 10  # los que entran en la tabla
+
+# Para comparar: "ulán bator" y "Ulan Bator" son lo mismo.
+acción simple(t: texto) devuelve texto:
+  devolver sin_tildes(minúsculas(recortar(t)))
+
+# Qué está mal en las preguntas, si alguien las cambió. Vacía si está todo bien.
+acción revisar(preguntas: lista de Pregunta) devuelve lista de texto:
+  dato problemas: lista de texto = []
+  dato vistas: lista de texto = []
+  por cada p en preguntas:
+    si contiene(vistas, simple(p.pregunta)):
+      agregar "está dos veces: {p.pregunta}" a problemas
+    agregar simple(p.pregunta) a vistas
+    fijo todas = ([p.correcta] + p.otras).convertir(simple)
+    si largo(p.otras) == 0:
+      agregar "le faltan otras opciones: {p.pregunta}" a problemas
+    si largo(todas.sin_repetir()) < largo(todas):
+      agregar "tiene una opción repetida: {p.pregunta}" a problemas
+  devolver problemas
+
+# Lo que vale la respuesta, menos un punto por cada segundo que tardó. Contestar bien siempre suma algo.
+acción puntos(nivel: Nivel, segundos: entero) devuelve entero:
+  devolver máximo(1, valor_de(nivel) - máximo(0, segundos))
+
+acción valor_de(nivel: Nivel) devuelve entero:
+  según nivel:
+    caso fácil:
+      devolver 10
+    caso medio:
+      devolver 20
+    caso difícil:
+      devolver 30
+
+# A igual puntaje queda arriba el que llegó antes.
+acción entrar_en_la_tabla(tabla: lista de Puntaje, nuevo: Puntaje) devuelve lista de Puntaje:
+  fijo lugar = tabla.buscar_posición(con p: p.puntos < nuevo.puntos) si falta largo(tabla)
+  devolver tabla.insertar(lugar, nuevo).tramo(0, LUGARES)
+
+# ---------- pruebas ----------
+
+acción _pregunta(pregunta: texto, correcta: texto, otras: lista de texto) devuelve Pregunta:
+  devolver Pregunta(nivel: Nivel.fácil, pregunta: pregunta, correcta: correcta, otras: otras)
+
+prueba "revisar encuentra lo que está mal":
+  comprobar revisar([_pregunta("¿Dos y dos?", "4", ["3", "5"])]) == []
+  comprobar revisar([_pregunta("¿Dos y dos?", "4", [])]) == ["le faltan otras opciones: ¿Dos y dos?"]
+  comprobar revisar([_pregunta("¿Dos y dos?", "Cuatro", ["cinco", " cuatro"])]) == ["tiene una opción repetida: ¿Dos y dos?"]
+  comprobar revisar([_pregunta("¿Qué es?", "a", ["b"]), _pregunta("¿que es?", "c", ["d"])]) == ["está dos veces: ¿que es?"]
+
+prueba "más difícil y más rápido da más puntos, y nunca menos de uno":
+  comprobar puntos(Nivel.fácil, 0) == 10 y puntos(Nivel.medio, 0) == 20 y puntos(Nivel.difícil, 0) == 30
+  comprobar puntos(Nivel.fácil, 4) == 6
+  comprobar puntos(Nivel.fácil, 10) == 1 y puntos(Nivel.difícil, 5000) == 1
+
+prueba "si alguien atrasa el reloj, no se ganan puntos de más":
+  comprobar puntos(Nivel.fácil, -50) == 10
+
+prueba "la tabla guarda los diez mejores":
+  dato tabla: lista de Puntaje = []
+  por cada n desde 1 hasta 12:
+    cambiar tabla a entrar_en_la_tabla(tabla, Puntaje(nombre: "J{n}", puntos: n, fecha: "2026-12-27"))
+  comprobar tabla.convertir(con p: p.puntos) == [12, 11, 10, 9, 8, 7, 6, 5, 4, 3]
+
+prueba "a igual puntaje gana el más viejo":
+  dato tabla: lista de Puntaje = []
+  por cada nombre en ["Ana", "Leo", "Zoe"]:
+    cambiar tabla a entrar_en_la_tabla(tabla, Puntaje(nombre: nombre, puntos: 5, fecha: "2026-12-27"))
+  cambiar tabla a entrar_en_la_tabla(tabla, Puntaje(nombre: "Eva", puntos: 9, fecha: "2026-12-28"))
+  comprobar tabla.convertir(con p: p.nombre) == ["Eva", "Ana", "Leo", "Zoe"]

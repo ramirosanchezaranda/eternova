@@ -1,0 +1,188 @@
+# Lo que se ve. Todo valor entre llaves se protege solo: si alguien anota "<b>pan</b>", se lee tal cual.
+# Los estilos están en publico/estilos.css.
+usar Fecha, día_de_semana, fecha_larga de "fechas"
+usar contar, convertir, tramo de "listas"
+usar Cuándo, Tarea, cuándo, del_grupo, leer_fecha de "tareas.nova"
+
+acción armar(título: texto, contenido: html) devuelve html:
+  devolver html:
+    <!doctype html>
+    <html lang="es">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>{título}</title>
+      <link rel="icon" href="/icono.svg">
+      <link rel="stylesheet" href="/estilos.css">
+    </head>
+    <body>
+      {contenido}
+    </body>
+    </html>
+
+# La hoja del almanaque: el mes, el número y el día. Los domingos van en rojo.
+acción hoja(día: Fecha) devuelve html:
+  fijo partes = separar(fecha_larga(día), " ")
+  devolver html:
+    <p class="hoja {"domingo" si día_de_semana(día) == 7 si no ""}">
+      <span class="mes">{partes[3]}</span>
+      <span class="número">{día.día}</span>
+      <span class="semana">{partes[0]}</span>
+    </p>
+
+acción avisos(errores: lista de texto) devuelve html:
+  si errores == []:
+    devolver html ""
+  devolver html:
+    <div class="error" role="alert">{errores.convertir(con error: html "<p>{error}</p>")}</div>
+
+# ---------- entrar ----------
+
+# "tipo" le dice al navegador si tiene que completar una contraseña guardada o proponer una nueva.
+acción _acceso(título: texto, ruta: texto, tipo: texto, otra: html, correo: texto, errores: lista de texto, día: Fecha) devuelve html:
+  fijo contenido = html:
+    <main class="acceso">
+      {hoja(día)}
+      <h1>{título}</h1>
+      {avisos(errores)}
+      <form method="post" action="/{ruta}">
+        <label for="correo">Correo</label>
+        <input id="correo" name="correo" type="email" autocomplete="username" required value="{correo}">
+        <label for="clave">Contraseña</label>
+        <input id="clave" name="clave" type="password" autocomplete="{tipo}" required>
+        <button class="principal">{título}</button>
+      </form>
+      <p class="otra">{otra}</p>
+    </main>
+  devolver armar(título, contenido)
+
+acción página_de_ingreso(correo: texto, errores: lista de texto, día: Fecha) devuelve html:
+  devolver _acceso("Ingresar", "ingresar", "current-password", html "¿No tenés cuenta? <a href=\"/crear-cuenta\">Creá una</a>", correo, errores, día)
+
+acción página_de_registro(correo: texto, errores: lista de texto, día: Fecha) devuelve html:
+  devolver _acceso("Crear cuenta", "crear-cuenta", "new-password", html "¿Ya tenés cuenta? <a href=\"/ingresar\">Ingresá</a>", correo, errores, día)
+
+# ---------- las tareas ----------
+
+# Lo que se estaba por anotar: si algo está mal, se muestra de nuevo para corregirlo.
+estructura Borrador:
+  título: texto = ""
+  vence: texto = ""
+  errores: lista de texto = []
+
+acción resumen(para_hoy: entero, atrasadas: entero) devuelve texto:
+  fijo tarde = "{atrasadas} {"atrasada" si atrasadas == 1 si no "atrasadas"}"
+  si para_hoy == 0:
+    devolver "Nada para hoy" si atrasadas == 0 si no tarde
+  devolver "{para_hoy} para hoy" si atrasadas == 0 si no "{para_hoy} para hoy y {tarde}"
+
+acción página_de_tareas(correo: texto, tareas: lista de Tarea, día: Fecha, borrador: Borrador) devuelve html:
+  dato grupos: lista de html = []
+  por cada título, grupo en {"Atrasadas": Cuándo.atrasada, "Hoy": Cuándo.hoy, "En los próximos días": Cuándo.esta_semana, "Más adelante": Cuándo.más_adelante, "Sin fecha": Cuándo.sin_fecha}:
+    fijo suyas = tareas.del_grupo(grupo, día)
+    si suyas != []:
+      agregar html "<section class=\"{"tarde" si grupo es atrasada si no ""}\"><h2>{título}</h2><ul>{suyas.convertir(con t: _renglón(t))}</ul></section>" a grupos
+  fijo hechas = tareas.del_grupo(Cuándo.terminada, día)
+  si hechas != []:
+    agregar html "<details class=\"hechas\"><summary>Hechas ({largo(hechas)})</summary><ul>{hechas.convertir(con t: _renglón(t))}</ul></details>" a grupos
+  si tareas == []:
+    agregar html "<p class=\"vacío\">Todavía no anotaste nada. Empezá por lo primero que se te venga a la cabeza.</p>" a grupos
+  fijo contenido = html:
+    <header>
+      {hoja(día)}
+      <div>
+        <h1>{resumen(tareas.contar(con t: cuándo(t, día) es hoy), tareas.contar(con t: cuándo(t, día) es atrasada))}</h1>
+        <form method="post" action="/salir"><span>{correo}</span> <button class="enlace">Salir</button></form>
+      </div>
+    </header>
+    <main>
+      {_formulario(borrador)}
+      {grupos}
+    </main>
+  devolver armar("Tareas", contenido)
+
+acción _formulario(borrador: Borrador) devuelve html:
+  devolver html:
+    <form class="nueva" method="post" action="/tareas" enctype="multipart/form-data">
+      {avisos(borrador.errores)}
+      <p class="qué">
+        <label for="titulo">¿Qué hay que hacer?</label>
+        <input id="titulo" name="titulo" required maxlength="200" autocomplete="off" value="{borrador.título}">
+      </p>
+      <p>
+        <label for="vence">¿Cuándo? <small>opcional</small></label>
+        <input id="vence" name="vence" type="date" value="{borrador.vence}">
+      </p>
+      <p>
+        <label for="adjunto">¿Un archivo? <small>opcional</small></label>
+        <input id="adjunto" name="adjunto" type="file">
+      </p>
+      <button class="principal">Anotar</button>
+    </form>
+
+acción _renglón(t: Tarea) devuelve html:
+  devolver html:
+    <li>
+      <div class="cuándo">{_fecha(t)}</div>
+      <div class="cuerpo">
+        <p class="título">{t.título}</p>
+        {_detalle(t)}
+      </div>
+      <div class="acciones">
+        {_botón(t, "pendiente", "Reabrir") si t.estado es hecha si no _botón(t, "hecha", "Hecha")}
+        <details class="más" name="mas">
+          <summary aria-label="Más opciones para {t.título}">Más</summary>
+          <div>
+            {_botón(t, "en_curso", "Empezar") si t.estado es pendiente si no html ""}
+            {_botón(t, "pendiente", "Dejar para después") si t.estado es en_curso si no html ""}
+            <form method="post" action="/tareas/{t.id}/borrar"><button aria-label="Borrar: {t.título}">Borrar</button></form>
+          </div>
+        </details>
+      </div>
+    </li>
+
+acción _botón(t: Tarea, estado: texto, dice: texto) devuelve html:
+  devolver html:
+    <form method="post" action="/tareas/{t.id}/estado"><button name="estado" value="{estado}" aria-label="{dice}: {t.título}">{dice}</button></form>
+
+acción _fecha(t: Tarea) devuelve html:
+  fijo vence = leer_fecha(t.vence si falta "")
+  si no hay vence:
+    devolver html ""
+  fijo mes = separar(fecha_larga(vence), " ")[3]
+  devolver html "<b>{vence.día}</b> <span>{tramo(mes, 0, 3)}</span>"
+
+acción _detalle(t: Tarea) devuelve html:
+  dato partes: lista de html = []
+  según t.estado:
+    caso en_curso:
+      agregar html "<b>En curso</b>" a partes
+    caso hecha(cuándo: día):
+      si hay cuándo_fue = leer_fecha(día):
+        agregar html "<span>Hecha el {fecha_larga(cuándo_fue)}</span>" a partes
+    caso pendiente:
+      nada
+  si hay adjunto = t.adjunto:
+    agregar html "<a href=\"/tareas/{t.id}/adjunto\" download>{adjunto.nombre}</a>" a partes
+  devolver html "<p class=\"detalle\">{partes}</p>"
+
+acción página_de_aviso(título: texto, dice: texto) devuelve html:
+  fijo contenido = html:
+    <main class="acceso">
+      <h1>{título}</h1>
+      <p>{dice}</p>
+      <p><a href="/">Volver a las tareas</a></p>
+    </main>
+  devolver armar(título, contenido)
+
+# ---------- pruebas ----------
+
+prueba "el resumen de arriba":
+  comprobar resumen(0, 0) == "Nada para hoy"
+  comprobar resumen(2, 0) == "2 para hoy"
+  comprobar resumen(0, 1) == "1 atrasada"
+  comprobar resumen(1, 3) == "1 para hoy y 3 atrasadas"
+
+prueba "los domingos van en rojo":
+  comprobar contiene("{hoja(Fecha(año: 2026, mes: 12, día: 27))}", "domingo\"")
+  comprobar no contiene("{hoja(Fecha(año: 2026, mes: 12, día: 28))}", "domingo")

@@ -1,0 +1,215 @@
+# Tareas: una web donde cada uno anota lo suyo. Se inicia con: eternova principal.nova
+#   tareas.nova    las tareas y sus reglas
+#   paginas.nova   lo que se ve; los estilos, en publico/estilos.css
+#   cuentas.nova y reglas.nova   las cuentas y las sesiones, iguales a las de examples/login
+programa "Tareas"
+
+usar crear_carpeta, escribir_archivo, existe, leer_archivo de "archivos"
+usar fecha_iso, hoy de "fechas"
+usar visitar de "pruebas"
+usar código_secreto de "seguridad"
+usar Cookie, Pedido, Respuesta, archivo_de, enviar_archivo, guardar_subido, redirigir, responder de "web"
+usar normalizar_correo, revisar_formulario de "reglas.nova"
+usar cerrar_sesión, crear_cuenta, duración, ingresar, usuario_de de "cuentas.nova"
+usar Adjunto, Estado, anotar, borrar, cambiar_estado, carpeta_de_adjuntos, dónde_está, revisar_tarea, tarea_de, tareas_de de "tareas.nova"
+usar Borrador, página_de_aviso, página_de_ingreso, página_de_registro, página_de_tareas de "paginas.nova"
+
+publicar "publico"
+
+# ---------- cuentas ----------
+
+# Guarda la sesión en una cookie: el navegador la devuelve en cada pedido.
+acción entrar(sesión: texto, segundos: entero) devuelve Respuesta:
+  dato respuesta = redirigir("/")
+  cambiar respuesta.cookies["sesion"] a Cookie(valor: sesión, segundos: segundos)
+  devolver respuesta
+
+atender "GET /ingresar":
+  devolver página_de_ingreso("", [], hoy())
+
+atender "POST /ingresar" con pedido:
+  fijo correo = normalizar_correo(pedido.formulario["correo"] si falta "")
+  fijo clave = pedido.formulario["clave"] si falta ""
+  fijo errores = revisar_formulario(correo, clave)
+  si errores != []:
+    devolver responder(400, página_de_ingreso(correo, errores, hoy()))
+  intentar:
+    devolver entrar(ingresar(correo, clave, pedido.ip), duración)
+  si falla motivo:
+    devolver responder(401, página_de_ingreso(correo, [motivo], hoy()))
+
+atender "GET /crear-cuenta":
+  devolver página_de_registro("", [], hoy())
+
+atender "POST /crear-cuenta" con pedido:
+  fijo correo = normalizar_correo(pedido.formulario["correo"] si falta "")
+  fijo clave = pedido.formulario["clave"] si falta ""
+  fijo errores = revisar_formulario(correo, clave)
+  si errores != []:
+    devolver responder(400, página_de_registro(correo, errores, hoy()))
+  intentar:
+    devolver entrar(crear_cuenta(correo, clave), duración)
+  si falla motivo:
+    devolver responder(400, página_de_registro(correo, [motivo], hoy()))
+
+atender "POST /salir" con pedido:
+  cerrar_sesión(pedido)
+  devolver entrar("", 0)
+
+# ---------- tareas ----------
+
+# Todas empiezan igual: sin sesión, a ingresar. Y lo que no es de quien pide se contesta como si no existiera.
+
+atender "GET /" con pedido:
+  fijo correo = usuario_de(pedido)
+  si no hay correo:
+    devolver redirigir("/ingresar")
+  devolver página_de_tareas(correo, tareas_de(correo), hoy(), Borrador())
+
+atender "POST /tareas" con pedido:
+  fijo correo = usuario_de(pedido)
+  si no hay correo:
+    devolver redirigir("/ingresar")
+  fijo título = recortar(pedido.formulario["titulo"] si falta "")
+  fijo vence = pedido.formulario["vence"] si falta ""
+  dato errores = revisar_tarea(título, vence)
+  si errores == []:
+    intentar:
+      anotar(correo, título, vence, guardar_adjunto(pedido))
+      devolver redirigir("/")
+    si falla motivo:
+      mostrar "No se pudo guardar un adjunto: {motivo}"
+      agregar "No se pudo guardar el archivo. Probá de nuevo, o anotá la tarea sin él" a errores
+  devolver responder(400, página_de_tareas(correo, tareas_de(correo), hoy(), Borrador(título: título, vence: vence, errores: errores)))
+
+atender "POST /tareas/{id}/estado" con pedido:
+  fijo correo = usuario_de(pedido)
+  si no hay correo:
+    devolver redirigir("/ingresar")
+  fijo tarea = tarea_de(correo, id)
+  si no hay tarea:
+    devolver no_está()
+  fijo estado = estado_de(pedido.formulario["estado"] si falta "")
+  si no hay estado:
+    devolver responder(400, página_de_aviso("No se pudo cambiar", "Ese estado no existe."))
+  cambiar_estado(tarea, estado)
+  devolver redirigir("/")
+
+atender "POST /tareas/{id}/borrar" con pedido:
+  fijo correo = usuario_de(pedido)
+  si no hay correo:
+    devolver redirigir("/ingresar")
+  fijo tarea = tarea_de(correo, id)
+  si no hay tarea:
+    devolver no_está()
+  intentar:
+    borrar(tarea)
+  si falla motivo:
+    mostrar "Quedó un adjunto sin borrar: {motivo}"
+  devolver redirigir("/")
+
+atender "GET /tareas/{id}/adjunto" con pedido:
+  fijo correo = usuario_de(pedido)
+  si no hay correo:
+    devolver redirigir("/ingresar")
+  fijo tarea = tarea_de(correo, id)
+  si no hay tarea o no hay tarea.adjunto:
+    devolver no_está()
+  devolver enviar_archivo(dónde_está(tarea.adjunto), tarea.adjunto.nombre) si falla no_está()
+
+acción no_está() devuelve Respuesta:
+  devolver responder(404, página_de_aviso("No está", "Esa tarea no existe, o ya la borraste."))
+
+acción estado_de(escrito: texto) devuelve opcional Estado:
+  según escrito:
+    caso "pendiente":
+      devolver Estado.pendiente
+    caso "en_curso":
+      devolver Estado.en_curso
+    caso "hecha":
+      devolver Estado.hecha(cuándo: fecha_iso(hoy()))
+    si no:
+      devolver nada
+
+# El archivo queda afuera de "publico" y con un nombre imposible de adivinar: se llega solo por la ruta de arriba, que mira de quién es.
+acción guardar_adjunto(pedido: Pedido) devuelve opcional Adjunto o falla:
+  fijo recibido = archivo_de(pedido, "adjunto")
+  si no hay recibido:
+    devolver nada
+  fijo adjunto = Adjunto(nombre: recibido.nombre, archivo: código_secreto())
+  crear_carpeta(carpeta_de_adjuntos)
+  guardar_subido(recibido, dónde_está(adjunto))
+  devolver adjunto
+
+escuchar 3000
+
+# ---------- pruebas ----------
+
+# Crea una cuenta y devuelve las cookies de alguien que ya entró.
+acción _alguien(correo: texto) devuelve diccionario de texto a texto:
+  fijo cookie = visitar("POST /crear-cuenta", {"correo": correo, "clave": "una clave larga"}).cookies["sesion"]
+  devolver {"sesion": cookie.valor si hay cookie si no ""}
+
+acción _anotar_con_archivo(título: texto, nombre: texto, quién: diccionario de texto a texto) devuelve Respuesta o falla:
+  escribir_archivo(nombre, "el contenido")
+  devolver visitar("POST /tareas", {"titulo": título}, quién, {}, "", {"adjunto": nombre})
+
+prueba "sin sesión, todo lleva a ingresar":
+  por cada ruta en ["GET /", "POST /tareas", "POST /tareas/1/estado", "POST /tareas/1/borrar", "GET /tareas/1/adjunto"]:
+    fijo respuesta = visitar(ruta)
+    comprobar respuesta.estado == 303 y respuesta.cabeceras["Location"] == "/ingresar"
+
+prueba "cada uno ve lo suyo":
+  fijo ana = _alguien("ana@mail.com")
+  fijo leo = _alguien("leo@mail.com")
+  comprobar visitar("POST /tareas", {"titulo": " Pagar la luz ", "vence": "2020-01-31"}, ana).estado == 303
+  fijo suya = visitar("GET /", {}, ana).cuerpo
+  comprobar contiene(suya, "<p class=\"título\">Pagar la luz</p>")
+  comprobar contiene(suya, "<h1>1 atrasada</h1>") y contiene(suya, "<h2>Atrasadas</h2>")
+  comprobar no contiene(visitar("GET /", {}, leo).cuerpo, "Pagar la luz")
+
+prueba "lo de otro se contesta igual que lo que no existe":
+  fijo ana = _alguien("ana@mail.com")
+  fijo leo = _alguien("leo@mail.com")
+  comprobar _anotar_con_archivo("Pagar la luz", "factura.pdf", ana).estado == 303
+  comprobar visitar("GET /tareas/1/adjunto", {}, ana).cuerpo == "el contenido"
+  fijo no_existe = visitar("GET /tareas/99/adjunto", {}, leo)
+  comprobar no_existe.estado == 404
+  comprobar visitar("GET /tareas/1/adjunto", {}, leo) == no_existe
+  comprobar visitar("POST /tareas/1/estado", {"estado": "hecha"}, leo) == no_existe
+  comprobar visitar("POST /tareas/1/borrar", {}, leo) == no_existe
+  comprobar tareas_de("ana@mail.com")[0].estado es pendiente
+
+prueba "si algo está mal, no se pierde lo escrito":
+  fijo ana = _alguien("ana@mail.com")
+  fijo respuesta = visitar("POST /tareas", {"titulo": "  ", "vence": "2026-12-31"}, ana)
+  comprobar respuesta.estado == 400
+  comprobar contiene(respuesta.cuerpo, "Escribí qué hay que hacer") y contiene(respuesta.cuerpo, "value=\"2026-12-31\"")
+
+prueba "lo que se escribe no se ejecuta":
+  fijo ana = _alguien("ana@mail.com")
+  comprobar _anotar_con_archivo("<script>robar()</script>", "<b>.txt", ana).estado == 303
+  fijo página = visitar("GET /", {}, ana).cuerpo
+  comprobar contiene(página, "&lt;script&gt;robar()&lt;/script&gt;") y contiene(página, "&lt;b&gt;.txt")
+  comprobar no contiene(página, "<script>") y no contiene(página, "<b>.txt")
+
+prueba "empezar, terminar y reabrir":
+  fijo ana = _alguien("ana@mail.com")
+  visitar("POST /tareas", {"titulo": "Pagar la luz"}, ana)
+  visitar("POST /tareas/1/estado", {"estado": "en_curso"}, ana)
+  comprobar contiene(visitar("GET /", {}, ana).cuerpo, "<b>En curso</b>")
+  visitar("POST /tareas/1/estado", {"estado": "hecha"}, ana)
+  comprobar contiene(visitar("GET /", {}, ana).cuerpo, "<summary>Hechas (1)</summary>")
+  visitar("POST /tareas/1/estado", {"estado": "pendiente"}, ana)
+  comprobar contiene(visitar("GET /", {}, ana).cuerpo, "<h2>Sin fecha</h2>")
+  comprobar visitar("POST /tareas/1/estado", {"estado": "cualquiera"}, ana).estado == 400
+
+prueba "al borrar una tarea se borra su adjunto":
+  fijo ana = _alguien("ana@mail.com")
+  _anotar_con_archivo("Pagar la luz", "factura.pdf", ana)
+  fijo tarea = tarea_de("ana@mail.com", "1")
+  comprobar hay tarea y hay tarea.adjunto
+  comprobar leer_archivo(dónde_está(tarea.adjunto)) == "el contenido"
+  comprobar visitar("POST /tareas/1/borrar", {}, ana).estado == 303
+  comprobar no existe(dónde_está(tarea.adjunto))
+  comprobar contiene(visitar("GET /", {}, ana).cuerpo, "Todavía no anotaste nada")

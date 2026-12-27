@@ -76,6 +76,8 @@ sudo systemctl enable --now mi-web
 
 Si el programa lee algo con `variable("CLAVE")`, va en `[Service]`, en una línea como `Environment="CLAVE=abc123"`.
 
+Un servidor suele tener la hora de Londres. Si el programa usa `hoy()` o `momento_actual()`, la de Argentina se pone con `Environment="TZ=America/Argentina/Buenos_Aires"`.
+
 ## 5. Ponerle dominio y HTTPS
 
 1. En la web donde compraste el dominio, creá un registro `A` que apunte a la dirección pública de la computadora.

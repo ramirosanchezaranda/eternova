@@ -51,11 +51,11 @@ acción abrir_sesión(correo: texto) devuelve texto:
 
 # El correo de quien hizo el pedido, o nada si no ingresó.
 acción usuario_de(pedido: Pedido) devuelve opcional texto:
-  si hay código = pedido.cookies["sesion"]:
-    si hay sesión = sesiones[huella(código)]:
-      si ahora() < sesión.vence:
-        devolver sesión.correo
-  devolver nada
+  fijo código = pedido.cookies["sesion"]
+  si no hay código:
+    devolver nada
+  fijo sesión = sesiones[huella(código)]
+  devolver sesión.correo si hay sesión y ahora() < sesión.vence si no nada
 
 acción cerrar_sesión(pedido: Pedido):
   si hay código = pedido.cookies["sesion"]:

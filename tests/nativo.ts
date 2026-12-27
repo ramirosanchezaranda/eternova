@@ -311,6 +311,15 @@ await compareServer(fromDisk("./programas/web/subir.nova"), [
   return [big, full, await open(body.length, body).reply, `quedan ${leftovers(temporary)}`].join("; ");
 }, "413 El envío es demasiado grande; 503 Hay demasiados envíos a la vez: probá de nuevo en un rato; 200 {}||foto a.bin application/octet-stream 4; quedan 0");
 
+const form = (route: string, form: string): Step => ({ route: `POST ${route}`, form, headers: own });
+const folderOf = (path: string) => Object.fromEntries(readdirSync(here(path)).map(name => [name, new Uint8Array(readFileSync(here(`${path}/${name}`)))]));
+await compareServer({ ...fromDisk("../examples/tareas/principal.nova"), disk: Object.fromEntries(Object.entries(folderOf("../examples/tareas/publico")).map(([name, content]) => [`publico/${name}`, content])) }, [
+  { route: "GET /" }, { route: "GET /estilos.css" }, { route: "GET /almanaque.woff2" }, { route: "GET /nada" }, form("/tareas", "titulo=a"), form("/crear-cuenta", account), { route: "GET /" },
+  upload("POST /tareas", { titulo: " Pagar la luz ", vence: "2020-01-31", adjunto: "<factura ñ.pdf>miau" }), form("/tareas", "titulo=%3Cb%3Eya%3C%2Fb%3E"), form("/tareas", "titulo=++&vence=hoy"), { route: "GET /" }, { route: "GET /tareas/1/adjunto" }, { route: "GET /tareas/2/adjunto" },
+  form("/tareas/1/estado", "estado=en_curso"), { route: "GET /" }, form("/tareas/1/estado", "estado=hecha"), form("/tareas/1/estado", "estado=x"), form("/tareas/9/estado", "estado=hecha"), form("/tareas/uno/borrar", ""), { route: "GET /" },
+  form("/tareas/1/borrar", ""), { route: "GET /tareas/1/adjunto" }, { route: "GET /" }, form("/salir", "")
+]);
+
 await compareServer(fromDisk("./programas/web/permitir.nova"), ["http://localhost:5173", "https://mi-front.com", "http://localhost:5174", "null", undefined].flatMap(origin => {
   const headers: Record<string, string> = origin ? { Origin: origin, "Sec-Fetch-Site": "cross-site" } : {};
   return [

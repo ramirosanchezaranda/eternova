@@ -1,0 +1,105 @@
+/* La página es un almanaque de taco colgado en la pared: una hoja por día, el número bien grande.
+   El rojo es de los domingos y de lo que se pasó de fecha. Nada más va en rojo. */
+
+@font-face { font-family: Almanaque; src: url(almanaque.woff2) format("woff2"); font-display: swap }
+
+:root {
+  color-scheme: light dark;
+  --pared: #cfe0dc; --papel: #fff; --tinta: #14211f; --suave: #455653; --línea: #a5bcb7; --borde: #5f7570; --rojo: #b3132a;
+  --números: Almanaque, Rockwell, "Roboto Slab", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --pared: #0f1817; --papel: #1b2826; --tinta: #e9f0ee; --suave: #a6b8b4; --línea: #40524f; --borde: #76908a; --rojo: #ff8b81 }
+}
+
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 1080px; padding: clamp(16px, 4vw, 48px); display: grid; gap: 32px; background: var(--pared); color: var(--tinta); font: 17px/1.5 system-ui, sans-serif }
+h1, h2, p, ul { margin: 0; padding: 0 }
+h1 { font: 400 clamp(26px, 5vw, 34px)/1.15 var(--números); text-wrap: balance }
+h2, summary { font-size: 17px; font-weight: 700 }
+a { color: inherit; text-underline-offset: 3px }
+:focus-visible { outline: 3px solid var(--tinta); outline-offset: 2px }
+
+button { font: inherit; font-weight: 600; padding: 7px 14px; border: 2px solid var(--tinta); border-radius: 6px; background: none; color: inherit; cursor: pointer }
+button:hover { background: var(--tinta); color: var(--papel) }
+.principal { padding: 10px 20px; background: var(--tinta); color: var(--papel) }
+.principal:hover { background: var(--suave); border-color: var(--suave) }
+.enlace, .enlace:hover { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px }
+
+label { display: block; margin: 0 0 4px; font-weight: 600 }
+label small { color: var(--suave); font-weight: 400 }
+input { width: 100%; height: 48px; padding: 9px 12px; border: 2px solid var(--borde); border-radius: 6px; background: var(--papel); color: inherit; font: inherit }
+input:focus { border-color: var(--tinta) }
+input[type=file] { padding: 7px }
+::file-selector-button { margin-right: 10px; padding: 4px 10px; border: 0; border-radius: 4px; background: var(--línea); color: inherit; font: inherit }
+
+/* ---------- la hoja ---------- */
+
+/* Las sombras de abajo son las hojas que quedan. */
+.hoja { width: 116px; flex: none; padding: 0 0 8px; border-top: 12px solid var(--tinta); border-radius: 3px; background: var(--papel); box-shadow: 0 3px 0 -1px var(--papel), 0 4px 0 -1px var(--línea), 0 7px 0 -3px var(--papel), 0 8px 0 -3px var(--línea); text-align: center; line-height: 1.2 }
+.hoja span { display: block }
+.mes { padding: 6px 0 4px; border-bottom: 2px dotted var(--línea) }
+.mes::first-letter, .semana::first-letter { text-transform: uppercase }
+.número { padding: 6px 0 2px; font: 400 64px/1 var(--números) }
+.domingo .número, .domingo .semana { color: var(--rojo) }
+
+header { display: flex; gap: 20px; align-items: center }
+header form { margin: 10px 0 0; color: var(--suave); overflow-wrap: anywhere }
+
+@media (min-width: 900px) {
+  body { grid-template-columns: 232px 1fr; gap: 56px; align-items: start }
+  header { position: sticky; top: 48px; display: grid; gap: 28px }
+  .hoja { width: 100% }
+  .mes, .semana { font-size: 20px }
+  .número { font-size: 136px }
+}
+
+/* ---------- las tareas ---------- */
+
+main { display: grid; gap: 28px; min-width: 0 }
+.nueva { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end }
+.qué, .nueva .error { grid-column: 1 / -1 }
+.nueva .principal { justify-self: start; height: 48px }
+.error { padding-left: 14px; border-left: 4px solid var(--rojo); color: var(--rojo); font-weight: 600 }
+
+section ul, .hechas ul { margin: 8px 0 0; border-radius: 6px; background: var(--papel); list-style: none }
+.tarde h2, .tarde .cuándo { color: var(--rojo) }
+li { display: flex; gap: 8px 14px; align-items: center; padding: 12px 16px }
+li + li { border-top: 1px solid var(--línea) }
+.cuándo { width: 40px; flex: none; line-height: 1.1; text-align: center }
+.cuándo:empty { display: none }
+.cuándo b { display: block; font: 400 26px/1 var(--números) }
+.cuerpo { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.acciones { display: flex; gap: 14px; align-items: center }
+/* En un teléfono, los botones van debajo del texto y alineados con él. */
+@media (max-width: 560px) {
+  li { display: grid; grid-template-columns: 40px 1fr; align-items: start }
+  .cuerpo, .acciones { grid-column: 2 }
+  .cuándo:empty ~ * { grid-column: 1 / -1 }
+}
+.detalle { display: flex; flex-wrap: wrap; gap: 0 16px; color: var(--suave); font-size: 15px }
+.detalle:empty { display: none }
+.detalle b { color: var(--tinta) }
+
+summary { cursor: pointer }
+.más { position: relative }
+.más summary { padding: 9px 2px; font-size: 15px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; list-style: none }
+.más summary::-webkit-details-marker { display: none }
+.más > div { position: absolute; z-index: 1; right: 0; top: 100%; display: grid; gap: 8px; width: max-content; padding: 12px; border: 2px solid var(--tinta); border-radius: 6px; background: var(--papel) }
+.más > div button { width: 100% }
+@media (max-width: 560px) {
+  li { position: relative }
+  .más { position: static }
+  .más > div { right: auto; left: 70px; top: auto; margin: 6px 0 0 }
+}
+.hechas .título { color: var(--suave); text-decoration: line-through }
+.vacío { color: var(--suave) }
+
+/* ---------- entrar, y los avisos ---------- */
+
+.acceso { grid-column: 1 / -1; justify-self: center; width: min(100%, 340px); gap: 20px }
+.acceso .hoja { width: 116px }
+.acceso .mes, .acceso .semana { font-size: inherit }
+.acceso .número { font-size: 64px }
+.acceso form { display: grid; gap: 4px }
+.acceso input { margin: 0 0 14px }

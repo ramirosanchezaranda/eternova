@@ -26,6 +26,10 @@ describe("todos los ejemplos", () => {
   });
 });
 
+it("las cuentas de la web de tareas son las del login: si cambia uno, cambia el otro", () => {
+  for (const name of ["cuentas", "reglas"]) expect(read(join(examples, `tareas/${name}.nova`))).toBe(read(join(examples, `login/${name}.nova`)));
+});
+
 /** Los archivos que deja un programa, para que los encuentre la próxima vez. */
 type Disk = ReturnType<typeof memoryFiles>;
 

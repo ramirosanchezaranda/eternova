@@ -86,7 +86,7 @@ function attempt<T>(path: string, work: () => T, folder = false): T {
   const why = process.platform === "win32" ? refused(path) : undefined;
   if (why) throw new FileProblem("nombre", path, why);
   try {
-    const isFolder = statSync(path, { throwIfNoEntry: false })?.isDirectory();
+    const isFolder = fileWithBar(path) ? undefined : statSync(path, { throwIfNoEntry: false })?.isDirectory();
     if (isFolder === !folder) throw new FileProblem(isFolder ? "carpeta" : "no es carpeta", path);
     // En Windows, Node no mira la barra del final: "nuevo/" sería "nuevo".
     if (!folder && process.platform === "win32" && /[\\/]$/.test(path)) throw new FileProblem("no existe", path);
@@ -133,6 +133,9 @@ function rewrite(path: string, fill: (file: number) => void): void {
   }
 }
 
+/** "notas.txt/" no es un archivo, aunque en Windows Node lo encuentre. */
+const fileWithBar = (path: string): boolean => process.platform === "win32" && /[\\/]$/.test(path) && !files.isFolder(path);
+
 const files: Files = {
   read: path => attempt(path, () => {
     const text = textOf(readFileSync(path));
@@ -170,12 +173,12 @@ const files: Files = {
     });
   },
   remove: path => attempt(path, () => rmSync(path)),
-  exists: path => existsSync(path),
+  exists: path => existsSync(path) && !fileWithBar(path),
   list: path => attempt(path, () => readdirSync(path), true),
   makeFolder: path => attempt(path, () => makeFolders(path), true),
   removeFolder: path => attempt(path, () => rmdirSync(path), true),
   isFolder: path => orElse(() => statSync(path).isDirectory(), false),
-  isFile: path => orElse(() => statSync(path).isFile(), false),
+  isFile: path => orElse(() => statSync(path).isFile(), false) && !fileWithBar(path),
   isLink: path => orElse(() => lstatSync(path).isSymbolicLink(), false),
   // La versión "native" también cambia los nombres cortos de Windows: "GIT~1" es ".git".
   real: path => orElse(() => realpathSync.native(path).split(sep).join("/").replace(/\/$/, ""), undefined),

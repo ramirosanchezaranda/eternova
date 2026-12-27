@@ -499,6 +499,7 @@ fn list_folder(path: &T) -> Result<L<T>, T> {
     Ok(sorted(&Rc::new(names)))
 }
 fn make_folder(path: &T) -> Result<(), T> {
+    if is_folder(path) { return Ok(()) }
     // Si una de las de arriba es un archivo, dice cuál.
     let bar = |c: char| c == '/' || cfg!(windows) && c == '\\';
     let mut part = Some(path.s());
@@ -507,7 +508,15 @@ fn make_folder(path: &T) -> Result<(), T> {
         if exists(&name) && !is_folder(&name) { return Err(T::new(format!("{} no es una carpeta", shown(&name, true)))) }
         part = p.trim_end_matches(bar).rfind(bar).map(|i| &p[..i]);
     }
-    attempt(path, true, |p| if p.is_empty() { Err(io::ErrorKind::NotFound.into()) } else { std::fs::create_dir_all(p) })
+    attempt(path, true, |p| {
+        if p.is_empty() { return Err(io::ErrorKind::NotFound.into()) }
+        // De a una: para Windows "a/b/.." es "a", y no crearía "a/b".
+        let mut above: Vec<_> = std::path::Path::new(p).ancestors().take_while(|a| !a.as_os_str().is_empty() && !a.is_dir()).collect();
+        while let Some(one) = above.pop() {
+            if let Err(e) = std::fs::create_dir(one) { if !one.is_dir() { return Err(e) } } // si está, otro programa la creó justo antes
+        }
+        Ok(())
+    })
 }
 fn remove_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| std::fs::remove_dir(p)) }
 fn is_folder(path: &T) -> bool { std::path::Path::new(path.s()).is_dir() }

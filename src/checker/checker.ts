@@ -511,10 +511,10 @@ class Checker {
       this.declare(inner, s.name, { type: type.key, mutable: false, why }, s.location);
       if (s.valueName) this.declare(inner, s.valueName, { type: type.value, mutable: false, why }, s.location);
     } else {
+      // Con dos nombres, el primero es la posición.
       const element = type === "texto" ? "texto" : this.element(type, s.list.location);
-      if (s.valueName && isList(type)) this.report("N303", "una lista se recorre con un solo nombre", s.location, `se escribe: por cada ${s.name} en ...:`);
-      this.declare(inner, s.name, { type: element, mutable: false, why }, s.location);
-      if (s.valueName) this.declare(inner, s.valueName, { type: "desconocido", mutable: false, why }, s.location);
+      if (s.valueName) this.declare(inner, s.name, { type: element === "desconocido" ? element : "entero", mutable: false, why }, s.location);
+      this.declare(inner, s.valueName ?? s.name, { type: element, mutable: false, why }, s.location);
     }
     this.loop(s.body, inner);
   }
@@ -701,8 +701,11 @@ class Checker {
 
   /** con x: cuenta */
   private lambda(e: Expression & { kind: "Lambda" }, scope: Scope, expected?: NovaType): NovaType {
+    if (isFunction(expected) && expected.params.some(p => involves(p, t => t === "desconocido"))) return "desconocido"; // otro valor ya dio su error: ver "fit"
     if (!isFunction(expected) || expected.params.some(p => !isComplete(p) || involves(p, isFresh))) {
-      this.report("N303", `no se puede deducir el tipo de "${e.params[0].name}"`, e.location, "escribilo donde la guardás, por ejemplo: fijo f: acción(entero) devuelve entero = con n: n + 1");
+      const [param] = e.params;
+      if (param) this.report("N303", `no se puede deducir el tipo de "${param.name}"`, e.location, "escribilo donde la guardás, por ejemplo: fijo f: acción(entero) devuelve entero = con n: n + 1");
+      else this.report("N303", "falta decir qué tipo de acción es", e.location, "escribilo donde la guardás, por ejemplo: fijo f: acción() devuelve entero = con nada: 1");
       return "desconocido";
     }
     if (expected.params.length !== e.params.length) {
@@ -738,12 +741,16 @@ class Checker {
     const types = params.map(p => replace(p.type, rename));
     const bound = Object.fromEntries(Object.entries(start).map(([v, t]) => [`${v}'`, t]));
     args.forEach((arg, i) => { if (types[i] && isFunction(types[i])) this.lacksWith(arg, scope); });
+    const mentions = (i: number, v: string) => types[i] && involves(types[i], t => isVariable(t) && t.variable === `${v}'`);
+    // Lo que no se pudo deducir porque el valor no tiene esa forma. Ese valor da su error: acá no hace falta otro.
+    const missed: Record<string, NovaType> = {};
     if (variables.length) {
       // Las de "con" al final: necesitan saber qué reciben.
       for (const late of [false, true]) {
+        if (late) for (const v of variables) if (!bound[`${v}'`] && args.some((arg, i) => arg.type && isComplete(arg.type) && mentions(i, v))) missed[`${v}'`] = "desconocido";
         args.forEach((arg, i) => {
           if (!types[i] || (arg.kind === "Lambda") !== late) return;
-          const expected = replace(types[i], bound);
+          const expected = replace(types[i], { ...bound, ...missed });
           learn(types[i], this.value(arg, scope, isFunction(expected) || !involves(expected, isFresh) ? expected : undefined), bound);
         });
       }
@@ -753,11 +760,15 @@ class Checker {
       else this.value(arg, scope);
     });
     const result: Record<string, NovaType> = {};
+    let asked = false;
     for (const v of variables) {
       const type = bound[`${v}'`];
-      const known = !args.some((arg, i) => arg.type === "desconocido" && types[i] && involves(types[i], t => isVariable(t) && t.variable === `${v}'`));
+      const known = !missed[`${v}'`] && !args.some((arg, i) => arg.type === "desconocido" && mentions(i, v));
       if (!known) result[v] = "desconocido"; // ese valor ya dio su error
-      else if (!type || !isComplete(type)) this.report("N303", `no se puede deducir qué es "${v}" en "${owner.name}"`, location, "guardá antes el valor en un dato con su tipo");
+      else if (!type || !isComplete(type)) {
+        if (!asked) this.report("N303", `no se puede deducir qué es "${v}" en "${owner.name}"`, location, "guardá antes el valor en un dato con su tipo");
+        asked = true;
+      }
       else if (involves(type, isFunction)) this.report("N303", `"${v}" no puede ser una acción`, location);
       else if (isOptional(type) && [...params.map(p => p.type), (owner.returns ?? "nada") as NovaType].some(t => involves(t, x => (isOptional(x) && isVariable(x.optional) && x.optional.variable === v) || (isDict(x) && isVariable(x.value) && x.value.variable === v)))) {
         this.report("N303", `"${v}" no puede ser opcional en "${owner.name}"`, location);

@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { suggest } from "./diagnostics.js";
 import { build, buildNative, explain, format, NovaError, review, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
-import { nodeHost } from "./node.js";
+import { nodeHost, replaceFile } from "./node.js";
 import { newProject } from "./nuevo.js";
 
 const USAGE = `eterNova: un lenguaje de programación en español
@@ -37,17 +37,30 @@ function read(path: string): string | undefined {
 /** Crea el ejecutable al lado del programa y devuelve su nombre. */
 function compileNative(rust: string, target: string): string {
   const output = target.slice(0, -".nova".length) + (process.platform === "win32" ? ".exe" : "");
+  const name = basename(output);
+  if (statSync(output, { throwIfNoEntry: false })?.isDirectory()) stop(`No se puede crear "${name}": ya hay una carpeta con ese nombre.\nCambiale el nombre al programa o a la carpeta.`);
   const folder = mkdtempSync(join(tmpdir(), "eternova-"));
-  const file = join(folder, "programa.rs");
+  const [file, made] = [join(folder, "programa.rs"), join(folder, "programa.exe")];
   writeFileSync(file, rust);
-  const result = spawnSync("rustc", ["--edition", "2021", "-C", "opt-level=3", "-C", "codegen-units=1", "-C", "strip=symbols", "-o", resolve(output), file], { encoding: "utf8" });
+  const result = spawnSync("rustc", ["--edition", "2021", "-C", "opt-level=3", "-C", "codegen-units=1", "-C", "strip=symbols", "-o", made, file], { encoding: "utf8" });
+  const clean = () => rmSync(folder, { recursive: true, force: true });
   if ((result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+    clean();
     stop("Para compilar hace falta Rust. Se instala desde https://rustup.rs\nMientras tanto podés ejecutar el programa sin compilarlo.");
   }
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`rustc rechazó el código generado (quedó en ${file}):\n${result.stderr}`);
-  rmSync(folder, { recursive: true });
-  return basename(output);
+  const draft = `${output}.nuevo`;
+  try {
+    copyFileSync(made, draft);
+    replaceFile(draft, output); // si el de antes está andando, sigue hasta que lo cierren; en Windows no se puede reemplazar
+  } catch {
+    rmSync(draft, { force: true });
+    clean();
+    stop(`No se pudo guardar "${name}". Si el programa está abierto, cerralo y probá de nuevo; si no, fijate que tengas permiso para escribir en esa carpeta.`);
+  }
+  clean();
+  return name;
 }
 
 /** En Windows, las ubicaciones se muestran igual que en los demás sistemas. */

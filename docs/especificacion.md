@@ -206,6 +206,31 @@ por cada i desde 1 hasta 2.5:
   mostrar i
 ```
 
+**Posición y elemento.** Con dos nombres, `por cada i, x en lista:` da también en qué lugar está, desde 0. Sirve con listas y con textos.
+
+```nova
+por cada i, fruta en ["pera", "uva"]:
+  mostrar "{i + 1}. {fruta}"
+dato letras = ""
+por cada i, letra en "ñ🙂a":
+  si letra == "🙂":
+    seguir
+  cambiar letras a letras + "{i}{letra} "
+mostrar letras
+por cada i, fila en [[1, 2], [3]]:
+  por cada j, n en fila:
+    mostrar "{i},{j}: {n}"
+```
+
+```salida
+1. pera
+2. uva
+0ñ 2a 
+0,0: 1
+0,1: 2
+1,0: 3
+```
+
 ### 1.3 Cortar y seguir
 
 ✓ Hecho
@@ -954,7 +979,7 @@ Una acción se puede guardar, pasar y devolver. Su tipo se escribe `acción(text
 Hay dos formas de obtener una:
 
 - El **nombre** de una acción tuya, sin paréntesis: `es_mayor`.
-- **`con x: cuenta`**, que crea una en el momento: recibe `x` y devuelve la cuenta. Con varios datos, `con a, b: a + b`. El cuerpo es una sola expresión.
+- **`con x: cuenta`**, que crea una en el momento: recibe `x` y devuelve la cuenta. Con varios datos, `con a, b: a + b`. Si no recibe ninguno, `con nada: cuenta`. El cuerpo es una sola expresión.
 
 Reglas:
 
@@ -988,6 +1013,28 @@ mostrar sumar
 [1, 4, 9]
 5
 acción
+```
+
+```nova
+dato vueltas = 0
+
+acción contar() devuelve entero:
+  cambiar vueltas a vueltas + 1
+  devolver vueltas
+
+acción dos_veces(f: acción() devuelve entero) devuelve entero:
+  devolver f() + f()
+
+mostrar dos_veces(contar)
+mostrar dos_veces(con nada: vueltas * 10)
+fijo saludo: acción() devuelve texto = con nada: "hola {vueltas}"
+mostrar saludo()
+```
+
+```salida
+3
+40
+hola 2
 ```
 
 `con` copia lo local y lee en el momento lo del nivel principal:
@@ -1192,10 +1239,13 @@ dato c: Caja de texto = Caja(valor: 5)
 | `invertir(xs)` | Al revés |
 | `tramo(xs, desde, hasta)` | Desde una posición hasta otra, **sin incluir** la última. También con textos |
 | `posición(xs, x)` | Dónde está por primera vez, opcional. También con textos |
+| `buscar_posición(xs, cumple)` | Dónde está el primero que cumple, opcional. Para cambiarlo en la lista: `cambiar xs[i]...` |
+| `insertar(xs, posición, x)` | Con uno más en ese lugar. Requiere una posición de 0 a `largo(xs)` |
 | `suma(xs)` | La suma. De enteros da entero |
 | `mayor(xs)`, `menor(xs)` | Opcional, porque la lista puede estar vacía |
 | `sin_repetir(xs)` | Deja el primero de cada uno |
 | `agrupar(xs, clave)` | Un diccionario de texto a lista |
+| `claves(d)`, `valores(d)` | Las claves de un diccionario, o sus valores, en el orden en que están |
 
 - El orden es estable: dos elementos iguales quedan como estaban.
 - `tramo` no falla: si los límites se pasan, da lo que haya.
@@ -1278,6 +1328,43 @@ Ajo
 -1
 ```
 
+```nova
+usar buscar_posición, insertar, claves, valores, ordenar de "listas"
+
+estructura Tarea:
+  nombre: texto
+  hecha: booleano = falso
+
+dato tareas = [Tarea(nombre: "Pan"), Tarea(nombre: "Té")]
+si hay i = tareas.buscar_posición(con t: t.nombre == "Té"):
+  cambiar tareas[i].hecha a verdadero
+mostrar tareas
+mostrar tareas.buscar_posición(con t: t.nombre == "Mate") si falta -1
+mostrar insertar([1, 2], 0, 9)
+mostrar insertar([1, 2], 1, 9)
+mostrar insertar([1, 2], 2, 9)
+fijo precios = {"té": 1200, "pan": 900}
+mostrar claves(precios)
+mostrar valores(precios)
+mostrar ordenar(claves({3: "c", 1: "a"}))
+```
+
+```salida
+[Tarea(nombre: "Pan", hecha: falso), Tarea(nombre: "Té", hecha: verdadero)]
+-1
+[9, 1, 2]
+[1, 9, 2]
+[1, 2, 9]
+["té", "pan"]
+[1200, 900]
+[1, 3]
+```
+
+```nova error N501
+usar insertar de "listas"
+mostrar insertar([1, 2], 3, 9)
+```
+
 ```nova error N303
 usar ordenar de "listas"
 mostrar ordenar([verdadero, falso])
@@ -1297,6 +1384,7 @@ Los textos admiten una secuencia más: `\r`, el retorno de carro que usan los ar
 | `sin_tildes(t)` | `"Ñandú árbol"` → `"Nandu arbol"` |
 | `repetir_texto(t, veces)` | El texto varias veces |
 | `completar(t, ancho, relleno)` | Agrega adelante hasta llegar al ancho: `completar("7", 3, "0")` → `"007"` |
+| `completar_al_final(t, ancho, relleno)` | Lo mismo, pero atrás: para alinear una columna |
 | `renglones(t)` | Lista con cada renglón, sin el vacío del final |
 | `código_de(letra)` | Su número en Unicode |
 | `letra_de(código)` | La letra de ese número. Puede fallar |
@@ -1317,13 +1405,14 @@ Los textos admiten una secuencia más: `\r`, el retorno de carro que usan los ar
 `raíz` de un negativo y `logaritmo` de 0 o de un negativo dan N402.
 
 ```nova
-usar mayúsculas, sin_tildes, repetir_texto, completar, renglones, código_de, letra_de de "textos"
+usar mayúsculas, sin_tildes, repetir_texto, completar, completar_al_final, renglones, código_de, letra_de de "textos"
 
 mostrar mayúsculas("añil")
 mostrar sin_tildes("Ñandú árbol")
 mostrar repetir_texto("ab", 3)
 mostrar completar("7", 3, "0")
 mostrar completar("1234", 3, "0")
+mostrar completar_al_final("ñu", 5, ".") + "|" + completar_al_final("largo", 3, ".")
 mostrar renglones("a\nb\n")
 mostrar código_de("ñ")
 mostrar letra_de(241) si falla "?"
@@ -1336,6 +1425,7 @@ Nandu arbol
 ababab
 007
 1234
+ñu...|largo
 ["a", "b"]
 241
 ñ
@@ -1560,12 +1650,15 @@ mostrar de_json("1") como entero
 | `escribir_archivo(ruta, contenido)` | Lo crea o lo reemplaza entero. Si algo falla, el anterior queda intacto |
 | `agregar_a_archivo(ruta, contenido)` | Agrega al final; si no existe, lo crea |
 | `copiar_archivo(desde, hasta)` | Copia cualquier archivo, no solo los de texto. Si `hasta` ya existe, lo reemplaza |
+| `mover_archivo(desde, hasta)` | Lo cambia de lugar o de nombre. Si `hasta` ya existe, lo reemplaza |
 | `borrar_archivo(ruta)` | Lo borra |
 | `existe(ruta)` | Un booleano. También con carpetas. No falla |
+| `es_carpeta(ruta)` | Un booleano. Si no existe, es falso. No falla |
 | `listar_carpeta(ruta)` | Los nombres de lo que hay adentro, ordenados como en `ordenar` |
 | `crear_carpeta(ruta)` | La crea, con las de arriba. No falla si ya existe |
+| `borrar_carpeta(ruta)` | La borra solo si está vacía: así nadie borra de más sin querer |
 
-Todas menos `existe` pueden fallar. Los motivos son siempre estos, sin textos del sistema operativo: `no existe "x"`, `no hay permiso para usar "x"`, `"x" es una carpeta`, `"x" no es un archivo de texto`, `no se pudo usar "x"`.
+Todas menos `existe` y `es_carpeta` pueden fallar. Los motivos son siempre estos, sin textos del sistema operativo: `no existe "x"`, `no hay permiso para usar "x"`, `"x" es una carpeta`, `"x" no es una carpeta`, `"x" no está vacía`, `"x" no es un archivo de texto`, `no se pudo usar "x"`.
 
 Donde no hay archivos, como en el navegador, dan el error N406.
 
@@ -1600,6 +1693,61 @@ falso
 verdadero
 no existe "notas/a.txt"
 "notas" es una carpeta
+```
+
+```nova
+usar crear_carpeta, borrar_carpeta, es_carpeta, listar_carpeta, escribir_archivo, leer_archivo, mover_archivo, existe de "archivos"
+
+acción motivo(ruta: texto) devuelve texto:
+  intentar:
+    borrar_carpeta(ruta)
+    devolver "borrada"
+  si falla m:
+    devolver m
+
+intentar:
+  crear_carpeta("a/b")
+  escribir_archivo("a/uno.txt", "1")
+  escribir_archivo("a/dos.txt", "2")
+  mostrar [es_carpeta("a"), es_carpeta("a/uno.txt"), es_carpeta("z")]
+  mover_archivo("a/uno.txt", "a/b/uno.txt")
+  mover_archivo("a/dos.txt", "a/b/uno.txt")
+  mostrar leer_archivo("a/b/uno.txt")
+  mostrar listar_carpeta("a")
+  mostrar motivo("a")
+  mostrar motivo("a/b/uno.txt")
+  mostrar motivo("z")
+  mover_archivo("a/b/uno.txt", "uno.txt")
+  mostrar motivo("a/b")
+  mostrar motivo("a")
+  mostrar existe("a")
+  mover_archivo("no está", "b")
+si falla m:
+  mostrar m
+intentar:
+  crear_carpeta("c")
+  mover_archivo("uno.txt", "c")
+si falla m:
+  mostrar m
+intentar:
+  mover_archivo("c", "d")
+si falla m:
+  mostrar m
+```
+
+```salida
+[verdadero, falso, falso]
+2
+["b"]
+"a" no está vacía
+"a/b/uno.txt" no es una carpeta
+no existe "z"
+borrada
+borrada
+falso
+no existe "no está"
+"c" es una carpeta
+"c" es una carpeta
 ```
 
 ### 3.3 Datos guardados
@@ -1743,6 +1891,7 @@ listo
 | `días_entre(a, b)` | Cuántos días faltan de `a` a `b`. Negativo si `b` es anterior |
 | `día_de_semana(f)` | De 1 (lunes) a 7 (domingo) |
 | `momento_de(segundos)` | Pasa los segundos de `ahora()` a un momento local |
+| `hora_a_texto(m)` | La hora de un momento: `09:05` |
 
 Para comparar dos fechas: `fecha_iso(a) < fecha_iso(b)`, o `días_entre`.
 
@@ -1793,6 +1942,18 @@ lunes 21 de diciembre de 2026
 2024-02-29
 no existe el 29/2/2026
 "mañana" no es una fecha: se escribe 21/12/2026
+```
+
+```nova
+usar Fecha, Momento, hora_a_texto de "fechas"
+fijo día = Fecha(año: 2026, mes: 12, día: 27)
+mostrar hora_a_texto(Momento(fecha: día, hora: 9, minuto: 5, segundo: 59))
+mostrar hora_a_texto(Momento(fecha: día, hora: 23, minuto: 40, segundo: 0))
+```
+
+```salida
+09:05
+23:40
 ```
 
 ```nova

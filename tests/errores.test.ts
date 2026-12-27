@@ -14,6 +14,12 @@ describe("un error no trae otros", () => {
     ["algo de la biblioteca sin traer", program("fijo xs = [1, 2]", "mostrar xs.filtrar(con n: n > 1)"), ["N301@2"]],
     ["una cuenta con los dos lados mal", program("acción sumar de A(a: A, b: A) devuelve A:", "  devolver a + b", "mostrar sumar(1, 2)"), ["N303@2"]],
     ["dos condiciones sumadas", "mostrar verdadero + falso > 1", ["N303@1"]],
+    ["un valor de otro tipo en una acción de cualquier tipo", program("acción primero de A(xs: lista de A) devuelve A:", "  devolver xs[0]", "mostrar primero(7)"), ["N303@3"]],
+    ["lo mismo, con dos tipos", program('usar claves de "listas"', "mostrar claves([1])"), ["N303@2"]],
+    ["lo mismo, con una acción corta", program('usar filtrar de "listas"', "mostrar filtrar(5, con x: x + 1)"), ["N303@2"]],
+    ["dos tipos que no se pueden deducir", program('usar claves de "listas"', "mostrar claves({})"), ["N303@2"]],
+    ["una lista vacía con una acción corta", program('usar filtrar de "listas"', "mostrar filtrar([], con x: x > 1)"), ["N303@2"]],
+    ["una acción corta que no recibe nada, sin tipo", "dato f = con nada: 1", ["N303@1"]],
     ["un nombre repetido con otro tipo", program("dato x = 1", 'dato x = "a"', "cambiar x a x + 1"), ["N302@2"]]
   ])("%s", (_, source, expected) => expect(codes(source)).toEqual(expected));
 });
@@ -26,6 +32,8 @@ it("dos archivos con opciones del mismo nombre: hay que elegir", () => {
 
 describe("a quien viene de otro lenguaje se le dice cómo es acá", () => {
   it.each([
+    ['fijo d = {"a": 1}\nmostrar keys(d)', "N301", 'usar claves de "listas"'], ["mostrar [1].findIndex(con x: x > 1)", "N301", 'usar buscar_posición de "listas"'], ['mostrar "a".padEnd(5)', "N301", 'usar completar_al_final de "textos"'],
+    ['mostrar fetch("https://a.com")', "N301", 'usar pedir de "internet"'], ['mostrar readFileSync("a.txt")', "N301", 'usar leer_archivo de "archivos"'], ["exit(1)", "N301", 'usar salir de "sistema"'], ["por cada x en enumerate([1]):\n  mostrar x", "N301", "por cada i, x en lista:"],
     ["let x = 1", "N201", '"dato"'], ["const x = 1", "N201", '"fijo"'], ["function f():\n  mostrar 1", "N201", '"acción"'],
     ["if 1 == 1:\n  mostrar 1", "N201", '"si"'], ["if (1 == 1) {\n  mostrar 1\n}", "N201", '"si"'], ["for i in [1]:\n  mostrar i", "N201", '"por cada"'],
     ["for (let i = 0; i < 3; i++) {\n  mostrar i\n}", "N201", '"por cada"'], ["while verdadero:\n  mostrar 1", "N201", '"mientras"'],
@@ -35,9 +43,10 @@ describe("a quien viene de otro lenguaje se le dice cómo es acá", () => {
     ["mostrar 1 == 1 and 2 == 2", "N201", '"y"'], ["si 1 == 1 or 2 == 2:\n  mostrar 1", "N201", '"o"'], ["mostrar not verdadero", "N201", '"no"'],
     ["mostrar 1 == 1 && 2 == 2", "N103", '"y"'], ["mostrar !verdadero", "N103", '"no"'], ["mostrar 1 === 1", "N201", "=="],
     ['mostrar 1 == 1 ? "a" : "b"', "N103", "valor si condición si no otro_valor"], ["dato i = 0\ni += 1", "N201", "cambiar i a i + 1"], ["dato i = 0\ni++", "N201", "cambiar i a i + 1"],
+    ['fijo d = {"a": 1}\nmostrar d["b"] si nada 0', "N201", "valor si falta otro_valor"], ['mostrar entero("x") si error 0', "N201", "valor si falla otro_valor"],
     ["fijo f: acción(entero) devuelve entero = n => n + 1", "N201", "con n:"], ["mostrar [1].convertir(n => n + 1)", "N201", "con n:"],
     ["// nota\nmostrar 1", "N201", '"#"'], ["mostrar 1 // nota", "N201", '"#"'], ["mostrar 'hola'", "N103", '"así"'], ["mostrar `hola`", "N103", '"Hola, {nombre}"'],
-    ["mostrar acumular([1], 0, (a, b) => a + b)", "N201", "con n:"], ["mostrar correr(() => 1)", "N201", "con n:"],
+    ["mostrar acumular([1], 0, (a, b) => a + b)", "N201", "con n:"], ["mostrar correr(() => 1)", "N201", "con nada:"],
     ["dato x = 2,5", "N201", "2.5"], ["dato mi-nombre = 1", "N201", "mi_nombre"], ["dato x = 1\nsi x = 1:\n  mostrar x", "N201", '"=="'],
     ["fijo xs = [1]\nmostrar xs.length", "N307", '"largo"'], ["dato xs = [1]\nxs.push(2)", "N301", "agregar"], ["mostrar [1].map(con n: n)", "N301", '"convertir"']
   ])("%s", (source, code, help) => {

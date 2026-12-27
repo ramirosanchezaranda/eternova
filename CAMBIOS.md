@@ -2,6 +2,20 @@
 
 Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
+## 1.0.0 · sin publicar
+
+- **`por cada i, producto en productos:`** da la posición, desde 0, y el elemento. Con listas y con textos.
+- **`con nada: 1`**, para una acción corta que no recibe nada.
+- En `"listas"`: `buscar_posición`, `insertar`, `claves` y `valores`. En `"textos"`: `completar_al_final`. En `"fechas"`: `hora_a_texto`. En `"archivos"`: `mover_archivo`, `es_carpeta` y `borrar_carpeta`.
+- Más ayuda para quien viene de otro lenguaje: `keys`, `findIndex`, `padEnd`, `readFileSync`, `fetch`, `sleep` y otras cincuenta dicen cómo se llaman acá.
+
+**Arreglado:**
+
+- Un valor de otro tipo en una acción que acepta cualquier tipo daba dos o tres errores por la misma causa. Ahora da uno.
+- En un programa compilado, lo que se muestra antes de `esperar` se ve en el momento, aunque la salida vaya a un archivo o al registro de un servidor.
+- Compilar `tienda.nova` cuando al lado hay una carpeta `tienda`, o con el programa anterior abierto en Windows, daba un error interno. Ahora dice qué pasa.
+- `crear_carpeta("")` fallaba al ejecutar y no hacía nada al compilar. Ahora falla en los dos.
+
 ## 0.11.0 · 27 de diciembre de 2026
 
 Las herramientas. Probada en Linux; en Windows, todavía no.

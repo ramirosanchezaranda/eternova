@@ -1,6 +1,6 @@
 import { scryptSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, createReadStream, existsSync, fsyncSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readSync, realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
@@ -66,12 +66,13 @@ export function replaceFile(from: string, to: string, rename: (from: string, to:
 /** Hace algo con un archivo y traduce los problemas del sistema. */
 function attempt<T>(path: string, work: () => T, folder = false): T {
   try {
-    if (!folder && statSync(path, { throwIfNoEntry: false })?.isDirectory()) throw new FileProblem("carpeta", path);
+    const isFolder = statSync(path, { throwIfNoEntry: false })?.isDirectory();
+    if (isFolder === !folder) throw new FileProblem(isFolder ? "carpeta" : "no es carpeta", path);
     return work();
   } catch (error) {
     if (error instanceof FileProblem) throw error;
     const { code } = error as NodeJS.ErrnoException;
-    throw new FileProblem(code === "ENOENT" ? "no existe" : code === "EACCES" || code === "EPERM" ? "sin permiso" : "otro", path);
+    throw new FileProblem(code === "ENOENT" ? "no existe" : code === "EACCES" || code === "EPERM" ? "sin permiso" : code === "ENOTEMPTY" ? "no está vacía" : "otro", path);
   }
 }
 
@@ -115,10 +116,23 @@ const files: Files = {
       closeSync(source);
     }
   },
+  move(from, to) {
+    attempt(from, () => statSync(from));
+    attempt(to, () => {
+      try {
+        replaceFile(from, to);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+        files.copy(from, to); // están en discos distintos
+        rmSync(from);
+      }
+    });
+  },
   remove: path => attempt(path, () => rmSync(path)),
   exists: path => existsSync(path),
   list: path => attempt(path, () => readdirSync(path), true),
   makeFolder: path => attempt(path, () => { mkdirSync(path, { recursive: true }); }, true),
+  removeFolder: path => attempt(path, () => rmdirSync(path), true),
   isFolder: path => orElse(() => statSync(path).isDirectory(), false),
   // La versión "native" también cambia los nombres cortos de Windows: "GIT~1" es ".git".
   real: path => orElse(() => realpathSync.native(path).split(sep).join("/").replace(/\/$/, ""), undefined),

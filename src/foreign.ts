@@ -52,10 +52,19 @@ say("minúsculas", "tolowercase lower lowercase");
 say("empieza_con", "startswith");
 say("termina_con", "endswith");
 say("redondear", "round");
-library("textos", { mayúsculas: "touppercase upper uppercase", repetir_texto: "repeat" });
-library("listas", { filtrar: "filter", convertir: "map", acumular: "reduce fold", buscar: "find", alguno: "some any", todos: "every all", ordenar: "sort sorted tosorted", invertir: "reverse reversed toreversed", tramo: "slice substring substr", posición: "indexof findindex", suma: "sum", mayor: "max", menor: "min" });
+library("textos", { mayúsculas: "touppercase upper uppercase", repetir_texto: "repeat", completar: "padstart rjust zfill", completar_al_final: "padend ljust" });
+library("listas", { filtrar: "filter", convertir: "map", acumular: "reduce fold", buscar: "find", alguno: "some any", todos: "every all", ordenar: "sort sorted tosorted", invertir: "reverse reversed toreversed", tramo: "slice substring substr", posición: "indexof", buscar_posición: "findindex", insertar: "insert splice", claves: "keys", valores: "values", suma: "sum", mayor: "max", menor: "min" });
 library("números", { piso: "floor", techo: "ceil", absoluto: "abs", raíz: "sqrt", potencia: "pow" });
 library("azar", { entero_al_azar: "random randint" });
+library("json", { a_json: "stringify dumps", de_json: "loads" });
+library("archivos", {
+  leer_archivo: "readfile readfilesync readtextfile", escribir_archivo: "writefile writefilesync", agregar_a_archivo: "appendfile appendfilesync", borrar_archivo: "unlink unlinksync", mover_archivo: "rename renamesync",
+  existe: "exists existssync", es_carpeta: "isdir isdirectory", listar_carpeta: "readdir readdirsync listdir", crear_carpeta: "mkdir mkdirsync makedirs", borrar_carpeta: "rmdir rmdirsync"
+});
+library("sistema", { salir: "exit", esperar: "sleep settimeout", argumentos: "argv", variable: "getenv env" });
+library("internet", { pedir: "fetch" });
+WORDS.set("enumerate", "la posición y el elemento se recorren con: por cada i, x en lista:");
+for (const word of ["entries", "items"]) WORDS.set(word, "un diccionario se recorre con: por cada clave, valor en diccionario:");
 for (const word of ["push", "append"]) WORDS.set(word, "se escribe: agregar valor a lista");
 for (const word of ["str", "string", "tostring"]) WORDS.set(word, 'para pasar un valor a texto se usan llaves: "{valor}"');
 WORDS.set("new", 'no hace falta: se crea con su nombre, por ejemplo Persona(nombre: "Ana")');

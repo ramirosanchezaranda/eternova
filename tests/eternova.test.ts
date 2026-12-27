@@ -321,6 +321,17 @@ describe("opcionales", () => {
   ])("%s", (_, source, expected) => expect(errors(start + source)).toEqual([expected]));
 });
 
+it("recorrer con la posición", () => {
+  expect(output(readFileSync(new URL("./programas/recorrer.nova", import.meta.url), "utf8"))).toEqual([
+    "0.0 Ana: 7", "0.1 Ana: 9", "2.0 Ñandú: 3", "0: a", "1: ñ", "2: 🙂", "[0, 0, 0, 10, 21, 32]", "[5, 16, 27]", "4", "nada", "1 2 0", "2 3 0",
+    '["b", "a"]', "[2, 1]", "0 a 1", "1 b 2", "0", "1", "[9, 1, 2]", '["a", "b"]', "1", "0 1", '"x" no es un número entero'
+  ]);
+  expect(errors("por cada i, x en 5:\n  mostrar i")).toEqual(["N303@1"]);
+  expect(errors("por cada i, i en [1]:\n  mostrar i")).toEqual(["N302@1"]);
+  expect(errors("por cada i, x en [1]:\n  cambiar i a 2")).toEqual(["N304@2"]);
+  expect(errors("por cada i, x, y en [1]:\n  mostrar i")).toEqual(["N201@1"]);
+});
+
 describe("diccionarios", () => {
   const start = program('dato d = {"ana": 1, "leo": 2}', "");
   it("leer, poner, quitar, recorrer y comparar", () => {

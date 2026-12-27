@@ -11,7 +11,7 @@ export const isNumber = (t: NovaType) => t === "entero" || t === "decimal" || t 
 
 export function typeName(type: NovaType): string {
   if (isStruct(type)) return type.struct.split("@")[0] + (type.args?.length ? ` de ${type.args.map(typeName).join(" a ")}` : ""); // "Persona@2": otra Persona, de otro archivo
-  if (isVariable(type)) return type.variable;
+  if (isVariable(type)) return type.variable.replace("'", ""); // la A de la acción que se está llamando: ver "fit"
   if (isFunction(type)) return `acción(${type.params.map(typeName).join(", ")})${type.returns === "nada" ? "" : ` devuelve ${typeName(type.returns)}`}`;
   if (isList(type)) return type.list === "desconocido" ? "lista vacía" : `lista de ${typeName(type.list)}`;
   if (isDict(type)) return type.key === "desconocido" ? "diccionario vacío" : `diccionario de ${typeName(type.key)} a ${typeName(type.value)}`;
@@ -52,7 +52,10 @@ export function learn(expected: NovaType, actual: NovaType, bound: Record<string
     if (actual !== "desconocido") bound[expected.variable] = known ? unify(known, actual) ?? known : actual;
   } else if (isOptional(expected)) learn(expected.optional, isOptional(actual) ? actual.optional : actual, bound);
   else if (isList(expected) && isList(actual)) learn(expected.list, actual.list, bound);
-  else if (isDict(expected) && isDict(actual)) learn(expected.value, actual.value, bound);
+  else if (isDict(expected) && isDict(actual)) {
+    learn(expected.key, actual.key, bound);
+    learn(expected.value, actual.value, bound);
+  }
   else if (isStruct(expected) && isStruct(actual) && expected.struct === actual.struct) expected.args?.forEach((x, i) => learn(x, actual.args?.[i] ?? "desconocido", bound));
   else if (isFunction(expected) && isFunction(actual)) {
     expected.params.forEach((p, i) => learn(p, actual.params[i] ?? "desconocido", bound));
@@ -64,7 +67,7 @@ export function learn(expected: NovaType, actual: NovaType, bound: Record<string
 export function involves(type: NovaType, test: (t: NovaType) => boolean): boolean {
   if (test(type)) return true;
   if (isList(type)) return involves(type.list, test);
-  if (isDict(type)) return involves(type.value, test);
+  if (isDict(type)) return involves(type.key, test) || involves(type.value, test);
   if (isOptional(type)) return involves(type.optional, test);
   if (isStruct(type)) return !!type.args?.some(a => involves(a, test));
   return isFunction(type) && (type.params.some(p => involves(p, test)) || involves(type.returns, test));

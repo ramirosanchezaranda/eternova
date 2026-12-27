@@ -1,0 +1,48 @@
+# Tres mil operaciones sobre archivos y carpetas con ubicaciones raras: siempre dan lo mismo.
+usar agregar_a_archivo, borrar_archivo, borrar_carpeta, copiar_archivo, crear_carpeta, es_carpeta, escribir_archivo, existe, leer_archivo, listar_carpeta, mover_archivo de "archivos"
+
+fijo lugares = ["a", "a/b", "a/b/c", "b.txt", "b.txt/x", "a/../b.txt", "./a", "a/", "c//d", "c", "", ".", "a/b/..", "ñ 🙂", "b.txt/", "b.txt/.."]
+dato número = 20261227
+
+acción azar(hasta: entero) devuelve entero:
+  cambiar número a (número * 48271) % 2147483647
+  devolver número % hasta
+
+acción hacer(qué: entero, p: texto, q: texto) devuelve texto o falla:
+  según qué:
+    caso 0:
+      devolver "leer: {leer_archivo(p)}"
+    caso 1:
+      escribir_archivo(p, "hola")
+      devolver "escribir"
+    caso 2:
+      agregar_a_archivo(p, "ñ")
+      devolver "agregar"
+    caso 3:
+      copiar_archivo(p, q)
+      devolver "copiar a {q}"
+    caso 4:
+      mover_archivo(p, q)
+      devolver "mover a {q}"
+    caso 5:
+      borrar_archivo(p)
+      devolver "borrar"
+    caso 6:
+      devolver "listar: {listar_carpeta(p)}"
+    caso 7:
+      crear_carpeta(p)
+      devolver "crear"
+    caso 8:
+      borrar_carpeta(p)
+      devolver "borrar carpeta"
+    si no:
+      devolver "existe: {existe(p)}, es carpeta: {es_carpeta(p)}"
+
+repetir 3000 veces:
+  fijo qué = azar(10)
+  fijo p = lugares[azar(16)]
+  fijo q = lugares[azar(16)]
+  intentar:
+    mostrar "{p}: {hacer(qué, p, q)}"
+  si falla motivo:
+    mostrar "{qué} {p} {q}: {motivo}"

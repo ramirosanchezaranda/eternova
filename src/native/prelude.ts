@@ -377,15 +377,27 @@ fn letter(code: i64) -> Result<T, T> {
 
 fn attempt<X>(path: &T, folder: bool, work: impl FnOnce(&str) -> io::Result<X>) -> Result<X, T> {
     let (p, name) = (path.s(), shown(path, true));
-    if !folder && std::path::Path::new(p).is_dir() { return Err(T::new(format!("{} es una carpeta", name))) }
+    let place = std::path::Path::new(p);
+    if place.is_dir() != folder && (!folder || place.exists()) { return Err(T::new(format!("{} {}es una carpeta", name, if folder { "no " } else { "" }))) }
     work(p).map_err(|e| T::new(match e.kind() {
         io::ErrorKind::NotFound => format!("no existe {}", name),
         io::ErrorKind::PermissionDenied => format!("no hay permiso para usar {}", name),
         io::ErrorKind::InvalidData => format!("{} no es un archivo de texto", name),
+        io::ErrorKind::DirectoryNotEmpty => format!("{} no está vacía", name),
         _ => format!("no se pudo usar {}", name),
     }))
 }
 fn read_file(path: &T) -> Result<T, T> { attempt(path, false, |p| std::fs::read_to_string(p).map(T::new)) }
+/// Pone un archivo en el lugar de otro. En Windows, un antivirus puede tener tomado el viejo un instante: 5 es "acceso denegado" y 32, "en uso".
+fn replace_file(from: &str, to: &str) -> io::Result<()> {
+    for _ in 1..if cfg!(windows) { 10 } else { 1 } {
+        match std::fs::rename(from, to) {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            result => return result,
+        }
+    }
+    std::fs::rename(from, to)
+}
 /// Escribe al lado y después reemplaza: si algo sale mal, el archivo queda como estaba.
 fn rewrite(path: &str, fill: impl FnOnce(&mut std::fs::File) -> io::Result<()>) -> io::Result<()> {
     let draft = format!("{}.nuevo", path);
@@ -394,14 +406,7 @@ fn rewrite(path: &str, fill: impl FnOnce(&mut std::fs::File) -> io::Result<()>) 
         fill(&mut file)?;
         file.sync_all()?;
         drop(file);
-        // En Windows, un antivirus puede tener tomado el archivo viejo un instante: 5 es "acceso denegado" y 32, "en uso".
-        for _ in 1..if cfg!(windows) { 10 } else { 1 } {
-            match std::fs::rename(&draft, path) {
-                Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) => std::thread::sleep(std::time::Duration::from_millis(20)),
-                result => return result,
-            }
-        }
-        std::fs::rename(&draft, path)
+        replace_file(&draft, path)
     };
     let result = work();
     if result.is_err() { let _ = std::fs::remove_file(&draft); }
@@ -415,13 +420,25 @@ fn copy_file(from: &T, to: &T) -> Result<(), T> {
 fn append_file(path: &T, text: &T) -> Result<(), T> {
     attempt(path, false, |p| std::fs::OpenOptions::new().append(true).create(true).open(p)?.write_all(text.s().as_bytes()))
 }
+fn move_file(from: &T, to: &T) -> Result<(), T> {
+    attempt(from, false, |p| std::fs::metadata(p))?;
+    match attempt(to, false, |p| match replace_file(from.s(), p) {
+        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => Ok(true), // están en discos distintos
+        result => result.map(|_| false),
+    })? {
+        true => { copy_file(from, to)?; remove_file(from) }
+        false => Ok(()),
+    }
+}
 fn remove_file(path: &T) -> Result<(), T> { attempt(path, false, |p| std::fs::remove_file(p)) }
 fn exists(path: &T) -> bool { std::path::Path::new(path.s()).exists() }
 fn list_folder(path: &T) -> Result<L<T>, T> {
     let names = attempt(path, true, |p| std::fs::read_dir(p)?.map(|e| e.map(|e| T::new(e.file_name().to_string_lossy().into_owned()))).collect::<io::Result<Vec<T>>>())?;
     Ok(sorted(&Rc::new(names)))
 }
-fn make_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| std::fs::create_dir_all(p)) }
+fn make_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| if p.is_empty() { Err(io::ErrorKind::NotFound.into()) } else { std::fs::create_dir_all(p) }) }
+fn remove_folder(path: &T) -> Result<(), T> { attempt(path, true, |p| std::fs::remove_dir(p)) }
+fn is_folder(path: &T) -> bool { std::path::Path::new(path.s()).is_dir() }
 /// La ubicación completa, sin enlaces, con "/" entre carpetas y sin "/" al final. Nada si no existe.
 fn real(path: &str) -> Option<String> {
     let full = std::fs::canonicalize(path).ok()?.to_string_lossy().into_owned();
@@ -461,6 +478,7 @@ fn discard() {
 }
 fn curl(config: &T) -> Result<T, T> {
     use std::process::{Command, Stdio};
+    flush();
     let Ok(mut child) = Command::new("curl").args(["-q", "--config", "-"]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return Err(T::S("sin curl")) };
     let _ = child.stdin.take().unwrap().write_all(config.s().as_bytes());
     let Ok(out) = child.wait_with_output() else { return Err(T::S("sin curl")) };
@@ -490,6 +508,8 @@ thread_local! {
 }
 fn write_out(s: &str) { OUT.with(|o| { let _ = o.borrow_mut().write_all(s.as_bytes()); }) }
 fn flush() { OUT.with(|o| { let _ = o.borrow_mut().flush(); }) }
+/// Lo que ya se mostró tiene que verse antes de esperar, aunque la salida vaya a un archivo.
+fn rest(seconds: f64) { flush(); std::thread::sleep(std::time::Duration::from_secs_f64(seconds.clamp(0.0, 1e9))) }
 fn print<X: Show>(x: &X) { let mut s = shown(x, false); s.push('\n'); write_out(&s) }
 
 fn ask(question: &T, l: usize) -> T {

@@ -227,6 +227,22 @@ async function compareExit(): Promise<void> {
   }
 }
 
+/** Lo que se muestra antes de esperar tiene que verse en el momento, aunque la salida vaya a un archivo o al registro de un servidor. */
+async function compareWaiting(): Promise<void> {
+  const source = 'usar esperar de "sistema"\nmostrar "uno"\nesperar(1.5)\nmostrar "dos"';
+  const program = await compile({ name: "esperar", source, answers: [] }, "esperar", 0);
+  if (!program) return;
+  writeFileSync(join(folder, "p.nova"), source);
+  for (const native of [false, true]) {
+    checked++;
+    const child = native ? spawn(program) : spawn(process.execPath, ["--import", import.meta.resolve("tsx"), here("../src/cli.ts"), "p.nova"], { cwd: folder });
+    const seen: [string, number][] = [];
+    child.stdout.on("data", d => seen.push([String(d).trim(), performance.now()]));
+    await new Promise(done => child.on("close", done));
+    if (seen.length !== 2 || seen[1][1] - seen[0][1] < 1000) differ("lo que se muestra antes de esperar", source, "uno, y un segundo y medio después dos", JSON.stringify(seen));
+  }
+}
+
 const account = "correo=+Ana%2BPaz%40Mail.com&clave=una+clave+%C3%B1+larga";
 const own = { Origin: "http://localhost:3000" };
 await compareServer(fromDisk("../examples/login/login.nova"), [
@@ -318,6 +334,7 @@ async function compareStart(listen: string): Promise<void> {
   const [a, b] = await Promise.all([run(process.execPath, ["--import", import.meta.resolve("tsx"), here("../src/cli.ts"), "p.nova"]), run(program, [])]);
   if (a.status !== 1 || a.err + a.out !== b.err + b.out || a.status !== b.status) differ(`escuchar ${listen}`, "", `${a.status} ${a.out}${a.err}`, `${b.status} ${b.out}${b.err}`);
 }
+await compareWaiting();
 const taken = createServer().listen(0, "127.0.0.1");
 await new Promise(done => taken.once("listening", done));
 for (const listen of [String((taken.address() as AddressInfo).port), "0", "70000", ...["hola", "", "1.2.3", "256.1.1.1", "01.2.3.4", "::g", "[::1]", "9.9.9.9", "2001:db8::1"].map(a => `3000 en ${JSON.stringify(a)}`)]) await compareStart(listen);

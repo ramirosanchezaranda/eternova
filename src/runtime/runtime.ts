@@ -35,7 +35,7 @@ export class NovaExit extends Error {
   constructor(readonly code: number) { super("salir"); }
 }
 
-export type FileTrouble = "no existe" | "sin permiso" | "carpeta" | "no es texto" | "otro";
+export type FileTrouble = "no existe" | "sin permiso" | "carpeta" | "no es carpeta" | "no está vacía" | "no es texto" | "otro";
 export class FileProblem extends Error {
   constructor(readonly trouble: FileTrouble, readonly path: string) { super(trouble); }
 }
@@ -47,10 +47,13 @@ export interface Files {
   append(path: string, text: string): void;
   /** Copia los bytes, sean o no un texto. */
   copy(from: string, to: string): void;
+  move(from: string, to: string): void;
   remove(path: string): void;
   exists(path: string): boolean;
   list(path: string): string[];
   makeFolder(path: string): void;
+  /** Solo si está vacía. */
+  removeFolder(path: string): void;
   isFolder(path: string): boolean;
   /** La ubicación completa, sin enlaces, con "/" entre carpetas y sin "/" al final. Nada si no existe. */
   real(path: string): string | undefined;
@@ -263,7 +266,7 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
   const missing = (what: string, l: number): never => fail("N406", `acá no se puede usar ${what}`, locations[l], "ejecutalo desde la terminal");
   const TROUBLES: Record<FileTrouble, (path: string) => string> = {
     "no existe": p => `no existe ${p}`, "sin permiso": p => `no hay permiso para usar ${p}`, carpeta: p => `${p} es una carpeta`,
-    "no es texto": p => `${p} no es un archivo de texto`, otro: p => `no se pudo usar ${p}`
+    "no es carpeta": p => `${p} no es una carpeta`, "no está vacía": p => `${p} no está vacía`, "no es texto": p => `${p} no es un archivo de texto`, otro: p => `no se pudo usar ${p}`
   };
   /** Hace algo con un archivo. Si no se puede, es una falla que el programa atiende. */
   const file = <T>(l: number, work: (files: Files) => T): T => {
@@ -327,10 +330,13 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     writeFile: (path: string, text: string, l: number) => file(l, files => files.write(path, text)),
     appendFile: (path: string, text: string, l: number) => file(l, files => files.append(path, text)),
     copyFile: (from: string, to: string, l: number) => file(l, files => files.copy(from, to)),
+    moveFile: (from: string, to: string, l: number) => file(l, files => files.move(from, to)),
     removeFile: (path: string, l: number) => file(l, files => files.remove(path)),
     exists: (path: string, l: number) => file(l, files => files.exists(path)),
+    isFolder: (path: string, l: number) => file(l, files => files.isFolder(path)),
     listFolder: (path: string, l: number): Value[] => file(l, files => files.list(path)).sort(order),
     makeFolder: (path: string, l: number) => file(l, files => files.makeFolder(path)),
+    removeFolder: (path: string, l: number) => file(l, files => files.removeFolder(path)),
     mark: (path: string, l: number) => file(l, files => files.mark(path)),
     real: (path: string, l: number) => file(l, files => files.real(path)) ?? null,
     args: (): Value[] => [...host.args ?? []],
@@ -367,6 +373,12 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
       let best: Value | undefined;
       for (const x of list) if (best === undefined || compare(x, best) * sign > 0) best = x;
       return best ?? null;
+    },
+    keys: (dict: Dict): Value[] => [...dict.keys()],
+    values(dict: Dict): List {
+      const all = [...dict.values()];
+      for (const x of all) share(x);
+      return all;
     },
     slice(value: string | List, from: number, to: number): string | List {
       const all: Value[] = typeof value === "string" ? [...value] : value;

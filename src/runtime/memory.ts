@@ -45,10 +45,16 @@ export function memoryFiles(initial: Record<string, string> = {}): Files & { all
     times.set(place, ++changes);
     return place;
   };
+  /** Lo mismo, cuando no se escribe al lado primero: el sistema no crea un archivo que se llame "nuevo/". */
+  const direct = (path: string): string => {
+    const name = path.replace(/\/+$/, "");
+    if (name && name !== path && !inspect(name) && find(name)) throw new FileProblem("otro", path);
+    return target(path);
+  };
   const folder = (path: string): string => {
     const place = find(path);
     if (!all.has(place)) throw new FileProblem("no existe", path);
-    if (all.get(place) !== null) throw new FileProblem("otro", path);
+    if (all.get(place) !== null) throw new FileProblem("no es carpeta", path);
     return place;
   };
 
@@ -56,8 +62,15 @@ export function memoryFiles(initial: Record<string, string> = {}): Files & { all
     all: () => Object.fromEntries([...all].flatMap(([path, text]) => text !== null && path.startsWith("/casa/") ? [[path.slice("/casa/".length), text]] : [])),
     read: path => all.get(file(path))!,
     write(path, text) { all.set(target(path), text); },
-    append(path, text) { const place = target(path); all.set(place, (all.get(place) ?? "") + text); },
+    append(path, text) { const place = direct(path); all.set(place, (all.get(place) ?? "") + text); },
     copy(from, to) { const content = all.get(file(from))!; all.set(target(to), content); },
+    move(from, to) {
+      const source = file(from);
+      const place = direct(to);
+      const content = all.get(source)!;
+      all.delete(source);
+      all.set(place, content);
+    },
     remove(path) { all.delete(file(path)); },
     exists: path => !!inspect(path),
     isFolder: path => inspect(path)?.content === null,
@@ -66,6 +79,7 @@ export function memoryFiles(initial: Record<string, string> = {}): Files & { all
       return [...all.keys()].filter(p => p.startsWith(start) && p.length > start.length && !p.slice(start.length).includes("/")).map(p => p.slice(start.length));
     },
     makeFolder(path) {
+      if (typeof inspect(path)?.content === "string") throw new FileProblem("no es carpeta", path);
       const parts = path.split("/");
       for (let i = 1; i <= parts.length; i++) {
         const part = parts.slice(0, i).join("/");
@@ -74,6 +88,12 @@ export function memoryFiles(initial: Record<string, string> = {}): Files & { all
         if (!all.has(place)) all.set(place, null);
         else if (all.get(place) !== null) throw new FileProblem("otro", path);
       }
+    },
+    removeFolder(path) {
+      const place = folder(path);
+      if (/(^|\/)\.\/?$/.test(path)) throw new FileProblem("otro", path); // la de ahora no se borra
+      if (files.list(path).length) throw new FileProblem("no está vacía", path);
+      all.delete(place);
     },
     real: path => inspect(path)?.place,
     mark: path => { const place = file(path); return `${new TextEncoder().encode(all.get(place)!).length}-${times.get(place) ?? 0}`; }

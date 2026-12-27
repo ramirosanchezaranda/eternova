@@ -525,6 +525,9 @@ acción momento_de(segundos: entero) devuelve Momento:
   fijo resto = local - días * 86400
   devolver Momento(fecha: _de_días(días), hora: cociente(resto, 3600), minuto: cociente(resto, 60) % 60, segundo: resto % 60)
 
+acción hora_a_texto(m: Momento) devuelve texto:
+  devolver "{completar("{m.hora}", 2, "0")}:{completar("{m.minuto}", 2, "0")}"
+
 acción momento_actual() devuelve Momento:
   devolver momento_de(ahora())
 
@@ -752,6 +755,12 @@ acción buscar de A(xs: lista de A, cumple: acción(A) devuelve booleano) devuel
       devolver x
   devolver nada
 
+acción buscar_posición de A(xs: lista de A, cumple: acción(A) devuelve booleano) devuelve opcional entero:
+  por cada i, x en xs:
+    si cumple(x):
+      devolver i
+  devolver nada
+
 acción alguno de A(xs: lista de A, cumple: acción(A) devuelve booleano) devuelve booleano:
   por cada x en xs:
     si cumple(x):
@@ -772,6 +781,12 @@ acción invertir de A(xs: lista de A) devuelve lista de A:
   por cada i desde largo(xs) - 1 hasta 0 de a -1:
     agregar xs[i] a r
   devolver r
+
+acción insertar de A(xs: lista de A, posición: entero, x: A) devuelve lista de A:
+  requiere posición >= 0 y posición <= largo(xs)
+  dato r = tramo(xs, 0, posición)
+  agregar x a r
+  devolver r + tramo(xs, posición, largo(xs))
 
 acción sin_repetir de A(xs: lista de A) devuelve lista de A:
   dato r: lista de A = []
@@ -816,6 +831,11 @@ acción completar(t: texto, ancho: entero, relleno: texto) devuelve texto:
   requiere largo(relleno) == 1
   fijo faltan = ancho - largo(t)
   devolver t si faltan <= 0 si no repetir_texto(relleno, faltan) + t
+
+acción completar_al_final(t: texto, ancho: entero, relleno: texto) devuelve texto:
+  requiere largo(relleno) == 1
+  fijo faltan = ancho - largo(t)
+  devolver t si faltan <= 0 si no t + repetir_texto(relleno, faltan)
 
 acción renglones(t: texto) devuelve lista de texto:
   dato r = separar(reemplazar(t, "\r\n", "\n"), "\n")

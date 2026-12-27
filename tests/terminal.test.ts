@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { format, review, runTests } from "../src/index.js";
@@ -69,6 +69,10 @@ describe("la terminal", () => {
     writeAll(".", { "tienda/principal.nova": "mostrar 1", "a.txt": "mostrar 1" });
     for (const command of [[], ["compilar"], ["traducir"]]) expect(eternova(...command, "tienda/")).toEqual({ status: 2, out: "", err: `"tienda" es una carpeta. Decí qué programa: eternova ${[...command, "tienda/principal.nova"].join(" ")}\n` });
     expect(eternova("compilar", "a.txt")).toEqual({ status: 2, out: "", err: 'Para compilar, el archivo tiene que terminar en ".nova".\n' });
+    writeAll(".", { "tienda.nova": "mostrar 1" });
+    const already = process.platform === "win32" ? 'tienda.exe' : "tienda";
+    if (process.platform === "win32") mkdirSync(already);
+    expect(eternova("compilar", "tienda.nova")).toEqual({ status: 2, out: "", err: `No se puede crear "${already}": ya hay una carpeta con ese nombre.\nCambiale el nombre al programa o a la carpeta.\n` });
     writeAll(".", { "vacía/a.txt": "" });
     for (const command of ["revisar", "probar", "formatear"]) expect(eternova(command, "vacía")).toEqual({ status: 2, out: "", err: "No hay ningún programa (.nova) en vacía.\n" });
     expect(eternova("explicar")).toEqual({ status: 2, out: "", err: "Falta decir qué error, por ejemplo: eternova explicar N303\n" });

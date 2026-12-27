@@ -27,7 +27,8 @@ export function invent(seed: number): string {
   };
   const pick = <T>(items: T[]): T => items[below(items.length)];
   const actions: Action[] = [];
-  const lines: string[] = ['usar filtrar, convertir, acumular, ordenar, invertir de "listas"', "", "estructura Caja:", "  n: entero", "  xs: lista de entero = [7]", "",
+  const lines: string[] = ['usar filtrar, convertir, acumular, ordenar, invertir, insertar, buscar_posición, claves, valores de "listas"', "", "acción correr(f: acción() devuelve lista de entero) devuelve lista de entero:", "  devolver corta(f() + f())", "",
+    "# Sin esto, una lista que se duplica en cada vuelta no entra en la memoria.", "acción corta(xs: lista de entero) devuelve lista de entero:", "  devolver xs si largo(xs) < 60 si no [largo(xs)]", "", "estructura Caja:", "  n: entero", "  xs: lista de entero = [7]", "",
     "opciones Forma:", "  punto", "  círculo(radio: entero)", "  grupo(partes: lista de entero, caja: Caja)", ""];
   let names = 0;
   let attended = false; // si lo que falla acá está atendido
@@ -78,15 +79,23 @@ export function invent(seed: number): string {
       if (type === "lista de entero") {
         if (boxes.length) options.push(() => `${pick(boxes)}.xs`);
         const books = scope.filter(v => v.type === "diccionario de texto a lista de entero").map(v => v.name);
-        if (books.length) options.push(() => `(${pick(books)}["${pick(["a", "b"])}"] si falta ${inner("lista de entero")})`);
+        if (books.length) options.push(() => `(${pick(books)}["${pick(["a", "b"])}"] si falta ${inner("lista de entero")})`, () => `corta(valores(${pick(books)}).acumular([0], con a, b: a + b))`, () => `[largo(claves(${pick(books)}))]`);
       }
       if (type === "lista de entero") {
         const list = () => `(${typed("lista de entero", scope, depth - 1)})`;
-        options.push(() => `(${typed("lista de entero", scope, depth - 1)} + ${inner("lista de entero")})`, () => `ordenar(${list()})`, () => `invertir(${list()})`);
+        options.push(() => `corta(${typed("lista de entero", scope, depth - 1)} + ${inner("lista de entero")})`, () => `ordenar(${list()})`, () => `invertir(${list()})`);
+        options.push(() => `insertar(${list()}, 0, ${inner("entero")})`, () => {
+          const outside = attended;
+          attended = false; // adentro de una acción corta nadie atiende una falla
+          const body = value(type, scope.filter(v => !v.free), depth - 1);
+          attended = outside;
+          return `correr(con nada: ${body})`;
+        });
         const x = `x${names++}`;
         const own: Scope = [...scope, { name: x, type: "entero", free: false }];
         options.push(() => `${list()}.filtrar(con ${x}: ${x} ${pick([">", "<", "!="])} ${value("entero", scope.filter(v => !v.free), 0)})`, () => `${list()}.convertir(con ${x}: ${attended ? x : value("entero", own.filter(v => !v.free), 1)})`);
       }
+      if (type === "entero") options.push(() => { const x = `x${names++}`; return `((${typed("lista de entero", scope, depth - 1)}).buscar_posición(con ${x}: ${x} > ${below(9)}) si falta ${below(9)})`; });
       if (type === "entero") options.push(() => `acumular((${typed("lista de entero", scope, depth - 1)}), ${below(9)}, con a, b: (a + b) % 1000)`);
       if (type === "Caja") options.push(() => `Caja(n: ${inner("entero")})`);
       if (type === "Forma") options.push(() => `Forma.grupo(partes: ${inner("lista de entero")}, caja: ${inner("Caja")})`, () => `Forma.círculo(radio: ${inner("entero")})`);
@@ -158,9 +167,17 @@ export function invent(seed: number): string {
       });
       kinds.push(() => {
         const name = `v${names++}`;
-        put(`por cada ${name} en ${typed("lista de entero", scope)}:`);
+        const at: Scope = below(2) ? [{ name: `v${names++}`, type: "entero", free: false }] : [];
+        put(`por cada ${at.map(v => `${v.name}, `).join("")}${name} en ${typed("lista de entero", scope)}:`);
         times *= 10; loops++;
-        block([...scope, { name, type: "entero", free: false }], `${indent}  `, depth - 1, 2);
+        block([...scope, ...at, { name, type: "entero", free: false }], `${indent}  `, depth - 1, 2);
+        times /= 10; loops--;
+      });
+      kinds.push(() => {
+        const [at, name] = [`v${names++}`, `v${names++}`];
+        put(`por cada ${at}, ${name} en ${typed("texto", scope)}:`);
+        times *= 10; loops++;
+        block([...scope, { name: at, type: "entero", free: false }, { name, type: "texto", free: false }], `${indent}  `, depth - 1, 2);
         times /= 10; loops--;
       });
       const maybe = scope.filter(v => v.type === "opcional Caja").map(v => v.name);

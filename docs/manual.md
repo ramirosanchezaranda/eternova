@@ -270,7 +270,7 @@ Martin Nunez
 |---|---|
 | `mayúsculas(t)` | Todo en mayúsculas |
 | `sin_tildes(t)` | Sin tildes ni eñes, para buscar |
-| `completar(t, ancho, relleno)` | Agrega el relleno adelante hasta llegar al ancho |
+| `completar(t, ancho, relleno)`, `completar_al_final(t, ancho, relleno)` | Agregan el relleno adelante, o al final, hasta llegar al ancho |
 | `repetir_texto(t, veces)` | El texto varias veces |
 | `renglones(t)` | Una [lista](#7-listas) con cada renglón |
 | `código_de(letra)`, `letra_de(código)` | El número de una letra en Unicode, y al revés. La segunda [puede fallar](#14-fallas) |
@@ -413,6 +413,18 @@ uva
 ```
 
 También recorre un texto, letra por letra: `por cada letra en "hola":`.
+
+Con dos nombres, el primero es la posición, que empieza en 0:
+
+```nova
+por cada i, fruta en ["pera", "uva"]:
+  mostrar "{i + 1}. {fruta}"
+```
+
+```salida
+1. pera
+2. uva
+```
 
 Para contar, `desde` y `hasta`. Los dos extremos están incluidos:
 
@@ -601,6 +613,7 @@ mostrar notas
 |---|---|
 | `ordenar(lista)` | De menor a mayor. Sirve con números y textos |
 | `invertir(lista)` | Al revés |
+| `insertar(lista, posición, elemento)` | Con uno más en esa posición. Los que siguen se corren |
 | `suma(lista)` | La suma |
 | `sin_repetir(lista)` | Deja uno solo de cada uno |
 | `tramo(lista, desde, hasta)` | Desde una posición hasta otra, sin incluir la última. También corta textos |
@@ -1049,6 +1062,7 @@ mostrar votos
 - `cambiar` agrega la clave si no existe. `quitar` no hace nada si no está.
 - Se recorren en el orden en que se agregaron las claves.
 - Se copian al asignarlos, como las listas.
+- `claves(d)` y `valores(d)`, de `"listas"`, dan una lista. Para recorrerlo en orden alfabético: `por cada clave en ordenar(claves(d)):`.
 
 ## 14. Fallas
 
@@ -1131,7 +1145,7 @@ mostrar mayores.convertir(con p: p.nombre)
 |---|---|
 | `filtrar(lista, cumple)` | Los que cumplen |
 | `convertir(lista, f)` | Una lista con el resultado de cada uno |
-| `buscar(lista, cumple)` | El primero que cumple. [Opcional](#12-valores-opcionales) |
+| `buscar(lista, cumple)`, `buscar_posición(lista, cumple)` | El primero que cumple, o en qué posición está. Son [opcionales](#12-valores-opcionales) |
 | `alguno(lista, cumple)`, `todos(lista, cumple)` | Si alguno cumple, y si cumplen todos |
 | `contar(lista, cumple)` | Cuántos cumplen |
 | `ordenar_por(lista, clave)` | De menor a mayor, según lo que devuelve la acción |
@@ -1210,6 +1224,22 @@ tabla(3, con n: n * n)
 ```
 
 También se pueden guardar en un dato, en una lista o en el campo de una estructura. Si está en un campo, se llama con punto: `botón.al_tocar("hola")`.
+
+Si no recibe nada, se escribe `con nada`:
+
+```nova
+acción repetir_hasta(límite: entero, siguiente: acción() devuelve entero) devuelve entero:
+  dato total = 0
+  mientras total < límite:
+    cambiar total a total + siguiente()
+  devolver total
+
+mostrar repetir_hasta(10, con nada: 4)
+```
+
+```salida
+12
+```
 
 **Qué valor ve una acción corta.** De los datos locales se lleva una copia. Los del nivel principal los lee en el momento:
 
@@ -1549,11 +1579,13 @@ Ayer no compré nada
 | `leer_archivo(ruta)` | Devuelve el texto |
 | `escribir_archivo(ruta, contenido)` | Lo crea, o reemplaza todo lo que tenía |
 | `agregar_a_archivo(ruta, contenido)` | Agrega al final. Si no existe, lo crea |
-| `copiar_archivo(desde, hasta)` | Copia cualquier archivo, también una foto. Si `hasta` ya existe, lo reemplaza |
+| `copiar_archivo(desde, hasta)`, `mover_archivo(desde, hasta)` | Con cualquier archivo, también una foto. Si `hasta` ya existe, lo reemplazan. Mover también sirve para cambiarle el nombre |
 | `borrar_archivo(ruta)` | Lo borra |
-| `existe(ruta)` | Dice si hay un archivo o una carpeta con ese nombre. Es la única que no puede fallar |
-| `listar_carpeta(ruta)` | Una lista con los nombres de lo que hay adentro |
+| `existe(ruta)` | Dice si hay un archivo o una carpeta con ese nombre. No falla nunca |
+| `es_carpeta(ruta)` | Dice si es una carpeta. Tampoco falla |
+| `listar_carpeta(ruta)` | Una lista con los nombres de lo que hay adentro, en orden alfabético |
 | `crear_carpeta(ruta)` | Crea la carpeta, y las de arriba si faltan |
+| `borrar_carpeta(ruta)` | La borra, si está vacía |
 
 Las rutas se cuentan desde la carpeta donde se ejecuta el programa, y las carpetas se separan con `/` también en Windows.
 
@@ -1648,6 +1680,7 @@ no existe el 30/2/2027
 | `días_entre(a, b)` | Cuántos días hay de `a` a `b`. Da negativo si `b` es anterior |
 | `día_de_semana(f)` | De 1, lunes, a 7, domingo |
 | `momento_de(segundos)` | Pasa los segundos de `ahora()` a un momento |
+| `hora_a_texto(momento)` | `09:05` |
 
 Una `Fecha` tiene `año`, `mes` y `día`. Un `Momento` tiene `fecha`, `hora`, `minuto` y `segundo`. Para saber cuál va primero: `días_entre(a, b) > 0`.
 
@@ -2173,13 +2206,13 @@ Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no mol
 | `"web"` | `Pedido`, `Respuesta`, `Cookie`, `página`, `responder`, `redirigir`, `archivo`, `json`, `enviar_archivo`, `ArchivoSubido`, `archivo_de`, `guardar_subido` | [Servidor web](#24-servidor-web) |
 | `"seguridad"` | `cifrar_clave`, `clave_coincide`, `código_secreto`, `huella` | Abajo |
 | `"tiempo"` | `ahora` | Abajo |
-| `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `sin_repetir`, `agrupar`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición` | [Listas](#7-listas) y [Acciones como valores](#15-acciones-como-valores) |
-| `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `renglones`, `código_de`, `letra_de` | [Cuentas y textos](#4-cuentas-y-textos) |
+| `"listas"` | `filtrar`, `convertir`, `acumular`, `buscar`, `alguno`, `todos`, `contar`, `invertir`, `insertar`, `sin_repetir`, `agrupar`, `claves`, `valores`, `ordenar`, `ordenar_por`, `suma`, `mayor`, `menor`, `tramo`, `posición`, `buscar_posición` | [Listas](#7-listas) y [Acciones como valores](#15-acciones-como-valores) |
+| `"textos"` | `mayúsculas`, `sin_tildes`, `repetir_texto`, `completar`, `completar_al_final`, `renglones`, `código_de`, `letra_de` | [Cuentas y textos](#4-cuentas-y-textos) |
 | `"números"` | `pi`, `piso`, `techo`, `con_formato`, `absoluto`, `máximo`, `mínimo`, `raíz`, `potencia`, `seno`, `coseno`, `tangente`, `arcotangente`, `logaritmo`, `exponencial` | [Cuentas y textos](#4-cuentas-y-textos) |
 | `"json"` | `a_json`, `a_json_legible`, `de_json` | [Guardar datos](#20-guardar-datos) |
-| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `copiar_archivo`, `borrar_archivo`, `existe`, `listar_carpeta`, `crear_carpeta` | [Guardar datos](#20-guardar-datos) |
+| `"archivos"` | `leer_archivo`, `escribir_archivo`, `agregar_a_archivo`, `copiar_archivo`, `mover_archivo`, `borrar_archivo`, `existe`, `es_carpeta`, `listar_carpeta`, `crear_carpeta`, `borrar_carpeta` | [Guardar datos](#20-guardar-datos) |
 | `"sistema"` | `argumentos`, `variable`, `esperar`, `salir` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
-| `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
+| `"fechas"` | `Fecha`, `Momento`, `hoy`, `momento_actual`, `momento_de`, `crear_fecha`, `fecha_de_texto`, `fecha_a_texto`, `fecha_iso`, `fecha_larga`, `hora_a_texto`, `sumar_días`, `sumar_meses`, `días_entre`, `día_de_semana` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
 | `"pruebas"` | `visitar` | [Pruebas](#19-pruebas) |
 | `"azar"` | `entero_al_azar`, `decimal_al_azar`, `elegir`, `mezclar` | [Fechas, azar y sistema](#21-fechas-azar-y-sistema) |
 | `"internet"` | `Consulta`, `RespuestaWeb`, `pedir`, `consultar` | [Internet](#22-internet) |
@@ -2380,6 +2413,7 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `c ? 1 : 2` | `1 si c si no 2` |
 | `&&`, `\|\|`, `!` | `y`, `o`, `no` |
 | `for (const x of xs)` | `por cada x en xs:` |
+| `for (const [i, x] of xs.entries())` | `por cada i, x en xs:` |
 | `for (let i = 1; i <= 10; i++)` | `por cada i desde 1 hasta 10:` |
 | `while (x)` | `mientras x:` |
 | `break`, `continue` | `cortar`, `seguir` |
@@ -2400,6 +2434,7 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `new Map([["a", 1]])` | `{"a": 1}` |
 | `m.get("a")` | `m["a"]` |
 | `m.set("a", 2)` | `cambiar m["a"] a 2` |
+| `[...m.keys()]` | `claves(m)`, de `"listas"` |
 | `null` | `nada` |
 | `string \| null` | `opcional texto` |
 | `x ?? 0` | `x si falta 0` |
@@ -2409,11 +2444,11 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `interface` / `type` | `estructura` |
 | `type E = "a" \| "b"` | `opciones E:` |
 | `switch (x) { case 1: }` | `según x: / caso 1:` |
-| `x => x + 1` | `con x: x + 1` |
+| `x => x + 1`, `() => 1` | `con x: x + 1`, `con nada: 1` |
 | `(n: number) => number` | `acción(entero) devuelve entero` |
 | `xs.filter(x => x > 1)` | `xs.filtrar(con x: x > 1)`, de `"listas"` |
 | `xs.map(x => x * 2)` | `xs.convertir(con x: x * 2)`, de `"listas"` |
-| `xs.find(x => x > 1)` | `xs.buscar(con x: x > 1)`, de `"listas"` |
+| `xs.find(x => x > 1)`, `xs.findIndex(...)` | `xs.buscar(con x: x > 1)`, `xs.buscar_posición(...)`, de `"listas"` |
 | `xs.reduce((t, x) => t + x, 0)` | `xs.acumular(0, con t, x: t + x)`, de `"listas"` |
 | `function f<A>(x: A)` | `acción f de A(x: A)` |
 | `s.trim()`, `s.toLowerCase()` | `recortar(s)`, `minúsculas(s)` |

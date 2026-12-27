@@ -267,9 +267,12 @@ class Compiler {
         const inner = new Scope(scope);
         const list = this.stored(s.list, scope);
         const names = [s.name, ...(s.valueName ? [s.valueName] : [])].map(n => this.declare(inner, n, { loop: true }).js);
-        this.out.push(`for (const ${names.length > 1 ? `[${names.join(", ")}]` : names[0]} of ${list}) {`);
+        const numbered = names.length > 1 && !isDict(s.list.type);
+        if (numbered) this.out.push("{ let $i = 0;");
+        this.out.push(`for (const ${numbered ? names[1] : names.length > 1 ? `[${names.join(", ")}]` : names[0]} of ${list}) {`);
+        if (numbered) this.out.push(`const ${names[0]} = $i++;`);
         this.block(s.body, inner);
-        this.out.push("}");
+        this.out.push(numbered ? "} }" : "}");
         return;
       }
       case "Expression": this.out.push(`${this.expression(s.value, scope)};`); return;
@@ -487,6 +490,8 @@ class Compiler {
       case "suma": return `$.sum(${all}, ${l})`;
       case "mayor": return `$.extreme(${all}, 1)`;
       case "menor": return `$.extreme(${all}, -1)`;
+      case "claves": return `$.keys(${all})`;
+      case "valores": return `$.values(${all})`;
       case "tramo": return `$.slice(${[this.stored(e.args[0], scope), ...args.slice(1)].join(", ")})`;
       case "posicion": return `$.position(${this.held(e.args[0], e.args[1], scope)}, ${args[1]})`;
       case "absoluto": return `Math.abs(${all})`;
@@ -506,10 +511,13 @@ class Compiler {
       case "escribir_archivo": return `$.writeFile(${all}, ${l})`;
       case "agregar_a_archivo": return `$.appendFile(${all}, ${l})`;
       case "copiar_archivo": return `$.copyFile(${all}, ${l})`;
+      case "mover_archivo": return `$.moveFile(${all}, ${l})`;
       case "borrar_archivo": return `$.removeFile(${all}, ${l})`;
       case "existe": return `$.exists(${all}, ${l})`;
+      case "es_carpeta": return `$.isFolder(${all}, ${l})`;
       case "listar_carpeta": return `$.listFolder(${all}, ${l})`;
       case "crear_carpeta": return `$.makeFolder(${all}, ${l})`;
+      case "borrar_carpeta": return `$.removeFolder(${all}, ${l})`;
       case "argumentos": return "$.args()";
       case "variable": return `$.env(${all})`;
       case "esperar": return `$.wait(${all}, ${l})`;

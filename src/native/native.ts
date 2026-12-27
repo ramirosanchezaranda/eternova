@@ -378,7 +378,11 @@ class NativeCompiler {
         const list = this.value(s.list, scope);
         const names = [s.name, ...(s.valueName ? [s.valueName] : [])].map(n => this.declare(inner, n));
         const pattern = names.length > 1 ? `(${names.join(", ")})` : names[0];
-        if (s.list.type === "texto") {
+        if (names.length > 1 && !isDict(s.list.type)) {
+          const [items, item] = s.list.type === "texto" ? ["s().chars()", "one(c)"] : ["iter()", "c.clone()"];
+          this.out.push(`{ let x = ${list};`);
+          this.loop(`for (i, c) in x.${items}.enumerate() { let ${names[0]} = i as i64; let ${names[1]} = ${item};`, s.body, inner);
+        } else if (s.list.type === "texto") {
           this.out.push(`{ let x = ${list};`);
           this.loop(`for c in x.s().chars() { let ${names[0]} = one(c);`, s.body, inner);
         } else {
@@ -662,13 +666,16 @@ class NativeCompiler {
       case "escribir_archivo": return this.attended(`write_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
       case "agregar_a_archivo": return this.attended(`append_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
       case "copiar_archivo": return this.attended(`copy_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
+      case "mover_archivo": return this.attended(`move_file(${this.held(first, second, scope)}, ${this.ref(second, scope)})`);
       case "borrar_archivo": return this.attended(`remove_file(${text()})`);
       case "existe": return `exists(${text()})`;
+      case "es_carpeta": return `is_folder(${text()})`;
       case "listar_carpeta": return this.attended(`list_folder(${text()})`);
       case "crear_carpeta": return this.attended(`make_folder(${text()})`);
+      case "borrar_carpeta": return this.attended(`remove_folder(${text()})`);
       case "argumentos": return "(Rc::new(std::env::args().skip(1).map(T::new).collect::<Vec<T>>()) as L<T>)";
       case "variable": return `std::env::var(${text()}.s()).ok().map(T::new)`;
-      case "esperar": return waiting(`std::thread::sleep(std::time::Duration::from_secs_f64(${this.value(first, scope)}.max(0.0)))`);
+      case "esperar": return waiting(`rest(${this.value(first, scope)})`);
       case "salir": return waiting(`({ let n = ${this.value(first, scope)}; discard(); flush(); std::process::exit(n as i32); })`);
       case "_desfase": return `zone(${this.value(first, scope)})`;
       case "_azar_entero": return "random_int()";
@@ -687,6 +694,8 @@ class NativeCompiler {
       case "suma": return `total(${text()}, ${l})`;
       case "mayor": return `extreme(${text()}, 1)`;
       case "menor": return `extreme(${text()}, -1)`;
+      case "claves": return `Rc::new(${text()}.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>())`;
+      case "valores": return `Rc::new(${text()}.iter().map(|(_, v)| v.clone()).collect::<Vec<_>>())`;
       case "tramo": return `${first.type === "texto" ? "slice_text" : "slice"}(${this.held(first, [second, third], scope)}, ${this.value(second, scope)}, ${this.value(third, scope)})`;
       case "posicion": {
         const [where, what] = [this.held(first, second, scope), this.ref(second, scope)];

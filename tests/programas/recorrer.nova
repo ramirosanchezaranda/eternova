@@ -1,0 +1,67 @@
+# "por cada i, x" cuenta desde 0, y ni cambiar i ni agregar a la lista cambia el recorrido.
+usar buscar_posición, claves, insertar, ordenar, valores de "listas"
+
+estructura Fila:
+  nombre: texto
+  notas: lista de entero
+
+fijo filas = [Fila(nombre: "Ana", notas: [7, 9]), Fila(nombre: "Leo", notas: []), Fila(nombre: "Ñandú", notas: [3])]
+por cada i, fila en filas:
+  si largo(fila.notas) == 0:
+    seguir
+  por cada j, nota en fila.notas:
+    mostrar "{i}.{j} {fila.nombre}: {nota}"
+  si i == 2:
+    cortar
+
+por cada i, letra en "añ🙂":
+  mostrar "{i}: {letra}"
+
+dato lista = [10, 20, 30]
+por cada i, x en lista:
+  agregar x + i a lista
+  cambiar lista[i] a 0
+mostrar lista
+
+dato acciones: lista de acción() devuelve entero = []
+por cada i, x en [5, 6, 7]:
+  agregar con nada: i * 10 + x a acciones
+mostrar acciones.convertir_en_números()
+
+acción convertir_en_números(xs: lista de acción() devuelve entero) devuelve lista de entero:
+  dato todas: lista de entero = []
+  por cada _, hacer en xs:
+    agregar hacer() a todas
+  devolver todas
+
+acción buscar(palabra: texto, letra: texto) devuelve opcional entero:
+  por cada i, x en palabra:
+    si x == letra:
+      devolver i
+  devolver nada
+
+mostrar buscar("eterNova", "N")
+mostrar buscar("eterNova", "z")
+por cada i, x en [1, 2, 3]:
+  dato i2 = i
+  mientras i2 > 0:
+    cambiar i2 a i2 - 1
+    si i2 == 1:
+      seguir
+    mostrar "{i} {x} {i2}"
+
+fijo d: diccionario de texto a entero = {"b": 2, "a": 1}
+mostrar claves(d)
+mostrar valores(d)
+por cada i, clave en claves(d).ordenar():
+  mostrar "{i} {clave} {d[clave] si falta 0}"
+por cada i, _ en [nada, 1]:
+  mostrar i
+mostrar insertar([1, 2], 0, 9)
+mostrar insertar(["a"], 1, "b")
+mostrar filas.buscar_posición(con f: f.nombre == "Leo")
+intentar:
+  por cada i, x en ["1", "x", "3"]:
+    mostrar "{i} {entero(x)}"
+si falla motivo:
+  mostrar motivo

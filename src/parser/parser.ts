@@ -590,7 +590,10 @@ class Parser {
       this.advance();
       if (!this.isWord("falta") && !this.isWord("falla")) {
         const condition = this.either();
-        if (!this.isElseWord()) fail("N201", 'falta "si no"', this.current().location, "se escribe: valor si condición si no otro_valor");
+        if (!this.isElseWord()) {
+          const meant = condition.kind === "Nothing" ? "si falta" : condition.kind === "Name" && ["error", "fallo"].includes(fold(condition.name)) ? "si falla" : undefined;
+          fail("N201", 'falta "si no"', this.current().location, `se escribe: valor ${meant ?? "si condición si no"} otro_valor`);
+        }
         if (!this.word("sino")) { this.advance(); this.advance(); }
         const otherwise = this.expression();
         return { kind: "Choose", condition, then: value, otherwise, location: join(value.location, otherwise.location) };
@@ -733,7 +736,7 @@ class Parser {
       const parts = token.parts!.map(part => typeof part === "string" ? part : { value: this.code(part, location.file), place: part.place ?? "texto" });
       return { kind: "Html", parts, location };
     }
-    if (this.isArrow()) fail("N201", "se esperaba un valor", location, foreign("=>"));
+    if (this.isArrow()) fail("N201", "se esperaba un valor", location, this.tokens[this.index + 1].value === ")" ? "una acción corta que no recibe nada se escribe: con nada: 1" : foreign("=>"));
     if (this.isPunct("(") || this.isPunct("[")) token.starts = true;
     if (this.punct("(")) {
       const inner = this.expression();
@@ -757,12 +760,12 @@ class Parser {
       return { kind: "Dict", entries, location: join(location, this.tokens[this.index - 1].location) };
     }
     if (this.word("nada")) return { kind: "Nothing", location };
-    // con a, b: a + b. "con n n > 1" también: es la misma, y le faltan los dos puntos.
+    // con a, b: a + b, y "con nada: 1" si no recibe ninguno. "con n n > 1" también: es la misma, y le faltan los dos puntos.
     const [first, second] = [this.tokens[this.index + 1], this.tokens[this.index + 2]];
     if (this.isWord("con") && first?.kind === "WORD" && [",", ":", first.value].includes(second?.value)) {
       this.advance();
       const params: { name: string; location: SourceLocation }[] = [];
-      do {
+      if (!(second.value === ":" && this.word("nada"))) do {
         const param = this.name("el nombre de lo que recibe");
         params.push({ name: param.value, location: param.location });
       } while (this.punct(","));

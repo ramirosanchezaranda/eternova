@@ -2,14 +2,14 @@
 
 **Meta:** que `npm run progreso` dé 100% y se cumplan las cuatro condiciones de la [especificación](../especificacion.md#qué-significa-completo).
 
-**Hoy:** 85%, 121 de 141. El porcentaje cuenta ejemplos y programas, no esfuerzo.
+**Hoy:** 94%, 133 de 141. El porcentaje cuenta ejemplos y programas, no esfuerzo.
 
 | Plan | Qué deja | Tareas | Estado |
 |---|---|---|---|
 | [0.9 Cerrar lo adelantado](2026-12-22-0.9-cerrar-lo-adelantado.md) | Todo lo que ya anda, endurecido, probado en Windows y explicado en el manual | 9 | Hecha, menos la tarea 1: necesita tu PC con Windows |
 | [0.10 Web](2026-12-22-0.10-web.md) | API en JSON, archivos, subir fotos, un front en otra dirección, y la guía para publicar | 10 | Hecha, menos los pasos 2 y 3 de la tarea 10: necesitan un servidor y un dominio |
-| [0.11 Herramientas](2026-12-22-0.11-herramientas.md) | Pruebas, formato, avisos, VS Code, página para probarlo, instalación | 12 | **Próxima: tarea 1** |
-| [1.0 Lanzamiento](2026-12-22-1.0-lanzamiento.md) | Seis programas de verdad, documentación final, npm | 9 | Pendiente |
+| [0.11 Herramientas](2026-12-22-0.11-herramientas.md) | Pruebas, formato, avisos, VS Code, página para probarlo, instalación | 12 | Hecha, menos probar la extensión en tu PC (tarea 9, paso 4) |
+| [1.0 Lanzamiento](2026-12-22-1.0-lanzamiento.md) | Seis programas de verdad, documentación final, npm | 9 | **Próxima: tarea 1** |
 
 Van en este orden. Cada plan termina en una versión que se puede usar. Quien termina una tarea actualiza esta tabla y el porcentaje.
 

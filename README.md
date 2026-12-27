@@ -70,9 +70,9 @@ eternova compilar principal.nova   # crea un ejecutable (necesita Rust)
 
 ## Estado
 
-Versión 0.10. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
+Versión 0.11. Ejecuta con JavaScript y, con Rust instalado, crea ejecutables nativos.
 
-- **Listo:** los tipos, la biblioteca, los datos guardados, las páginas HTML y la web completa. Todo está en el [manual](docs/manual.md).
-- **Falta:** la extensión para el editor, la página para probarlo sin instalar y seis programas de ejemplo. Ver el [plan](docs/plans/README.md).
+- **Listo:** todo el lenguaje, la biblioteca, la web y las herramientas. Está en el [manual](docs/manual.md).
+- **Falta:** seis programas de verdad como ejemplo, y publicarlo. Ver el [plan](docs/plans/README.md).
 
 Es un proyecto experimental, probado en Linux. En Windows todavía no se probó.

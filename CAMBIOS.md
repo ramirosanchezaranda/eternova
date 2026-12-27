@@ -2,6 +2,20 @@
 
 Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
+## 0.11.0 · 27 de diciembre de 2026
+
+Las herramientas. Probada en Linux; en Windows, todavía no.
+
+- **`eternova` es un comando.** `eternova principal.nova` ejecuta, y `eternova --ayuda` muestra el resto. Se instala con `npm install -g eternova` cuando el paquete esté publicado; mientras tanto, desde la carpeta del proyecto, con `npm install` y `npm link`.
+- **Pruebas adentro del programa:** `prueba "suma bien":` con `comprobar`. Se ejecutan con `eternova probar`, sin tocar ningún archivo ni la red. `visitar` prueba una web sin abrirla.
+- **`eternova formatear`** deja el código parejo.
+- **`eternova revisar`** también avisa lo que anda pero parece un descuido: algo que no se usa, código que nunca se ejecuta, un dato que puede ser fijo.
+- **`eternova nuevo tienda`** arma una carpeta para empezar. Con `--web`, una web.
+- **Extensión para VS Code:** colores, errores mientras escribís, arreglos con un toque, formato al guardar, completar y un botón para ejecutar.
+- **Una página para probarlo sin instalar nada,** con las correcciones escritas en rojo debajo de cada línea. Se arma con `npm run sitio`.
+
+**Lo que cambia en un programa que ya tenías:** nada. `prueba` y `comprobar` son palabras del lenguaje solo en su lugar.
+
 ## 0.10.0 · 23 de diciembre de 2026
 
 La web completa. Probada en Linux; en Windows, todavía no.

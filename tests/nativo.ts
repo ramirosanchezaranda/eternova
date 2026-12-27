@@ -39,6 +39,7 @@ for (const { line, files, tool, ...example } of examples(read(here("../docs/manu
 for (const [code, { wrong, right }] of Object.entries(EXPLANATIONS)) {
   cases.push({ name: `${code} mal`, source: wrong, answers: [] }, { name: `${code} bien`, source: right, answers: [] });
 }
+for (const env of ["# nota\r\nexport CLAVE = 'a b' # c\n", "OTRA=1", Uint8Array.of(0xFF, 0xFE, 65), "\uFEFFCLAVE=ñ#1 #2"]) cases.push({ name: ".env", source: 'usar variable de "sistema"\nmostrar variable("CLAVE") si falta "no está"', answers: [], disk: { ".env": env } });
 for (const [use, call] of libraryErrors) cases.push({ name: `biblioteca: ${call}`, source: `usar ${use}\nmostrar ${call}`, answers: [] });
 if (process.argv[2]) (JSON.parse(readFileSync(process.argv[2], "utf8")) as Omit<Case, "name">[]).forEach((c, i) => cases.push({ ...c, name: `lista ${i}` }));
 
@@ -318,6 +319,13 @@ await compareServer({ ...fromDisk("../examples/tareas/principal.nova"), disk: Ob
   upload("POST /tareas", { titulo: " Pagar la luz ", vence: "2020-01-31", adjunto: "<factura ñ.pdf>miau" }), form("/tareas", "titulo=%3Cb%3Eya%3C%2Fb%3E"), form("/tareas", "titulo=++&vence=hoy"), { route: "GET /" }, { route: "GET /tareas/1/adjunto" }, { route: "GET /tareas/2/adjunto" },
   form("/tareas/1/estado", "estado=en_curso"), { route: "GET /" }, form("/tareas/1/estado", "estado=hecha"), form("/tareas/1/estado", "estado=x"), form("/tareas/9/estado", "estado=hecha"), form("/tareas/uno/borrar", ""), { route: "GET /" },
   form("/tareas/1/borrar", ""), { route: "GET /tareas/1/adjunto" }, { route: "GET /" }, form("/salir", "")
+]);
+
+const token = { Authorization: "Bearer una clave con veinte letras" };
+const change = (route: string, body: string, headers: Record<string, string> = { ...token, "Content-Type": "application/json" }): Step => ({ route, headers, body: Buffer.from(body) });
+await compareServer({ ...fromDisk("../examples/api/principal.nova"), disk: { ".env": "CLAVE_API='una clave con veinte letras'\n" } }, [
+  { route: "GET /productos" }, change("POST /productos", '{"nombre":" Máte \\"grande\\" ","precio":150050}'), change("POST /productos", '{"nombre":"Té","precio":1,"stock":3}'), change("POST /productos", '{"nombre":"Té"}'), change("POST /productos", '{"nombre":""'), change("POST /productos", '{"nombre":"a","precio":-1}'), change("POST /productos", '{"nombre":"a","precio":1}', {}),
+  { route: "GET /productos?buscar=MATE" }, { route: "GET /productos/2" }, { route: "GET /productos/x" }, change("PATCH /productos/2", '{"precio":900,"nombre":null}'), change("PATCH /productos/2", '{"precio":"caro"}'), change("PATCH /productos/9", "{}"), change("DELETE /productos/1", ""), change("DELETE /productos/1", ""), { route: "GET /productos", headers: { Origin: "http://localhost:5173" } }
 ]);
 
 await compareServer(fromDisk("./programas/web/permitir.nova"), ["http://localhost:5173", "https://mi-front.com", "http://localhost:5174", "null", undefined].flatMap(origin => {

@@ -1,0 +1,93 @@
+# Los productos: qué se acepta, y qué se puede hacer con ellos.
+usar filtrar, valores de "listas"
+usar sin_tildes de "textos"
+
+# El precio va en centavos: 150050 es $1.500,50. Así no hay nada que redondear, ni acá ni en el front.
+estructura Producto:
+  id: entero
+  nombre: texto
+  precio: entero
+  stock: entero
+
+# Lo que manda quien crea uno, y lo que manda quien lo cambia: de un cambio llega solo lo que cambia.
+estructura Nuevo:
+  nombre: texto
+  precio: entero
+  stock: entero = 0
+
+estructura Cambios:
+  nombre: opcional texto = nada
+  precio: opcional entero = nada
+  stock: opcional entero = nada
+
+estructura Catálogo:
+  próximo: entero = 1
+  productos: diccionario de entero a Producto = {}
+
+dato catálogo: Catálogo = Catálogo() guardado en "productos.json"
+
+acción buscar_productos(texto_buscado: texto) devuelve lista de Producto:
+  fijo buscado = _para_buscar(texto_buscado)
+  devolver valores(catálogo.productos).filtrar(con p: contiene(_para_buscar(p.nombre), buscado))
+
+acción producto(id: texto) devuelve opcional Producto:
+  devolver catálogo.productos[entero(id) si falla 0]
+
+acción crear(nuevo: Nuevo) devuelve Producto o falla:
+  fijo p = _revisar(Producto(id: catálogo.próximo, nombre: nuevo.nombre, precio: nuevo.precio, stock: nuevo.stock))
+  cambiar catálogo.próximo a p.id + 1
+  cambiar catálogo.productos[p.id] a p
+  devolver p
+
+acción cambiar_producto(p: Producto, cambios: Cambios) devuelve Producto o falla:
+  fijo cambiado = _revisar(Producto(
+    id: p.id,
+    nombre: cambios.nombre si falta p.nombre,
+    precio: cambios.precio si falta p.precio,
+    stock: cambios.stock si falta p.stock,
+  ))
+  cambiar catálogo.productos[p.id] a cambiado
+  devolver cambiado
+
+acción borrar_producto(p: Producto):
+  quitar catálogo.productos[p.id]
+
+# Nadie guarda un producto sin pasar por acá.
+acción _revisar(p: Producto) devuelve Producto o falla:
+  dato revisado = p
+  cambiar revisado.nombre a recortar(p.nombre)
+  si revisado.nombre == "":
+    fallar "nombre no puede estar vacío"
+  si largo(revisado.nombre) > 100:
+    fallar "nombre no puede tener más de 100 letras"
+  si p.precio < 0:
+    fallar "precio no puede ser negativo"
+  si p.stock < 0:
+    fallar "stock no puede ser negativo"
+  devolver revisado
+
+acción _para_buscar(t: texto) devuelve texto:
+  devolver sin_tildes(minúsculas(recortar(t)))
+
+# ---------- pruebas ----------
+
+prueba "crear, cambiar una parte y borrar":
+  fijo café = crear(Nuevo(nombre: " Café ", precio: 450000))
+  comprobar café == Producto(id: 1, nombre: "Café", precio: 450000, stock: 0)
+  comprobar cambiar_producto(café, Cambios(stock: 8)) == Producto(id: 1, nombre: "Café", precio: 450000, stock: 8)
+  borrar_producto(café)
+  comprobar buscar_productos("") == []
+  comprobar crear(Nuevo(nombre: "Té", precio: 1)).id == 2
+
+prueba "lo que está mal no se guarda":
+  fijo té = crear(Nuevo(nombre: "Té", precio: 1))
+  comprobar falla crear(Nuevo(nombre: "  ", precio: 1))
+  comprobar falla crear(Nuevo(nombre: "Pan", precio: -1))
+  comprobar falla cambiar_producto(té, Cambios(stock: -1))
+  comprobar buscar_productos("") == [té]
+
+prueba "se busca sin tildes ni mayúsculas":
+  crear(Nuevo(nombre: "Café", precio: 1))
+  crear(Nuevo(nombre: "Té", precio: 1))
+  comprobar largo(buscar_productos(" CAFE")) == 1
+  comprobar largo(buscar_productos("e")) == 2

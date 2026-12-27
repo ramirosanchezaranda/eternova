@@ -1,0 +1,119 @@
+# Una API de productos en JSON, para usar desde un front. Necesita una clave en la variable CLAVE_API: ver LEEME.md.
+programa "API de productos"
+
+usar a_json, de_json de "json"
+usar pantalla, visitar de "pruebas"
+usar código_secreto, huella de "seguridad"
+usar salir, variable de "sistema"
+usar Pedido, Respuesta, json, responder de "web"
+usar Cambios, Nuevo, Producto, borrar_producto, buscar_productos, cambiar_producto, crear, producto de "productos.nova"
+
+fijo clave = variable("CLAVE_API") si falta ""
+
+# Sin una clave de verdad no arranca. Es mejor que quedar abierta a cualquiera sin que nadie se entere.
+si no clave_sirve(clave):
+  mostrar texto:
+    Falta la clave de la API, o tiene menos de 20 letras.
+    Guardá este renglón en un archivo que se llame .env, en esta carpeta:
+
+    CLAVE_API={código_secreto()}
+  salir(1)
+
+acción clave_sirve(clave: texto) devuelve booleano:
+  devolver largo(clave) >= 20
+
+# El front mientras lo programás con Vite. El publicado se agrega igual, con su dirección completa.
+permitir "http://localhost:5173"
+
+# Leer puede cualquiera. Para cambiar algo hay que mandar la clave.
+
+atender "GET /productos" con pedido:
+  devolver json(a_json(buscar_productos(pedido.consulta["buscar"] si falta "")))
+
+atender "GET /productos/{id}":
+  fijo p = producto(id)
+  devolver json(a_json(p)) si hay p si no no_está(id)
+
+atender "POST /productos" con pedido:
+  si no autorizado(pedido):
+    devolver sin_permiso()
+  intentar:
+    fijo nuevo = de_json(pedido.cuerpo) como Nuevo
+    devolver json(a_json(crear(nuevo)), 201)
+  si falla motivo:
+    devolver problema(400, motivo)
+
+atender "PATCH /productos/{id}" con pedido:
+  si no autorizado(pedido):
+    devolver sin_permiso()
+  fijo p = producto(id)
+  si no hay p:
+    devolver no_está(id)
+  intentar:
+    fijo cambios = de_json(pedido.cuerpo) como Cambios
+    devolver json(a_json(cambiar_producto(p, cambios)))
+  si falla motivo:
+    devolver problema(400, motivo)
+
+atender "DELETE /productos/{id}" con pedido:
+  si no autorizado(pedido):
+    devolver sin_permiso()
+  fijo p = producto(id)
+  si no hay p:
+    devolver no_está(id)
+  borrar_producto(p)
+  devolver responder(204, html "")
+
+# Compara las huellas y no las claves: comparar letra por letra tarda distinto según cuántas acierte quien prueba.
+acción autorizado(pedido: Pedido) devuelve booleano:
+  devolver huella(pedido.cabeceras["authorization"] si falta "") == huella("Bearer {clave}")
+
+# Todos los errores tienen la misma forma: así el front los muestra siempre igual.
+acción problema(estado: entero, motivo: texto) devuelve Respuesta:
+  devolver json(a_json({"error": motivo}), estado)
+
+acción no_está(id: texto) devuelve Respuesta:
+  devolver problema(404, "No hay un producto {id}")
+
+acción sin_permiso() devuelve Respuesta:
+  devolver problema(401, "Falta la clave, o no es esa")
+
+escuchar 3000
+
+# ---------- pruebas ----------
+
+# Hace el pedido con la clave, y devuelve el estado y lo que contestó.
+acción _mandar(ruta: texto, cuerpo: texto = "", código: texto = "la clave de las pruebas") devuelve texto:
+  fijo r = visitar(ruta, {}, {}, {"Authorization": "Bearer {código}"}, cuerpo)
+  devolver "{r.estado} {r.cuerpo}"
+
+acción _error(estado: entero, motivo: texto) devuelve texto:
+  devolver "{estado} {a_json({"error": motivo})}"
+
+prueba "sin clave, o con una corta, no arranca":
+  comprobar contiene(pantalla(), "Falta la clave de la API")
+  comprobar no clave_sirve("corta")
+
+prueba "crear, leer, cambiar y borrar" con entorno {"CLAVE_API": "la clave de las pruebas"}:
+  dato mate = Producto(id: 1, nombre: "Mate", precio: 1200000, stock: 0)
+  comprobar _mandar("POST /productos", a_json(Nuevo(nombre: "Mate", precio: 1200000))) == "201 {a_json(mate)}"
+  comprobar _mandar("GET /productos/1") == "200 {a_json(mate)}"
+  cambiar mate.precio a 900
+  comprobar _mandar("PATCH /productos/1", a_json({"precio": 900})) == "200 {a_json(mate)}"
+  comprobar _mandar("GET /productos?buscar=MÁT") == "200 {a_json([mate])}"
+  comprobar _mandar("DELETE /productos/1") == "204 "
+  comprobar _mandar("GET /productos/1") == _error(404, "No hay un producto 1")
+
+prueba "lo que está mal se explica" con entorno {"CLAVE_API": "la clave de las pruebas"}:
+  comprobar _mandar("POST /productos", a_json({"nombre": "Mate"})) == _error(400, "falta \"precio\"")
+  comprobar _mandar("POST /productos", "\{\"nombre\": \"Mate\", \"precio\": \"caro\"}") == _error(400, "precio tiene que ser un entero")
+  comprobar empieza_con(_mandar("POST /productos", "\{\"nombre\": "), "400 ")
+  comprobar _mandar("POST /productos", a_json(Nuevo(nombre: " ", precio: 1))) == _error(400, "nombre no puede estar vacío")
+  comprobar _mandar("PATCH /productos/uno", "\{}") == _error(404, "No hay un producto uno")
+
+prueba "sin la clave no se cambia nada" con entorno {"CLAVE_API": "la clave de las pruebas"}:
+  _mandar("POST /productos", a_json(Nuevo(nombre: "Mate", precio: 1)))
+  por cada ruta en ["POST /productos", "PATCH /productos/1", "DELETE /productos/1", "DELETE /productos/99"]:
+    comprobar visitar(ruta, {}, {}, {}, a_json({"precio": 2})).estado == 401
+    comprobar _mandar(ruta, a_json({"precio": 2}), "otra") == _error(401, "Falta la clave, o no es esa")
+  comprobar contiene(_mandar("GET /productos/1", "", ""), "\"precio\":1,")

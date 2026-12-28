@@ -829,6 +829,79 @@ si hay turno y largo(turno) > 2:
   pasar()
 ```
 
+### 1.11 Forma natural
+
+✓ Hecho
+
+Cada instrucción se puede escribir como una frase: `creemos un dato total que empieza en 0` es `dato total = 0`. Es la forma principal, la del manual y la de los ejemplos. La corta sigue andando, y se pueden mezclar.
+
+- **Dicen lo mismo.** Cada frase se pasa a la forma corta antes de analizar el programa, así que los errores, la velocidad y los dos motores son los mismos. La [tabla del manual](manual.md#la-forma-corta) tiene todas.
+- **Las frases son fijas.** Se puede elegir el verbo: `creemos`, `armemos`, `crear` y `armar` son lo mismo, y `función` es `acción`. Lo demás va como está.
+- **Lo que vale, vale siempre.** `que vale 21` no cambia, y `que empieza en 21` puede cambiar. `y no cambia`, al final, es opcional.
+- **Los verbos siguen libres como nombres.** `sumar(2, 3)` llama a una acción propia, y `leer = 1` es el error de siempre.
+- **Lo que usa una frase de la biblioteca se trae solo:** `ordenemos`, `una lista ... con cada`, y las de archivos. Si el programa tiene otra acción con ese nombre, la frase lo avisa (N204).
+- **Una frase que no existe** dice cuál se parece (N201), y las ayudas contestan en la forma en que está escrito el programa.
+- `está vacía`, `está vacío`, `no está vacía` y `no es igual a` valen en las dos formas.
+- `eternova formatear --natural` y `--corto` pasan un programa de una forma a la otra. Si algo fuera a cambiar, no lo toca.
+
+```nova
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (entero)
+  un stock (entero) que empieza en 0
+
+creemos una lista de Producto llamada productos
+
+armemos una función etiqueta que recibe un producto (Producto) y devuelve un texto:
+  devolver "{producto.nombre}: ${producto.precio}"
+
+agreguemos Producto(nombre: "Pan", precio: 900) a productos
+agreguemos Producto(nombre: "Queso", precio: 4000, stock: 3) a productos
+
+creemos un dato total que empieza en 0
+para cada producto de productos:
+  sumemos producto.precio a total
+si total es mayor que 1000 y productos no está vacía:
+  mostremos "Son ${total}"
+
+ordenemos productos por precio, de mayor a menor
+mostremos etiqueta(productos[0])
+
+armemos una lista sin_stock con cada p de productos que cumpla: p.stock == 0
+armemos una lista nombres con p.nombre por cada p de sin_stock
+mostremos nombres
+```
+
+```salida
+Son $4900
+Queso: $4000
+["Pan"]
+```
+
+```nova
+intentemos:
+  borremos el archivo "no_existe.txt"
+si falla por un motivo:
+  mostremos "No se pudo"
+repitamos 2 veces:
+  mostremos "Hola"
+```
+
+```salida
+No se pudo
+Hola
+Hola
+```
+
+```nova error N201
+hagamos una lista de textos llamada nombres
+```
+
+```nova error N304
+creemos un dato iva que vale 21 y no cambia
+sumemos 1 a iva
+```
+
 ---
 
 ## 2. Tipos completos

@@ -43,7 +43,7 @@ eternova gastos.nova
 Mis gastos
 ```
 
-Ya hiciste un programa. `mostrar` es una **instrucción**: escribe algo en la pantalla. Lo que va entre comillas es un **texto**, y sale tal cual.
+Ya hiciste un programa. `mostremos` es una **instrucción**: escribe algo en la pantalla. Lo que va entre comillas es un **texto**, y sale tal cual.
 
 Desde acá siempre es igual: cambiás el archivo, lo guardás y lo ejecutás de nuevo. En la terminal, la flecha ↑ trae la última orden, así no hay que escribirla otra vez.
 
@@ -52,14 +52,14 @@ Desde acá siempre es igual: cambiás el archivo, lo guardás y lo ejecutás de 
 Todos los que programan se equivocan muchas veces por día. Hacelo a propósito: sacá la comilla del final y ejecutalo.
 
 ```nova error N102
-mostrar "Mis gastos
+mostremos "Mis gastos
 ```
 
 ```terminal
-Error N102 en gastos.nova, línea 1, columna 9
+Error N102 en gastos.nova, línea 1, columna 11
 
-  1 | mostrar "Mis gastos
-    |         ^^^^^^^^^^^
+  1 | mostremos "Mis gastos
+    |           ^^^^^^^^^^^
 
 Problema: texto sin comillas de cierre
 Solución: cerralo con " en la misma línea; para varias líneas está el bloque "texto:"
@@ -85,13 +85,13 @@ Mis gastos
 Anotado: pan
 ```
 
-- `preguntar` muestra una pregunta y espera a que escribas la respuesta.
-- `fijo nombre = ...` guarda esa respuesta y le pone un nombre, para usarla después. Es como una etiqueta en una caja.
+- `preguntemos` muestra una pregunta y espera a que escribas la respuesta.
+- `y guardemos la respuesta en nombre` la guarda y le pone un nombre, para usarla después. Es como una etiqueta en una caja.
 - Adentro de un texto, lo que está entre llaves se cambia por lo que hay en esa caja. Por eso dice "pan" y no "nombre".
 
 ## 4. Hacer cuentas
 
-Falta saber cuánto. `preguntar_entero` hace lo mismo que `preguntar`, pero solo acepta números. Un **entero** es un número sin coma: 3, 1500, -20.
+Falta saber cuánto. Con `como entero` al final, la pregunta solo acepta números. Un **entero** es un número sin coma: 3, 1500, -20.
 
 ```nova respuestas: pan | mil quinientos | 1500
 mostremos "Mis gastos"
@@ -113,9 +113,11 @@ Anotado: pan, $1500
 Si es todos los días, son $10500 por semana
 ```
 
+`creemos un dato` hace una caja nueva, y `que vale` dice qué va adentro.
+
 Se suma con `+`, se resta con `-`, se multiplica con `*` y se divide con `/`.
 
-No hizo falta pensar qué pasa si alguien escribe "mil quinientos": `preguntar_entero` insiste hasta que la respuesta sirva.
+No hizo falta pensar qué pasa si alguien escribe "mil quinientos": la pregunta insiste hasta que la respuesta sirva.
 
 ## 5. Decidir
 
@@ -127,7 +129,7 @@ mostremos "Mis gastos"
 preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
 preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
 
-si pesos > 50000:
+si pesos es mayor que 50000:
   mostremos "¡Epa! ${pesos} en {nombre} es mucho."
 si no:
   mostremos "Anotado: {nombre}, ${pesos}"
@@ -140,13 +142,13 @@ Mis gastos
 ¡Epa! $90000 en zapatillas es mucho.
 ```
 
-`>` es "mayor que". También están `<` (menor), `==` (igual) y `!=` (distinto).
+También están `es menor que`, `es igual a` y `es distinto de`. Si preferís los signos, valen igual: `>`, `<`, `==` y `!=`.
 
 Las líneas de adentro empiezan con **dos espacios**, y así se sabe cuáles dependen de ese `si`. La línea de arriba termina con dos puntos. Es la única puntuación que hay que cuidar.
 
 ## 6. Repetir
 
-Uno gasta más de una vez por día. `mientras` repite lo que tiene adentro. Con `verdadero` repite siempre, hasta que `cortar` lo termina:
+Uno gasta más de una vez por día. `mientras` repite lo que tiene adentro. Con `verdadero` repite siempre, hasta que `cortemos` lo termina:
 
 ```nova respuestas: pan | 1500 | leche | 2200 | ↵
 mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
@@ -154,7 +156,7 @@ mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 creemos un dato total que empieza en 0
 mientras verdadero:
   preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
-  si nombre == "":
+  si nombre está vacío:
     cortemos
   preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
   sumemos pesos a total
@@ -175,9 +177,9 @@ Van $3700
 En total: $3700
 ```
 
-Hay dos clases de cajas. Lo que se guarda con `fijo` no cambia más. Lo que se guarda con `dato` se puede cambiar, y para eso está `cambiar`: "cambiar total a total más pesos".
+Hay dos clases de cajas. Lo que **vale** algo no cambia más. Lo que **empieza en** algo se puede cambiar después: `sumemos pesos a total` le suma, y `cambiemos total a 0` lo vuelve a cero.
 
-`""` es un texto vacío, lo que queda cuando alguien aprieta Enter sin escribir nada.
+Una respuesta **está vacía** cuando alguien aprieta Enter sin escribir nada.
 
 ## 7. Guardar una lista
 
@@ -193,7 +195,7 @@ creemos una lista de Gasto llamada gastos
 mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 mientras verdadero:
   preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
-  si nombre == "":
+  si nombre está vacío:
     cortemos
   preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
   agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
@@ -218,8 +220,8 @@ En total: $3700
 ```
 
 - Una **estructura** es un formulario: dice qué datos tiene un gasto. `Gasto(nombre: "pan", pesos: 1500)` es un formulario completo.
-- Una **lista** guarda muchas cosas en orden. `[]` es una lista vacía, y `agregar ... a` pone algo al final.
-- `por cada gasto en gastos` recorre la lista: hace lo de adentro una vez con cada uno. `gasto.pesos` son los pesos del que toca.
+- Una **lista** guarda muchas cosas en orden. Recién creada está vacía, y `agreguemos ... a` pone algo al final.
+- `para cada gasto de gastos` recorre la lista: hace lo de adentro una vez con cada uno. `gasto.pesos` son los pesos del que toca.
 
 ## 8. Que no se olvide
 
@@ -235,7 +237,7 @@ creemos una lista de Gasto llamada gastos, guardada en "gastos.json"
 mostremos "Mis gastos. Para terminar, apretá Enter sin escribir nada."
 mientras verdadero:
   preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
-  si nombre == "":
+  si nombre está vacío:
     cortemos
   preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
   agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
@@ -271,7 +273,7 @@ La próxima vez, el programa lo lee y sigue desde ahí. Para empezar de cero, bo
 
 ## 9. Ponerles nombre a las partes
 
-El programa ya es largo, y cuesta ver qué hace. Una **acción** es un grupo de instrucciones con un nombre. Se escribe una vez y se usa las veces que haga falta:
+El programa ya es largo, y cuesta ver qué hace. Una **función**, que también se llama **acción**, es un grupo de instrucciones con un nombre. Se escribe una vez y se usa las veces que haga falta:
 
 ```nova respuestas: leche | 2200 | ↵
 armemos una estructura Gasto que tiene:
@@ -280,16 +282,16 @@ armemos una estructura Gasto que tiene:
 
 creemos una lista de Gasto llamada gastos, guardada en "gastos.json"
 
-armemos una función sumar que recibe unos varios (lista de Gasto) y devuelve un entero:
+armemos una función sumar que recibe unas compras (lista de Gasto) y devuelve un entero:
   creemos un dato total que empieza en 0
-  para cada gasto de varios:
+  para cada gasto de compras:
     sumemos gasto.pesos a total
   devolver total
 
 armemos una función anotar:
   mientras verdadero:
     preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
-    si nombre == "":
+    si nombre está vacío:
       devolver
     preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
     agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
@@ -316,9 +318,9 @@ En total: $3700
 
 El final se lee como un resumen: anotar y mostrar todo.
 
-- Lo que está adentro de una acción se ejecuta recién cuando se la llama por su nombre, con paréntesis: `anotar()`.
-- `sumar` necesita saber qué gastos sumar: los recibe entre paréntesis. Lo que recibe una acción se llama **parámetro**.
-- `devolver` termina la acción. Si lleva algo al lado, ese es el resultado: por eso `sumar(gastos)` se puede usar como un número.
+- Lo que está adentro de una función se ejecuta recién cuando se la llama por su nombre, con paréntesis: `anotar()`.
+- `sumar` necesita saber qué gastos sumar: los recibe entre paréntesis. Lo que recibe una función se llama **parámetro**.
+- `devolver` termina la función. Si lleva algo al lado, ese es el resultado: por eso `sumar(gastos)` se puede usar como un número.
 
 ## 10. Comprobar que anda
 
@@ -331,16 +333,16 @@ armemos una estructura Gasto que tiene:
 
 creemos una lista de Gasto llamada gastos, guardada en "gastos.json"
 
-armemos una función sumar que recibe unos varios (lista de Gasto) y devuelve un entero:
+armemos una función sumar que recibe unas compras (lista de Gasto) y devuelve un entero:
   creemos un dato total que empieza en 0
-  para cada gasto de varios:
+  para cada gasto de compras:
     sumemos gasto.pesos a total
   devolver total
 
 armemos una función anotar:
   mientras verdadero:
     preguntemos "¿En qué gastaste?" y guardemos la respuesta en nombre
-    si nombre == "":
+    si nombre está vacío:
       devolver
     preguntemos "¿Cuántos pesos?" y guardemos la respuesta en pesos como entero
     agreguemos Gasto(nombre: nombre, pesos: pesos) a gastos
@@ -376,7 +378,7 @@ gastos.nova
 2 pruebas: 2 bien
 ```
 
-Cada prueba trabaja con archivos de mentira, así que tus gastos de verdad no se tocan. Probá cambiar el `+` de `sumar` por un `-` y ejecutalas de nuevo: van a decir qué esperaban y qué dio.
+Cada prueba trabaja con archivos de mentira, así que tus gastos de verdad no se tocan. Probá cambiar `sumemos gasto.pesos a total` por `restemos gasto.pesos de total` y ejecutalas de nuevo: van a decir qué esperaban y qué dio.
 
 ## 11. Dárselo a alguien
 

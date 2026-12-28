@@ -35,7 +35,7 @@ curl http://localhost:3000/productos -H "Authorization: Bearer <la clave>" -d '{
 
 ## Qué mirar
 
-- **Qué front puede usarla** lo dice `permitir`, en `principal.nova`. Está el de Vite, `http://localhost:5173`. Cuando lo publiques, agregá otro con su dirección.
+- **Qué front puede usarla** lo dice `permitamos`, en `principal.nova`. Está el de Vite, `http://localhost:5173`. Cuando lo publiques, agregá otro con su dirección.
 - **Lo que llega se comprueba solo.** `de_json(...) como Nuevo` falla si falta un campo o es de otro tipo, y el motivo dice cuál.
 - **Un cambio parcial es una estructura con todo opcional:** `Cambios`. Lo que no llega queda en `nada`, y se deja como estaba.
 - **La clave no va en el front.** Quien abra la página la puede leer. Que la escriba la persona, o que ese pedido lo haga un servidor.

@@ -1,6 +1,6 @@
 # Manual de eterNova
 
-Versión 1.0. Para aprender el lenguaje desde cero y para consultarlo después.
+Versión 1.1. Para aprender el lenguaje desde cero y para consultarlo después.
 
 **Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Pruebas](#19-pruebas) · [20. Guardar datos](#20-guardar-datos) · [21. Fechas, azar y sistema](#21-fechas-azar-y-sistema) · [22. Internet](#22-internet) · [23. Páginas HTML](#23-páginas-html) · [24. Servidor web](#24-servidor-web) · [25. Biblioteca](#25-biblioteca) · [26. Errores](#26-errores) · [27. Herramientas](#27-herramientas) · [28. Crear un ejecutable](#28-crear-un-ejecutable) · [29. Usarlo desde JavaScript](#29-usarlo-desde-javascript) · [30. Consulta rápida](#30-consulta-rápida) · [31. Lo que eterNova no hace](#31-lo-que-eternova-no-hace)
 
@@ -31,17 +31,19 @@ Hola, mundo
 
 Tres reglas para todo lo que sigue:
 
-- Va una instrucción por línea, sin punto final ni punto y coma.
+- Va una frase por línea, sin punto final ni punto y coma.
 - Los bloques se marcan con `:` y dos espacios de indentación.
 - Las tildes son opcionales en las palabras del lenguaje (`accion` vale), pero no en los nombres que elegís vos.
 
 La primera línea puede ser `programa "Nombre"`. Es opcional y no cambia nada.
 
+Las frases son siempre las mismas: "mostremos" anda, y "imprimamos" no. Si escribís una que no existe, el error te dice cuál es. Y cada una tiene una forma corta, para quien prefiere escribir menos: [están todas acá](#la-forma-corta).
+
 Para no arrancar de cero, `eternova nuevo tienda` crea una carpeta con un programa que ya anda ([Herramientas](#27-herramientas)).
 
 ## 2. Datos
 
-Un programa guarda valores y les pone un nombre. `dato` crea algo que puede cambiar, y `fijo`, algo que no.
+Un programa guarda valores y les pone un nombre. Lo que **empieza en** algo puede cambiar después. Lo que **vale** algo, vale siempre lo mismo.
 
 ```nova
 creemos un dato edad que empieza en 25
@@ -57,14 +59,16 @@ mostremos mínima
 18
 ```
 
-Para modificar siempre se escribe `cambiar`. Así, un nombre mal escrito da error en vez de crear otro dato sin avisar.
+El "y no cambia" del final es opcional: sirve para que se note. `creemos` y `armemos` son lo mismo, y también se puede escribir `crear` o `armar`.
+
+Para modificar un dato se escribe `cambiemos edad a 30`. Si es una cuenta, `sumemos 1 a edad` y `restemos 1 de edad`. Así, un nombre mal escrito da error en vez de crear otro dato sin avisar.
 
 ```nova error N304
 creemos un dato mínima que vale 18 y no cambia
 cambiemos mínima a 21
 ```
 
-Usá `fijo` por defecto y pasá a `dato` solo cuando tenga que cambiar.
+Usá "que vale" por defecto, y "que empieza en" solo cuando tenga que cambiar.
 
 Un dato creado dentro de un bloque existe solo en ese bloque.
 
@@ -148,7 +152,7 @@ mostremos 10 % 4
 2
 ```
 
-Lo que se usa menos seguido está en la [biblioteca](#25-biblioteca), y se trae con `usar` al principio del archivo:
+Lo que se usa menos seguido está en la [biblioteca](#25-biblioteca), y se trae con `traigamos` al principio del archivo:
 
 ```nova
 traigamos máximo, raíz, potencia y piso de "números"
@@ -414,7 +418,7 @@ pera
 uva
 ```
 
-También recorre un texto, letra por letra: `por cada letra en "hola":`.
+También recorre un texto, letra por letra: `para cada letra de "hola":`.
 
 Con dos nombres, el primero es la posición, que empieza en 0:
 
@@ -462,7 +466,7 @@ mostremos "¡Ya!"
 ¡Ya!
 ```
 
-`cortar` termina el bucle. `seguir` saltea lo que falta de esta vuelta y pasa a la siguiente:
+`cortemos` termina el bucle. `sigamos` saltea lo que falta de esta vuelta y pasa a la siguiente:
 
 ```nova
 para cada número de [4, 0, 7, 99, 5]:
@@ -478,7 +482,7 @@ para cada número de [4, 0, 7, 99, 5]:
 7
 ```
 
-Si hay un bucle adentro de otro, valen para el de más adentro. Con `cortar` se puede escribir un bucle que decide en el medio cuándo termina:
+Si hay un bucle adentro de otro, valen para el de más adentro. Con `cortemos` se puede escribir un bucle que decide en el medio cuándo termina:
 
 ```nova
 creemos un dato n que empieza en 1
@@ -515,7 +519,7 @@ mostremos contiene(notas, 9)
 verdadero
 ```
 
-`quitar` saca una posición y corre las siguientes:
+`quitemos` saca una posición y corre las siguientes:
 
 ```nova
 creemos un dato fila que empieza en ["Ana", "Leo", "Zoe"]
@@ -609,7 +613,31 @@ mostremos notas
 [7, 4, 9, 6]
 ```
 
-**Ninguna cambia la lista que recibe:** devuelven una nueva. Para quedarte con el resultado se escribe `cambiar notas a ordenar(notas)`.
+**Ninguna cambia la lista que recibe:** devuelven una nueva. Para quedarte con el resultado se escribe `cambiemos notas a sin_repetir(notas)`.
+
+Las que más se usan tienen su propia frase, y no hace falta traer nada:
+
+```nova
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (entero)
+
+creemos un dato productos que empieza en [Producto(nombre: "Pan", precio: 900), Producto(nombre: "Queso", precio: 4000), Producto(nombre: "Sal", precio: 700)]
+
+ordenemos productos por precio, de mayor a menor
+armemos una lista baratos con cada p de productos que cumpla: p.precio < 1000
+armemos una lista nombres con p.nombre por cada p de baratos
+
+mostremos productos[0].nombre
+mostremos nombres
+```
+
+```salida
+Queso
+["Pan", "Sal"]
+```
+
+Para una lista de números o de textos alcanza con `ordenemos notas`.
 
 | Acción de `"listas"` | Qué da |
 |---|---|
@@ -624,7 +652,7 @@ mostremos notas
 
 ## 8. Acciones
 
-Una acción es un bloque con nombre, para usarlo todas las veces que haga falta. Declara qué recibe y qué devuelve:
+Una acción es un bloque con nombre, para usarlo todas las veces que haga falta. También se le dice función: es lo mismo, y se puede escribir de las dos formas. Dice qué recibe y qué devuelve:
 
 ```nova
 armemos una función saludar que recibe un nombre (texto):
@@ -676,7 +704,7 @@ Hola, Ana
 Chau, Leo
 ```
 
-Van al final. El valor se escribe ahí mismo o en un dato `fijo` del nivel principal, como `puerto: entero = PUERTO`: no puede ser una cuenta ni algo que cambie.
+Van al final. El valor se escribe ahí mismo o en un dato fijo del nivel principal, como `un puerto (entero) que empieza en PUERTO`: no puede ser una cuenta ni algo que cambie.
 
 **Con punto.** `precio.rebajar(10)` es otra forma de escribir `rebajar(precio, 10)`: lo que está a la izquierda es el primer valor. Vale para cualquier acción, tuya o del lenguaje:
 
@@ -831,7 +859,7 @@ mostremos p.x + p.y
 
 ## 11. Opciones
 
-Muchas veces un dato puede ser una de pocas cosas: un pedido está pendiente, pagado o cancelado. Si se guarda como texto, un día alguien escribe `"pagdo"` y nadie se entera. `opciones` define un tipo con las posibilidades exactas:
+Muchas veces un dato puede ser una de pocas cosas: un pedido está pendiente, pagado o cancelado. Si se guarda como texto, un día alguien escribe `"pagdo"` y nadie se entera. Un tipo con opciones tiene las posibilidades exactas:
 
 ```nova
 armemos un tipo Estado que puede ser:
@@ -971,7 +999,7 @@ descanso
 trabajo
 ```
 
-Un `caso` es siempre un valor exacto, escrito ahí mismo o en un dato `fijo`: con `fijo ENTER = 13`, sirve `caso ENTER:`. Para comparar, como `nota > 6`, está `si`.
+Un `caso` es siempre un valor exacto, escrito ahí mismo o en un dato fijo: con `creemos un dato ENTER que vale 13`, sirve `caso ENTER:`. Para comparar, como `nota > 6`, está `si`.
 
 ## 12. Valores opcionales
 
@@ -1024,7 +1052,7 @@ Hola
 No hay nadie con el 3
 ```
 
-Terminan `devolver`, `fallar`, `salir` y, en un bucle, `cortar` y `seguir`. Un dato del nivel principal que cambia adentro de una acción no se da por comprobado, porque puede cambiar entre medio: se guarda antes en un `fijo`.
+Terminan `devolver`, `fallemos`, `salir` y, en un bucle, `cortemos` y `sigamos`. Un dato del nivel principal que cambia adentro de una acción no se da por comprobado, porque puede cambiar entre medio: se guarda antes en un dato fijo.
 
 En la biblioteca, lo que puede no encontrar nada devuelve un opcional:
 
@@ -1086,10 +1114,10 @@ mostremos votos
 {"rojo": 2, "azul": 1}
 ```
 
-- `cambiar` agrega la clave si no existe. `quitar` no hace nada si no está.
+- `cambiemos` agrega la clave si no existe. `quitemos` no hace nada si no está.
 - Se recorren en el orden en que se agregaron las claves.
 - Se copian al asignarlos, como las listas.
-- `claves(d)` y `valores(d)`, de `"listas"`, dan una lista. Para recorrerlo en orden alfabético: `por cada clave en ordenar(claves(d)):`.
+- `claves(d)` y `valores(d)`, de `"listas"`, dan una lista. Para recorrerlo en orden alfabético: `para cada clave de ordenar(claves(d)):`.
 
 ## 14. Fallas
 
@@ -1098,7 +1126,7 @@ Hay dos clases de problemas:
 - **Un error del programa**, como dividir por cero o pedir una posición que no existe. Se corrige en el código. Corta la ejecución y no se puede atender.
 - **Una falla esperable**, como un texto que no es un número. Se atiende.
 
-Una acción que puede fallar lo declara con `o falla`, y avisa con `fallar`:
+Una acción que puede fallar lo dice al crearla, y avisa con `fallemos con`:
 
 ```nova
 armemos una función extraer que recibe un saldo (entero) y un monto (entero) y devuelve un entero y puede fallar:
@@ -1120,9 +1148,9 @@ Saldo insuficiente: tenés 1000
 
 Quien la usa tiene tres opciones, y está obligado a elegir una:
 
-1. Un bloque `intentar` con su `si falla`. El nombre del motivo es opcional.
+1. Un bloque `intentemos` con su `si falla por un motivo`. Si el motivo no importa, alcanza con `si falla`.
 2. Un reemplazo: `extraer(1000, 5000) si falla 0`.
-3. Declarar también `o falla`: la falla pasa a quien la llamó.
+3. Decir que también puede fallar: la falla pasa a quien la llamó.
 
 ```nova
 creemos un dato total que empieza en 0
@@ -1146,7 +1174,7 @@ Lo que se hizo antes de la falla queda hecho.
 A veces hay que decirle a otra acción qué hacer con cada elemento: con cuáles quedarse, qué sacar de cada uno, por qué ordenar. Se le pasa una acción corta, que se escribe con `con`:
 
 ```nova
-traigamos filtrar y convertir de "listas"
+traigamos convertir de "listas"
 
 armemos una estructura Persona que tiene:
   un nombre (texto)
@@ -1158,7 +1186,7 @@ creemos un dato personas que vale [
   Persona(nombre: "Zoe", edad: 41),
 ]
 
-creemos un dato mayores que vale personas.filtrar(con p: p.edad >= 18)
+armemos una lista mayores con cada p de personas que cumpla: p.edad >= 18
 mostremos mayores.convertir(con p: p.nombre)
 ```
 
@@ -1393,7 +1421,7 @@ armemos una función con_iva que recibe un precio (entero) y devuelve un decimal
   devolver precio + precio * iva / 100
 ```
 
-Otro archivo de la misma carpeta toma lo que necesita con `usar`:
+Otro archivo de la misma carpeta toma lo que necesita con `traigamos`:
 
 ```nova
 traigamos con_iva y iva de "precios.nova"
@@ -1407,7 +1435,7 @@ IVA: 21%
 1210
 ```
 
-- Los `usar` van al principio del archivo.
+- Los `traigamos` van al principio del archivo.
 - La ubicación se cuenta desde el archivo que la escribe: `"partes/precios.nova"`, `"../precios.nova"`.
 - Se pueden traer acciones, estructuras y datos.
 - Un dato de otro archivo se lee, pero no se cambia. Si hace falta cambiarlo, lo hace una acción de su archivo.
@@ -1471,10 +1499,10 @@ principal.nova
   ✓ no divide por cero
   ✗ esta está mal a propósito
 
-Error N503 en principal.nova, línea 13, columna 13
+Error N503 en principal.nova, línea 13, columna 19
 
-  13 |   comprobar dividir(10, 2) == 4
-     |             ^^^^^^^^^^^^^^^^^^^
+  13 |   comprobemos que dividir(10, 2) == 4
+     |                   ^^^^^^^^^^^^^^^^^^^
 
 Problema: no se cumple: dividir(10, 2) == 4
 Solución: a la izquierda dio 5 y a la derecha 4
@@ -1483,9 +1511,9 @@ Más detalle: eternova explicar N503
 3 pruebas: 2 bien, 1 mal
 ```
 
-- `comprobar` lleva una condición. `comprobar falla` se cumple si lo que sigue falla.
-- Con el motivo al final, tiene que fallar por eso y no por otra cosa: `comprobar falla dividir(1, 0) con "no se puede dividir por cero"`.
-- Para comparar con un texto de varias líneas va un bloque: `comprobar carta("Ana") == texto:`.
+- `comprobemos que` lleva una condición. `comprobemos que falla` se cumple si lo que sigue falla.
+- Con el motivo al final, tiene que fallar por eso y no por otra cosa: `comprobemos que falla dividir(1, 0) con "no se puede dividir por cero"`.
+- Para comparar con un texto de varias líneas va un bloque: `comprobemos que carta("Ana") == texto:`.
 - Adentro de una prueba puede ir cualquier instrucción. Si algo falla y nadie lo atiende, la prueba sale mal.
 - Al ejecutar o compilar el programa, las pruebas no se ejecutan: pueden quedar en el mismo archivo.
 - `eternova probar`, sin nada, ejecuta las de todos los archivos de la carpeta.
@@ -1536,7 +1564,7 @@ principal.nova
 | `internet {"https://api.com/hora": "12:30"}` | Qué contesta cada dirección. Alcanza con la parte de antes del `?`. Para un error: `"HTTP/1.1 503 En reparación"` |
 | `momento "2026-12-27 15:30"` | Qué día y qué hora es cuando empieza. Así, una prueba de algo que vence da lo mismo hoy que el año que viene |
 
-Van en cualquier orden, separados con coma. Los valores se escriben ahí mismo o en un dato `fijo`, porque el programa todavía no empezó. Para algo largo, como lo que contesta una web, conviene un `fijo` con un bloque `texto:`.
+Van en cualquier orden, separados con coma. Los valores se escriben ahí mismo o en un dato fijo, porque el programa todavía no empezó. Para algo largo, como lo que contesta una web, conviene un dato fijo con un bloque `texto:`.
 
 ### Probar una web
 
@@ -1577,7 +1605,7 @@ Después de la ruta van, en este orden y si hacen falta, el formulario, las cook
 
 ## 20. Guardar datos
 
-Un programa se olvida de todo al terminar. Para que un dato recuerde su valor hasta la próxima vez se le agrega `guardado en`:
+Un programa se olvida de todo al terminar. Para que un dato recuerde su valor hasta la próxima vez se le agrega dónde queda guardado:
 
 ```nova
 creemos un dato visitas (entero) que empieza en 0, guardado en "visitas.json"
@@ -1622,7 +1650,7 @@ El archivo queda en la carpeta donde ejecutaste el programa, y se puede leer y c
 - **Si le agregás un campo a una estructura,** ponele un valor por defecto: lo que ya estaba guardado lo toma. Si no, el programa no arranca y dice qué falta.
 - **Hasta dónde alcanza:** el archivo se escribe entero cada vez. Anda bien con miles de elementos, no con millones.
 - **Un solo programa a la vez** puede usar el mismo archivo.
-- Va con `dato`, en el nivel principal y con el tipo escrito.
+- Va en el nivel principal, con algo que puede cambiar y con el tipo escrito.
 
 ### Archivos
 
@@ -1970,7 +1998,7 @@ Dentro de `<style>` y `<script>` las llaves son llaves comunes: ahí no se inser
 
 ## 24. Servidor web
 
-`atender` dice qué responder en cada dirección. `escuchar` inicia el servidor y va al final.
+`cuando alguien entre a` dice qué responder en cada dirección. `escuchemos` inicia el servidor y va al final.
 
 ```nova pedido: GET /hola/Ana
 cuando alguien entre a "/":
@@ -2040,13 +2068,12 @@ Una ruta devuelve un html o una `Respuesta`, que se arma con estas acciones de `
 Para que la web recuerde algo entre un pedido y el siguiente alcanza con un dato [guardado](#20-guardar-datos):
 
 ```nova pedido: GET /
-traigamos convertir de "listas"
 traigamos redirigir de "web"
 
 creemos una lista de textos llamada nombres que empieza con ["Leo"], guardada en "nombres.json"
 
 cuando alguien entre a "/":
-  creemos un dato filas que vale nombres.convertir(con n: html "<li>{n}</li>")
+  armemos una lista filas con html "<li>{n}</li>" por cada n de nombres
   respondamos con la página:
     <ul>{filas}</ul>
     <form method="post" action="/anotar">
@@ -2142,7 +2169,7 @@ Los errores que contesta el servidor solo, como una dirección que no existe, ta
 
 ### Estilos, imágenes y otros archivos
 
-`publicar` entrega lo que haya en una carpeta. Si `publico/estilos.css` dice esto:
+`publiquemos la carpeta` entrega lo que haya adentro. Si `publico/estilos.css` dice esto:
 
 ```css archivo: publico/estilos.css
 h1 { color: darkgreen }
@@ -2277,13 +2304,13 @@ const respuesta = await fetch("http://localhost:3000/api/yo", {
 const datos = await respuesta.json();
 ```
 
-- La dirección va completa y sin barra al final. `permitir "*"` acepta cualquier web.
+- La dirección va completa y sin barra al final. `permitamos "*"` acepta cualquier web.
 - **Las cookies no viajan entre webs.** Por eso el front guarda el código que le dieron al ingresar, y lo manda en `Authorization`.
-- Si el front lo entrega el mismo programa, con `publicar "dist"`, no hace falta permitir nada.
+- Si el front lo entrega el mismo programa, con `publiquemos la carpeta "dist"`, no hace falta permitir nada.
 
 ### Verla desde otro aparato
 
-`escuchar 3000` atiende solo a tu computadora. Para entrar desde el celular, o desde afuera de un contenedor, hay que decir que atienda a toda la red:
+`escuchemos en el puerto 3000` atiende solo a tu computadora. Para entrar desde el celular, o desde afuera de un contenedor, hay que decir que atienda a toda la red:
 
 ```nova
 cuando alguien entre a "/":
@@ -2320,7 +2347,7 @@ Si alguien modifica la acción y por error deja entrar sin la clave, el visitant
 
 ## 25. Biblioteca
 
-Viene con el lenguaje y se trae con `usar`, sin `.nova`. Lo que no traés no molesta: mientras no uses `suma` de `"listas"`, podés escribir una acción tuya que se llame `suma`.
+Viene con el lenguaje y se trae con `traigamos`, sin `.nova`. Lo que no traés no molesta: mientras no uses `suma` de `"listas"`, podés escribir una acción tuya que se llame `suma`.
 
 | Parte | Qué ofrece | Dónde se explica |
 |---|---|---|
@@ -2380,10 +2407,10 @@ mostremos edda
 muestra:
 
 ```terminal
-Error N301 en principal.nova, línea 2, columna 9
+Error N301 en principal.nova, línea 2, columna 11
 
-  2 | mostrar edda
-    |         ^^^^
+  2 | mostremos edda
+    |           ^^^^
 
 Problema: "edda" no existe
 Solución: ¿Quisiste decir "edad"?
@@ -2465,9 +2492,16 @@ si precio > 1000:
 ```
 
 ```salida
-dato precio = 1500
+creemos un dato precio que empieza en 1500
 si precio > 1000:
-  mostrar "Caro"
+  mostremos "Caro"
+```
+
+También pasa un programa de una forma de escribir a la otra, sin cambiar lo que hace:
+
+```bash
+eternova formatear --natural principal.nova
+eternova formatear --corto principal.nova
 ```
 
 **Controlar todo antes de compartirlo:**
@@ -2524,54 +2558,55 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 
 | JavaScript | eterNova |
 |---|---|
-| `let x = 1` | `dato x = 1` |
-| `const x = 1` | `fijo x = 1` |
-| `x = 2` | `cambiar x a 2` |
-| `console.log(x)` | `mostrar x` |
+| `let x = 1` | `creemos un dato x que empieza en 1` |
+| `const x = 1` | `creemos un dato x que vale 1` |
+| `x = 2` | `cambiemos x a 2` |
+| `x += 2`, `x -= 2` | `sumemos 2 a x`, `restemos 2 de x` |
+| `console.log(x)` | `mostremos x` |
 | `` `Hola ${x}` `` | `"Hola {x}"` |
 | `if / else if / else` | `si / si no si / si no` |
 | `c ? 1 : 2` | `1 si c si no 2` |
 | `&&`, `\|\|`, `!` | `y`, `o`, `no` |
-| `for (const x of xs)` | `por cada x en xs:` |
-| `for (const [i, x] of xs.entries())` | `por cada i, x en xs:` |
-| `for (let i = 1; i <= 10; i++)` | `por cada i desde 1 hasta 10:` |
+| `for (const x of xs)` | `para cada x de xs:` |
+| `for (const [i, x] of xs.entries())` | `para cada i, x de xs:` |
+| `for (let i = 1; i <= 10; i++)` | `para cada i desde 1 hasta 10:` |
 | `while (x)` | `mientras x:` |
-| `break`, `continue` | `cortar`, `seguir` |
-| `xs.push(1)` | `agregar 1 a xs` |
+| `break`, `continue` | `cortemos`, `sigamos` |
+| `xs.push(1)` | `agreguemos 1 a xs` |
 | `xs.length` | `largo(xs)` |
 | `xs.includes(1)` | `contiene(xs, 1)` |
 | `[...a, ...b]` | `a + b` |
 | `xs.slice(1, 3)` | `tramo(xs, 1, 3)`, de `"listas"` |
-| `xs.toSorted()` | `ordenar(xs)`, de `"listas"` |
+| `xs.toSorted()` | `ordenemos xs`, o `ordenar(xs)`, de `"listas"` |
 | `Math.round(x)` | `redondear(x)` |
 | `Math.trunc(a / b)` | `cociente(a, b)` |
 | `Math.max(a, b)` | `máximo(a, b)`, de `"números"` |
 | `n.toFixed(2)` | `con_formato(n, 2)`, de `"números"` |
-| `function f(n: number): number` | `acción f(n: entero) devuelve entero:` |
+| `function f(n: number): number` | `armemos una función f que recibe un n (entero) y devuelve un entero:` |
 | `return x` | `devolver x` |
-| `function f(n = 1)` | `acción f(n: entero = 1):` |
-| `xs.splice(0, 1)` | `quitar xs[0]` |
+| `function f(n = 1)` | `armemos una función f que recibe un n (entero) que empieza en 1:` |
+| `xs.splice(0, 1)` | `quitemos xs[0]` |
 | `new Map([["a", 1]])` | `{"a": 1}` |
 | `m.get("a")` | `m["a"]` |
-| `m.set("a", 2)` | `cambiar m["a"] a 2` |
+| `m.set("a", 2)` | `cambiemos m["a"] a 2` |
 | `[...m.keys()]` | `claves(m)`, de `"listas"` |
 | `null` | `nada` |
 | `string \| null` | `opcional texto` |
 | `x ?? 0` | `x si falta 0` |
 | `if (!x) return` | `si no hay x: / devolver`. Después, `x` ya está |
 | `if (x !== null)` | `si hay x:` |
-| `try / catch (e)` | `intentar: / si falla e:` |
-| `throw new Error("...")` | `fallar "..."` |
-| `interface` / `type` | `estructura` |
-| `type E = "a" \| "b"` | `opciones E:` |
+| `try / catch (e)` | `intentemos: / si falla por un e:` |
+| `throw new Error("...")` | `fallemos con "..."` |
+| `interface X {}` | `armemos una estructura X que tiene:` |
+| `type E = "a" \| "b"` | `armemos un tipo E que puede ser:` |
 | `switch (x) { case 1: }` | `según x: / caso 1:` |
 | `x => x + 1`, `() => 1` | `con x: x + 1`, `con nada: 1` |
 | `(n: number) => number` | `acción(entero) devuelve entero` |
-| `xs.filter(x => x > 1)` | `xs.filtrar(con x: x > 1)`, de `"listas"` |
-| `xs.map(x => x * 2)` | `xs.convertir(con x: x * 2)`, de `"listas"` |
+| `xs.filter(x => x > 1)` | `armemos una lista grandes con cada x de xs que cumpla: x > 1`, o `xs.filtrar(con x: x > 1)`, de `"listas"` |
+| `xs.map(x => x * 2)` | `armemos una lista dobles con x * 2 por cada x de xs`, o `xs.convertir(con x: x * 2)`, de `"listas"` |
 | `xs.find(x => x > 1)`, `xs.findIndex(...)` | `xs.buscar(con x: x > 1)`, `xs.buscar_posición(...)`, de `"listas"` |
 | `xs.reduce((t, x) => t + x, 0)` | `xs.acumular(0, con t, x: t + x)`, de `"listas"` |
-| `function f<A>(x: A)` | `acción f de A(x: A)` |
+| `function f<A>(x: A)` | `armemos una función f de A que recibe un x (A):` |
 | `s.trim()`, `s.toLowerCase()` | `recortar(s)`, `minúsculas(s)` |
 | `s.split(",")` | `separar(s, ",")` |
 | `xs.join(", ")` | `unir(xs, ", ")` |
@@ -2579,14 +2614,56 @@ actions.total(1500, 0); // lanza NovaError: no se cumplió el contrato
 | `s.startsWith("a")` | `empieza_con(s, "a")` |
 | `JSON.stringify(x)` | `a_json(x)`, de `"json"` |
 | `JSON.parse(s)` | `de_json(s) como Tipo`, de `"json"` |
-| `readFileSync("a.txt", "utf8")` | `leer_archivo("a.txt")`, de `"archivos"` |
-| `localStorage` | `dato x: entero = 0 guardado en "x.json"` |
+| `readFileSync("a.txt", "utf8")` | `leamos el archivo "a.txt" y guardemos el texto en t`, o `leer_archivo("a.txt")`, de `"archivos"` |
+| `localStorage` | `creemos un dato x (entero) que empieza en 0, guardado en "x.json"` |
 | `process.argv`, `process.env.CLAVE` | `argumentos()`, `variable("CLAVE")`, de `"sistema"` |
 | `await fetch(url)` | `pedir(url)`, de `"internet"` |
 | `Math.floor(Math.random() * 6) + 1` | `entero_al_azar(1, 6)`, de `"azar"` |
-| `import { f } from "./a.js"` | `usar f de "a.nova"` |
-| `app.get("/ver/:id", ...)` | `atender "GET /ver/{id}":` |
-| `app.listen(3000)` | `escuchar 3000` |
+| `import { f } from "./a.js"` | `traigamos f de "a.nova"` |
+| `app.get("/ver/:id", ...)` | `cuando alguien entre a "/ver/{id}":` |
+| `app.listen(3000)` | `escuchemos en el puerto 3000` |
+
+### La forma corta
+
+Cada frase tiene otra más corta, que hace exactamente lo mismo y anda igual de rápido. Se pueden mezclar en un mismo programa. `eternova formatear --corto` y `--natural` pasan de una a la otra.
+
+| Natural | Corta |
+|---|---|
+| `creemos un dato total que empieza en 0` | `dato total = 0` |
+| `creemos un dato iva que vale 21 y no cambia` | `fijo iva = 21` |
+| `creemos un dato precio (decimal) que empieza en 0` | `dato precio: decimal = 0` |
+| `creemos una lista de textos llamada xs` | `dato xs: lista de texto = []` |
+| `creemos un diccionario de texto a entero llamado d` | `dato d: diccionario de texto a entero = {}` |
+| `..., guardada en "xs.json"` | `... guardado en "xs.json"` |
+| `armemos una lista ys con cada x de xs que cumpla: x > 1` | `fijo ys = xs.filtrar(con x: x > 1)` |
+| `armemos una lista ys con x * 2 por cada x de xs` | `fijo ys = xs.convertir(con x: x * 2)` |
+| `armemos una función f que recibe un n (entero) y devuelve un texto y puede fallar:` | `acción f(n: entero) devuelve texto o falla:` |
+| `armemos una estructura P que tiene:` | `estructura P:` |
+| `un stock (entero) que empieza en 0` | `stock: entero = 0` |
+| `armemos un tipo Pago que puede ser:` | `opciones Pago:` |
+| `traigamos hoy de "fechas"` | `usar hoy de "fechas"` |
+| `mostremos x` | `mostrar x` |
+| `cambiemos x a 2` | `cambiar x a 2` |
+| `sumemos 2 a x`, `restemos 2 de x` | `cambiar x a x + 2`, `cambiar x a x - 2` |
+| `agreguemos 1 a xs`, `quitemos xs[0]` | `agregar 1 a xs`, `quitar xs[0]` |
+| `ordenemos ps por precio, de mayor a menor` | `cambiar ps a invertir(ordenar_por(ps, con p: p.precio))` |
+| `preguntemos "¿Edad?" y guardemos la respuesta en edad como entero` | `fijo edad = preguntar_entero("¿Edad?")` |
+| `para cada x de xs:` | `por cada x en xs:` |
+| `repitamos 3 veces:` | `repetir 3 veces:` |
+| `cortemos`, `sigamos` | `cortar`, `seguir` |
+| `intentemos:`, `si falla por un motivo:` | `intentar:`, `si falla motivo:` |
+| `fallemos con "no alcanza"` | `fallar "no alcanza"` |
+| `escribamos t en el archivo "a.txt"`, `borremos el archivo "a.txt"` | `escribir_archivo("a.txt", t)`, `borrar_archivo("a.txt")` |
+| `leamos el archivo "a.txt" y guardemos el texto en t` | `fijo t = leer_archivo("a.txt")` |
+| `armemos una prueba "suma":`, `comprobemos que x == 2` | `prueba "suma":`, `comprobar x == 2` |
+| `cuando alguien entre a "/":` | `atender "GET /":` |
+| `cuando alguien mande un formulario a "/" con pedido:` | `atender "POST /" con pedido:` |
+| `respondamos con la página "<h1>Hola</h1>"` | `devolver html "<h1>Hola</h1>"` |
+| `escuchemos en el puerto 3000` | `escuchar 3000` |
+| `publiquemos la carpeta "publico"`, `permitamos "*"` | `publicar "publico"`, `permitir "*"` |
+| `xs está vacía` | `largo(xs) == 0` |
+
+Las condiciones y las cuentas se escriben igual en las dos: `total es mayor que 1000` o `total > 1000`.
 
 **Palabras reservadas:** `programa`, `dato`, `fijo`, `cambiar`, `agregar`, `mostrar`, `acción`, `estructura`, `devolver`, `requiere`, `asegura`, `resultado`, `si`, `sino`, `no`, `mientras`, `repetir`, `por`, `y`, `o`, `es`, `verdadero`, `falso`, `largo`, `nada`, `hay`, `falta`, `falla`, `fallar`, `intentar`, `quitar`, `usar`, `atender`, `escuchar`, `según`.
 
@@ -2604,7 +2681,7 @@ Ningún lenguaje hace todo. Conviene saberlo antes de elegirlo para algo:
 | Planillas de Excel (`.xlsx`) | Guardarlas como CSV: [así se leen y se escriben](#planillas-de-excel) |
 | Decimales exactos | La plata va en [centavos](#4-cuentas-y-textos), en un entero |
 | Expresiones regulares | `separar`, `posición`, `tramo`, `empieza_con` y `contiene` |
-| Paquetes de otros | Copiar el archivo `.nova` y traer lo que haga falta con `usar` |
+| Paquetes de otros | Copiar el archivo `.nova` y traer lo que haga falta con `traigamos` |
 | Conexiones abiertas (WebSockets) | Que la página pregunte cada tanto |
 
 Los motivos están en la [especificación](especificacion.md#lo-que-queda-afuera).

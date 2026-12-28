@@ -1,6 +1,6 @@
 # eterNova
 
-Un lenguaje de programación en español. Sirve para programas de la terminal, páginas web y APIs.
+Un lenguaje de programación que se escribe como se habla, en español. Sirve para programas de la terminal, páginas web y APIs.
 
 ```nova
 armemos una estructura Gasto que tiene:
@@ -30,10 +30,10 @@ mostremos edda
 ```
 
 ```terminal
-Error N301 en principal.nova, línea 2, columna 9
+Error N301 en principal.nova, línea 2, columna 11
 
-  2 | mostrar edda
-    |         ^^^^
+  2 | mostremos edda
+    |           ^^^^
 
 Problema: "edda" no existe
 Solución: ¿Quisiste decir "edad"?
@@ -73,9 +73,10 @@ En Windows, si PowerShell dice que la ejecución de scripts está deshabilitada,
 
 ## Qué trae
 
+- **Dos formas de escribir:** la natural, como arriba, y una [corta](docs/manual.md#la-forma-corta), que se pueden mezclar. Un comando pasa de una a la otra, y las dos andan igual de rápido.
 - **Todo en español:** el lenguaje, los errores, la ayuda y la documentación. Sin tildes también se entiende.
 - **Tipos que se deducen solos.** Un valor que puede faltar o una cuenta que puede fallar no se usan sin decir qué pasa en ese caso.
-- **Datos que se guardan solos:** `dato visitas: entero = 0 guardado en "visitas.json"`.
+- **Datos que se guardan solos:** `creemos una lista de textos llamada nombres, guardada en "nombres.json"`.
 - **Una web sin instalar nada más:** rutas, formularios, archivos subidos, sesiones y JSON. El html se protege solo.
 - **Pruebas en el mismo archivo,** con archivos, respuestas, internet y fechas de mentira.
 - **Ejecutables:** con [Rust](https://rustup.rs) instalado, `eternova compilar` hace un programa que funciona sin nada más.
@@ -91,4 +92,4 @@ En **[examples](examples/LEEME.md)** hay seis programas enteros: stock y ventas,
 - **[Cómo funciona por dentro](docs/como-funciona.md):** arquitectura, decisiones, velocidad y cómo sumar funciones.
 - **[Especificación](docs/especificacion.md)** y **[plan](docs/plans/README.md):** qué tiene que hacer, con ejemplos que se ejecutan, y cómo se llegó.
 
-Es un proyecto experimental, probado en Linux. En Windows todavía no se probó. Licencia [MIT](LICENSE).
+Es un proyecto experimental. Se probó en Linux y, con Wine, los programas para Windows; todavía no en una computadora con Windows, ni en Mac. Licencia [MIT](LICENSE).

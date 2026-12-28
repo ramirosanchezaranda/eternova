@@ -16,6 +16,10 @@ let state = Number(process.argv[2] ?? Date.now() % 100_000) || 1;
 console.log(`Semilla ${state}`);
 const below = (n: number) => { state ^= state << 13; state >>>= 0; state ^= state >>> 17; state ^= state << 5; state >>>= 0; return n ? state % n : 0; };
 
+/** Al pasar de una forma a la otra, un programa que se lee bien tiene que decir lo mismo: si no, format da un error. */
+const natural = (...[code, file]: Parameters<typeof build>) => format(code, file, "natural");
+const short = (...[code, file]: Parameters<typeof build>) => format(code, file, "corta");
+
 const seen = new Set<string>();
 function note(problem: string, source: string): void {
   if (seen.has(problem)) return;
@@ -40,7 +44,7 @@ while (Date.now() < until) {
   }
   const source = parts.join("");
   tried++;
-  for (const translate of [build, buildNative, (...[code, file]: Parameters<typeof build>) => format(code, file), review]) {
+  for (const translate of [build, buildNative, (...[code, file]: Parameters<typeof build>) => format(code, file), review, natural, short]) {
     try {
       for (const { code, message, location: l } of translate(source, "principal.nova", from(files), { tests: true }).diagnostics) {
         const exists = l.line >= 1 && l.column >= 1 && (l.endLine > l.line || l.endColumn > l.column);

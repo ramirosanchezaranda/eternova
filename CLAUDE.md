@@ -31,10 +31,11 @@ npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo
 
 ## Mapa
 
-`modules → lexer → parser → checker → compiler (JavaScript) o native (Rust)`. El detalle está en [`docs/como-funciona.md`](docs/como-funciona.md).
+`modules → lexer → natural → parser → checker → compiler (JavaScript) o native (Rust)`. El detalle está en [`docs/como-funciona.md`](docs/como-funciona.md).
 
 | Si vas a tocar... | Está en... |
 |---|---|
+| Una frase de la forma natural | `src/natural.ts` y `editor/vscode/gramatica.ts`: el parser no se toca |
 | Una palabra nueva | `src/ast/nodes.ts`, `src/parser/parser.ts` (y `CONTEXTUAL`), `src/checker/checker.ts`, `src/compiler/compiler.ts`, `src/native/native.ts`, `editor/vscode/gramatica.ts` |
 | Una acción que hace cada motor | `src/builtins.ts`, `src/runtime/runtime.ts`, `src/native/prelude.ts`, y su caso en los dos traductores |
 | Una acción que se puede escribir en eterNova | `src/stdlib.ts`, y nada más |
@@ -47,6 +48,7 @@ npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo
 
 ## Reglas
 
+- **La forma natural es la principal:** los ejemplos y el manual van en esa forma. La corta tiene que seguir andando.
 - **Nada de paquetes nuevos** en lo que se ejecuta: ni en `src` ni en el Rust generado.
 - **Los dos motores muestran lo mismo**, letra por letra, errores incluidos. Lo que se pueda decidir en eterNova (`src/stdlib.ts`) no se escribe dos veces.
 - **No se rompe nada:** un programa que andaba tiene que seguir andando.

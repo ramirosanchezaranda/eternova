@@ -1,0 +1,86 @@
+# Las frases de la forma natural: tienen que dar lo mismo en los dos motores.
+traigamos hoy y fecha_a_texto de "fechas"
+
+creemos un dato total que empieza en 0
+creemos un dato iva que vale 21 y no cambia
+
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un precio (entero)
+  un stock (entero) que empieza en 0
+
+armemos un tipo Pago que puede ser:
+  efectivo
+  tarjeta(cuotas: entero)
+
+creemos una lista de Producto llamada productos
+
+armemos una función saludar que recibe un nombre (texto), una edad (entero) que empieza en 3 y devuelve un texto:
+  devolvamos "Hola, {nombre}, {edad}"
+
+función doble(n: entero) devuelve entero:
+  devolver n * 2
+
+armemos una función avisar que recibe un texto_largo (texto) y puede fallar:
+  si texto_largo está vacío:
+    fallemos con "no dice nada"
+  mostremos texto_largo
+
+agreguemos Producto(nombre: "Pan", precio: 900) a productos
+agreguemos Producto(nombre: "Queso", precio: 4000) a productos
+ordenemos productos por precio, de mayor a menor
+armemos una lista baratos con cada p de productos que cumpla: p.precio < 1000
+armemos una lista nombres con p.nombre por cada p de productos
+preguntemos "¿Quién?" y guardemos la respuesta en quien
+sumemos 100 a total
+restemos 10 + 5 de total
+si total es mayor que 80 y baratos no está vacía:
+  mostremos "total {total} {largo(baratos)} {saludar(quien)}"
+si no:
+  mostremos "no"
+repitamos 2 veces:
+  mostremos "Hola"
+para cada n de nombres:
+  mostremos n
+para cada i desde 1 hasta 2:
+  mostremos doble(i)
+intentemos:
+  borremos el archivo "viejo.txt"
+si falla por un motivo:
+  mostremos motivo
+
+creemos un diccionario de texto a entero llamado edades que empieza con {"Ana": 30}
+cambiemos edades["Leo"] a 8
+quitemos edades["Ana"]
+para cada clave, valor de edades:
+  mostremos "{clave} {valor}"
+creemos una lista de textos llamada fijos que vale ["b", "a"]
+mostremos fijos[0]
+creemos una lista de enteros llamada notas, guardada en "notas.json"
+agreguemos 7 a notas
+agreguemos 9 a notas
+sumemos 1 a notas[0]
+ordenemos notas
+ordenemos notas, de mayor a menor
+mostremos notas
+intentemos:
+  escribamos "hola\nchau" en el archivo "nota.txt"
+  leamos el archivo "nota.txt" y guardemos el texto en leído
+  mostremos leído
+  borremos el archivo "nota.txt"
+si falla:
+  no hagamos nada
+intentemos:
+  avisar("")
+si falla por un motivo:
+  mostremos motivo
+para cada n desde 1 hasta 9 de a 2:
+  si n es igual a 3:
+    sigamos
+  si n es mayor que 6:
+    cortemos
+  mostremos n
+mostremos fijos no es igual a notas_de_prueba()
+
+función notas_de_prueba() devuelve lista de texto:
+  devolver []

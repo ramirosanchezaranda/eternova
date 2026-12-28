@@ -118,7 +118,7 @@ armemos una prueba "qué se puede anotar":
   comprobemos que largo(revisar_tarea(repetir_texto("a", 201), "mañana")) == 2
 
 armemos una prueba "cada tarea va en su grupo":
-  creemos un dato grupos que vale ["2026-12-24", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", ""].convertir(con vence: cuándo(_que_vence(vence), _navidad))
+  armemos una lista grupos con cuándo(_que_vence(vence), _navidad) por cada vence de ["2026-12-24", "2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02", ""]
   comprobemos que grupos == [Cuándo.atrasada, Cuándo.hoy, Cuándo.esta_semana, Cuándo.esta_semana, Cuándo.más_adelante, Cuándo.sin_fecha]
   creemos un dato vieja que empieza en _que_vence("2020-01-01")
   cambiemos vieja.estado a Estado.hecha(cuándo: "2020-01-02")

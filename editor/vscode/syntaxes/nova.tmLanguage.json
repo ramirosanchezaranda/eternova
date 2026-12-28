@@ -1040,7 +1040,7 @@
        }
       },
       {
-       "begin": "(?<![\\p{L}\\p{Nd}_])(que)\\s+(empieza)\\s+(en|con)(?![\\p{L}\\p{Nd}_])",
+       "begin": "(?<![\\p{L}\\p{Nd}_])(que)\\s+(?:(empieza)\\s+(en|con)|(vale))(?![\\p{L}\\p{Nd}_])",
        "end": "$",
        "beginCaptures": {
         "1": {
@@ -1050,6 +1050,9 @@
          "name": "keyword.control.nova"
         },
         "3": {
+         "name": "keyword.control.nova"
+        },
+        "4": {
          "name": "keyword.control.nova"
         }
        },
@@ -1061,6 +1064,20 @@
            "name": "keyword.control.nova"
           },
           "2": {
+           "name": "keyword.control.nova"
+          }
+         }
+        },
+        {
+         "match": "(?<![\\p{L}\\p{Nd}_])(y)\\s+(no)\\s+(cambia)(?=\\s*(?:#.*)?$)",
+         "captures": {
+          "1": {
+           "name": "keyword.control.nova"
+          },
+          "2": {
+           "name": "keyword.control.nova"
+          },
+          "3": {
            "name": "keyword.control.nova"
           }
          }

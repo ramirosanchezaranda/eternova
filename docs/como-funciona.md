@@ -17,6 +17,7 @@ Los dos motores salen del mismo árbol ya revisado.
 | Modules | `src/modules.ts` | Reúne los archivos que nombra cada `usar` y los ordena: cada uno después de los que necesita. |
 | Lexer | `src/lexer/lexer.ts` | Corta el código en palabras, números, textos y símbolos. Convierte la indentación en marcas de inicio y fin de bloque. |
 | Html | `src/lexer/html.ts` | Recorre el html como lo haría el navegador, para saber en qué lugar cae cada valor. |
+| Natural | `src/natural.ts` | Pasa cada frase (`creemos un dato x que empieza en 1`) a la forma corta (`dato x = 1`), palabra por palabra. De acá en adelante hay una sola forma. También tiene el camino inverso, para `formatear --natural`. |
 | Parser | `src/parser/parser.ts` | Arma el árbol del programa (AST) según la gramática. |
 | Checker | `src/checker/checker.ts` | Revisa nombres, tipos y qué se puede cambiar. Recuerda qué opcionales ya se comprobaron. Anota el tipo de cada expresión en el árbol. |
 | Otros lenguajes | `src/foreign.ts` | Qué ayuda dar cuando alguien escribe `let`, `&&` o `print`. |
@@ -153,6 +154,10 @@ En la web, con la página de ingreso del login, 50 conexiones y el generador de 
 |---|---|---|
 | Pedidos por segundo | 22.000 | 49.000 |
 | Memoria | 127 MB | 39 MB |
+
+## Cómo agregar una frase
+
+Casi siempre alcanza con `src/natural.ts`: el verbo en `VERBS`, su forma corta en `Phrase` y el camino inverso en `Reverse`. Después, los colores en `editor/vscode/gramatica.ts` y un caso en `tests/natural.test.ts`, que además pasa todos los ejemplos y el manual de una forma a la otra y comprueba que digan lo mismo.
 
 ## Cómo agregar algo al lenguaje
 

@@ -1130,6 +1130,7 @@ class Checker {
     if (e.op === "+" && (left === "texto" || right === "texto") && !isOptional(left) && !isOptional(right)) {
       if (!same(left, right)) {
         this.report("N303", `no se puede sumar ${typeName(left)} con ${typeName(right)}`, e.location, 'para armar un texto usá llaves: "Edad: {edad}"');
+        return "desconocido";
       }
       return "texto";
     }

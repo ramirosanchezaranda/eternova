@@ -5,7 +5,7 @@ traigamos leer_archivo de "archivos"
 traigamos mezclar de "azar"
 traigamos fecha_a_texto y hoy de "fechas"
 traigamos de_json de "json"
-traigamos convertir, filtrar, mayor y tramo de "listas"
+traigamos convertir, mayor y tramo de "listas"
 traigamos pantalla de "pruebas"
 traigamos salir de "sistema"
 traigamos completar y completar_al_final de "textos"
@@ -93,7 +93,7 @@ armemos una función menú que recibe unas todas (lista de Pregunta):
     creemos un dato elegido que vale elegir_una(["Fácil", "Medio", "Difícil", "De todo", "Ver la tabla", "Salir"], "¿Qué hacemos?")
     según elegido:
       caso 0, 1, 2:
-        creemos un dato de_ese que vale todas.filtrar(con p: p.nivel == niveles[elegido])
+        armemos una lista de_ese con cada p de todas que cumpla: p.nivel == niveles[elegido]
         si largo(de_ese) > 0:
           jugar(de_ese)
         si no:

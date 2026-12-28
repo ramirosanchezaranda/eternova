@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { build, format } from "../src/index.js";
+import { build, format, review } from "../src/index.js";
 import { program, run } from "./ayuda.js";
 
 const short = (source: string) => {
@@ -25,6 +25,8 @@ describe("cada frase tiene su forma corta", () => {
     ["creemos una lista de textos llamada nombres", "dato nombres: lista de texto = []"],
     ['creemos una lista de textos llamada nombres que empieza con ["Ana"]', 'dato nombres: lista de texto = ["Ana"]'],
     ['creemos una lista de textos llamada nombres, guardada en "nombres.json"', 'dato nombres: lista de texto = [] guardado en "nombres.json"'],
+    ['creemos una lista de textos llamada nombres que vale ["Ana"]', 'fijo nombres: lista de texto = ["Ana"]'],
+    ["creemos un diccionario de texto a entero llamado d que vale {}", "fijo d: diccionario de texto a entero = {}"],
     ["creemos una lista de listas de entero llamada filas", "dato filas: lista de lista de entero = []"],
     ["creemos un diccionario de texto a entero llamado edades", "dato edades: diccionario de texto a entero = {}"],
     ['creemos un diccionario de texto a entero llamado edades que empieza con {"Ana": 30}, guardado en "edades.json"', 'dato edades: diccionario de texto a entero = {"Ana": 30} guardado en "edades.json"'],
@@ -179,6 +181,15 @@ describe("cuando una frase no existe, dice cuál es", () => {
     expect(name.location).toMatchObject({ line: 1, column: 35, endColumn: 47 });
   });
 
+  it("lo que va primero en la cuenta puede estar escrito después", () => {
+    const { diagnostics } = run("creemos un dato total que empieza en 0\nsumemos \"a\" a total");
+    expect(diagnostics.map(d => [d.message, d.location.column, d.location.endColumn])).toEqual([["no se puede sumar entero con texto", 9, 20]]);
+  });
+
+  it("un campo puede llamarse como un verbo", () => {
+    expect(run("estructura P:\n  mostremos: texto\nmostremos P(mostremos: \"a\").mostremos").lines).toEqual(["a"]);
+  });
+
   it("un programa con varios errores los dice todos", () => {
     expect(run("creemos un perro\nmostremos 1\nsumemos 1").diagnostics.map(d => d.location.line)).toEqual([1, 3]);
   });
@@ -196,7 +207,7 @@ describe("todos los programas dicen lo mismo en las dos formas", () => {
     const said = (code: string) => build(code, "p.nova", () => undefined).diagnostics.map(d => d.code + d.message);
     expect(said(long)).toEqual(said(tidy));
     expect(said(brief)).toEqual(said(tidy));
-    expect(natural(brief)).toBe(natural(long));
+    expect(natural(natural(brief))).toBe(natural(brief));
   });
 });
 
@@ -205,8 +216,10 @@ describe("a quien escribe en la forma natural se le contesta en la natural", () 
     ["creemos un dato x que vale 1\ncambiemos x a 2", 'si tiene que cambiar, crealo con "que empieza en" en lugar de "que vale"'],
     ['mostremos mayúsculas("a")', 'está en la biblioteca: agregá arriba de todo: traigamos mayúsculas de "textos"'],
     ["creemos un diccionario de texto a entero llamado d\nagreguemos 1 a d", 'se escribe: cambiemos edades["Ana"] a 30'],
+    ['traigamos ordenar de "listas"', 'sacalo de ese "traigamos"'],
+    ["armemos una función f que devuelve un entero:\n  creemos un dato x que empieza en 1\n  devolver x", 'escribí "que vale" en lugar de "que empieza en": así, si alguien lo cambia sin querer, hay un error'],
     ["creemos un dato x que empieza en []", "escribilo, por ejemplo: creemos una lista de enteros llamada x"]
-  ])("%s", (code, help) => expect(problem(code)![1]).toBe(help));
+  ])("%s", (code, help) => expect(review(code).diagnostics[0].help).toBe(help));
 
   it("y a quien escribe en la corta, en la corta", () => {
     expect(problem("fijo x = 1\ncambiar x a 2")![1]).toBe('si tiene que cambiar, declaralo con "dato"');

@@ -993,7 +993,11 @@ class Parser {
 }
 
 function join(from: SourceLocation, to: SourceLocation): SourceLocation {
-  return { ...from, endLine: to.endLine, endColumn: to.endColumn };
+  // En una frase, lo que va primero en la cuenta puede estar escrito después: "sumemos 1 a total" es total + 1.
+  const early = (a: number, b: number, c: number, d: number) => a < c || (a === c && b <= d);
+  const start = early(from.line, from.column, to.line, to.column) ? from : to;
+  const end = early(to.endLine, to.endColumn, from.endLine, from.endColumn) ? from : to;
+  return { ...start, endLine: end.endLine, endColumn: end.endColumn };
 }
 
 /** Con "free", acepta cualquier indentación pareja: ver lex. */

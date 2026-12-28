@@ -67,6 +67,7 @@ export function answer(problem: Diagnostic, source = ""): Diagnostic {
   if (!problem.help || !speaks(source)) return problem;
   const help = problem.help
     .replace(/declaralo con "dato"/, 'crealo con "que empieza en" en lugar de "que vale"')
+    .replace(/declaralo con "fijo"/, 'escribí "que vale" en lugar de "que empieza en"').replace('ese "usar"', 'ese "traigamos"')
     .replace(/(?<=: )usar (?=.* de ")/, "traigamos ")
     .replace(/(?<=: )(cambiar|agregar|quitar) /, (_, word: string) => `${{ cambiar: "cambiemos", agregar: "agreguemos", quitar: "quitemos" }[word]} `)
     .replace(/(?<=: )por cada (.*?) en /, "para cada $1 de ").replace(/(?<=: )por cada /, "para cada ")
@@ -166,7 +167,7 @@ class Phrase {
     this.i = to;
     return part;
   }
-  private bad(message: string, help: string, at = this.here): never { return fail("N201", message, at.location, help); }
+  private bad(message: string, help: string, at = this.here, code = "N201"): never { return fail(code, message, at.location, help); }
   private new(...values: string[]): Token[] { return values.map(v => put(v, this.line[0])); }
 
   /** Dónde empiezan esas palabras, fuera de todo signo: la última vez, o la primera. */
@@ -229,7 +230,7 @@ class Phrase {
     const next = this.line[1];
     if (!next) return !["cortar", "seguir", "intentar"].includes(action) && !/mos$/.test(word);
     if (next.kind !== "PUNCT") return false;
-    if ("=.".includes(next.value)) return true;
+    if ("=.".includes(next.value) || (next.value === ":" && action !== "intentar")) return true; // "mostremos: texto" es un campo
     if (next.value === "[") return !/mos$/.test(word);
     if (next.value !== "(") return false;
     if (["mostrar", "devolver", "fallar"].includes(action)) return false; // mostremos (a + b)
@@ -359,14 +360,18 @@ class Phrase {
     return [...this.new("guardado", "en"), file];
   }
 
+  /** "y no cambia" al final. */
+  private unchanging(): boolean {
+    const found = isWord(this.line.at(-1), "cambia") && isWord(this.line.at(-2), "no") && isWord(this.line.at(-3), "y");
+    if (found) this.line.splice(-3);
+    return found;
+  }
+
   private data(): Token[] {
     const help = "se escribe: creemos un dato total que empieza en 0";
     let fixed = this.take("fijo");
     const saved = this.saved();
-    if (isWord(this.line.at(-1), "cambia") && isWord(this.line.at(-2), "no") && isWord(this.line.at(-3), "y")) {
-      this.line.splice(-3);
-      fixed = true;
-    }
+    if (this.unchanging()) fixed = true;
     const name = this.name(help);
     const type = isPunct(this.here, "(") ? this.parens() : undefined;
     this.take("que");
@@ -389,6 +394,7 @@ class Phrase {
     const list = open === "[";
     const help = list ? "se escribe: creemos una lista de textos llamada nombres" : "se escribe: creemos un diccionario de texto a entero llamado edades";
     const saved = this.saved();
+    let fixed = this.unchanging();
     const spot = this.find(["llamada|llamado"], false);
     if (spot < 0) this.bad("falta decir cómo se llama", help, this.line.at(-1));
     const type = this.type(spot);
@@ -397,10 +403,11 @@ class Phrase {
     let value = this.new(open, close);
     if (!this.ended) {
       this.take("que");
-      if (!this.take("empieza", "con") && !this.take("empieza", "en") && !this.take("con")) this.bad("sobra algo al final de la frase", `si ya tiene elementos se escribe: ... ${name.value} que empieza con ${list ? '["Ana"]' : '{"Ana": 30}'}`);
+      if (this.take("vale")) fixed = true;
+      else if (!this.take("empieza", "con") && !this.take("empieza", "en") && !this.take("con")) this.bad("sobra algo al final de la frase", `si ya tiene elementos se escribe: ... ${name.value} que empieza con ${list ? '["Ana"]' : '{"Ana": 30}'}`);
       value = this.value(help);
     }
-    return [...this.new("dato"), name, ...this.new(":"), ...type, ...this.new("="), ...value, ...saved];
+    return [...this.new(fixed ? "fijo" : "dato"), name, ...this.new(":"), ...type, ...this.new("="), ...value, ...saved];
   }
 
   /** una lista baratos con cada p de productos que cumpla: p.precio < 1000   o   una lista dobles con x * 2 por cada x de xs */
@@ -474,7 +481,7 @@ class Phrase {
   private parameter(help: string): Token[] {
     this.take(ARTICLES.join("|"));
     const name = this.name(help);
-    if (!isPunct(this.here, "(")) this.bad(`falta el tipo de "${name.value}"`, `va entre paréntesis: un ${name.value} (texto)`, name);
+    if (!isPunct(this.here, "(")) this.bad(`falta el tipo de "${name.value}"`, `va entre paréntesis: un ${name.value} (texto)`, name, "N203");
     const out = [name, ...this.new(":"), ...this.parens()];
     if (!this.take("que", "empieza", "en") && !this.take("que", "empieza", "con")) return out;
     let end = this.i;
@@ -575,6 +582,7 @@ export function toNatural(source: string, tokens: Token[]): Change[] {
   const hidden = new Map<string, number>(); // cuántas veces se fue de la vista cada acción de la biblioteca
   const uses: Token[][] = [];
   const own = namesOfOthers(tokens);
+  const brought: UseNode[] = []; // lo que ya traen las frases que hay
   let opener = "";
   const lines: Token[][] = [];
   let line: Token[] = [];
@@ -582,9 +590,15 @@ export function toNatural(source: string, tokens: Token[]): Change[] {
     if (!line.length) return;
     lines.push(line);
     opener = line[0].kind === "WORD" ? key(line[0].value) : "";
-    if (opener === "usar") uses.push(line);
+    if (opener === "usar" || VERBS[opener] === "usar") uses.push(line);
     const out: string[] = [];
-    const natural = new Reverse(line, blocks, out, own).natural();
+    let natural = new Reverse(line, blocks, out, own).natural();
+    const phrase = short(line, brought);
+    if (phrase && isWord(line[2], "dato")) { // "creemos un dato x que vale filtrar(...)" tiene una frase mejor
+      const better = new Reverse(phrase, blocks, out, own).natural();
+      if (isWord(better?.[0], "preguntemos", "leamos") || isWord(better?.[2], "lista")) natural = better;
+      else out.length = 0;
+    }
     if (natural && !losesNote({ from: line, to: natural }, text)) {
       changes.push({ from: line, to: natural });
       for (const name of out) hidden.set(name, (hidden.get(name) ?? 0) + 1);
@@ -599,17 +613,29 @@ export function toNatural(source: string, tokens: Token[]): Change[] {
   }
   // Lo que las frases traen solas no hace falta traerlo.
   for (const use of uses) {
-    const change = changes.find(c => c.from === use)!;
-    const names = outside(use, 1).filter(i => use[i].kind === "WORD" && !isWord(use[i], "de"));
+    let change = changes.find(c => c.from === use);
+    const names = outside(use, 1).filter(i => use[i].kind === "WORD" && !isWord(use[i], "de", "y"));
     const extra = names.filter(i => {
       const times = lines.reduce((sum, l) => sum + (l === use ? 0 : l.filter(t => t.kind === "WORD" && fold(t.value) === fold(use[i].value)).length), 0);
-      return times > 0 && times === hidden.get(fold(use[i].value));
+      return times === (hidden.get(fold(use[i].value)) ?? 0) && (times > 0 || brought.some(u => fold(u.names[0].name) === fold(use[i].value)));
     });
     if (!extra.length || isWord(use[1], "todo") || !fromLibrary(use)) continue;
+    if (!change) changes.push(change = { from: use, to: use });
     const left = names.filter(i => !extra.includes(i)).map(i => use[i]);
     change.to = left.length ? [put("traigamos", use[0]), ...listed(left), ...use.slice(names.at(-1)! + 1)] : [];
   }
+  changes.sort((a, b) => a.from[0].location.line - b.from[0].location.line);
   return changes;
+}
+
+/** La forma corta de una frase, si es una y está bien. */
+function short(line: Token[], uses: UseNode[]): Token[] | undefined {
+  try {
+    return new Phrase([...line], uses).short();
+  } catch (error) {
+    if (error instanceof NovaError) return undefined;
+    throw error;
+  }
 }
 
 const fromLibrary = (use: Token[]): boolean => ['"listas"', '"archivos"'].includes(use.at(-1)!.value);
@@ -617,7 +643,7 @@ const fromLibrary = (use: Token[]): boolean => ['"listas"', '"archivos"'].includ
 function namesOfOthers(tokens: Token[]): Set<string> {
   const names = new Set<string>();
   eachLine(tokens, [], line => {
-    const theirs = isWord(line[0], "accion") ? line.slice(1, 2) : isWord(line[0], "usar") && !fromLibrary(line) ? line.slice(1, -2) : [];
+    const theirs = isWord(line[0], "accion", "funcion") ? line.slice(1, 2) : isWord(line[0], "usar") && !fromLibrary(line) ? line.slice(1, -2) : [];
     for (const t of theirs) names.add(fold(t.value));
     return line;
   });
@@ -671,6 +697,7 @@ class Reverse {
         this.hide("escribir_archivo");
         return [...this.new("escribamos"), ...called[1], ...this.new("en", "el", "archivo"), ...called[0]];
     }
+    if (!second && isWord(first, "nada")) return this.new("no", "hagamos", "nada");
     if (!second && !["cortar", "seguir"].includes(first.value)) return undefined;
     if (second?.kind === "PUNCT" && ["=", ".", ":"].includes(second.value) && first.value !== "intentar") return undefined;
     switch (key(first.value)) {
@@ -700,7 +727,7 @@ class Reverse {
         if (!isWord(second, "cada") || (link < 0 && this.spot("desde") < 0)) return undefined;
         return [...this.new("para", "cada"), ...line.slice(2).map((t, i) => i + 2 === link ? put("de", t) : t)];
       }
-      case "accion": return this.action();
+      case "accion": case "funcion": return this.action();
       case "estructura": return [...this.new("armemos", "una"), first, ...line.slice(1, -1), ...this.new("que", "tiene"), line.at(-1)!];
       case "opciones": return [...this.new("armemos", "un", "tipo"), ...line.slice(1, -1), ...this.new("que", "puede", "ser"), line.at(-1)!];
       case "atender": {
@@ -754,11 +781,12 @@ class Reverse {
     }
     const saved = (word: string): Token[] => where ? [...this.new(",", word, "en"), where] : [];
 
-    if (!fixed && type && isWord(type[0], "lista") && isWord(type[1], "de") && isPunct(value[0], "[") && closing(value, 0) === value.length - 1) {
-      return [...this.new("creemos", "una", "lista", "de"), ...this.many(type.slice(2)), ...this.new("llamada"), name, ...(value.length > 2 ? [...this.new("que", "empieza", "con"), ...value] : []), ...saved("guardada")];
+    const full = value.length > 2 ? [...this.new("que", ...(fixed ? ["vale"] : ["empieza", "con"])), ...value] : fixed ? this.new("que", "vale", ...value.map(v => v.value)) : [];
+    if (type && isWord(type[0], "lista") && isWord(type[1], "de") && isPunct(value[0], "[") && closing(value, 0) === value.length - 1) {
+      return [...this.new("creemos", "una", "lista", "de"), ...this.many(type.slice(2)), ...this.new("llamada"), name, ...full, ...saved("guardada")];
     }
-    if (!fixed && type && isWord(type[0], "diccionario") && isWord(type[1], "de") && isPunct(value[0], "{") && closing(value, 0) === value.length - 1) {
-      return [...this.new("creemos", "un"), ...type, ...this.new("llamado"), name, ...(value.length > 2 ? [...this.new("que", "empieza", "con"), ...value] : []), ...saved("guardado")];
+    if (type && isWord(type[0], "diccionario") && isWord(type[1], "de") && isPunct(value[0], "{") && closing(value, 0) === value.length - 1) {
+      return [...this.new("creemos", "un"), ...type, ...this.new("llamado"), name, ...full, ...saved("guardado")];
     }
     const typed = type ? [...this.new("("), ...type, ...this.new(")")] : [];
     if (!fixed) return [...this.new("creemos", "un", "dato"), name, ...typed, ...this.new("que", "empieza", "en"), ...value, ...saved("guardado")];
@@ -857,7 +885,9 @@ function placesOf(source: string) {
 function losesNote({ from, to }: Change, { between }: ReturnType<typeof placesOf>): boolean {
   const place = new Map(from.map((t, i) => [t, i]));
   const notes = (part: Token[]) => part.slice(1).filter((t, i) => place.has(t) && place.get(part[i]) === place.get(t)! - 1 && between(part[i], t).includes("#")).length;
-  return notes(from) !== notes(to);
+  // Lo mismo si queda un renglón cortado afuera de los paréntesis.
+  const cut = outside(to).some(i => i > 0 && place.has(to[i]) && place.get(to[i - 1]) === place.get(to[i])! - 1 && between(to[i - 1], to[i]).includes("\n"));
+  return cut || notes(from) !== notes(to);
 }
 
 /** Escribe los cambios en el programa: lo que no se tocó queda igual, con sus comentarios. */

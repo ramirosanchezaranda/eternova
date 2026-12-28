@@ -2,7 +2,7 @@
   "name": "eternova",
   "displayName": "eterNova",
   "description": "Colores, errores mientras escribís, formato y un botón para ejecutar programas en eterNova, el lenguaje de programación en español",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "ramirosanchezaranda",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/ramirosanchezaranda/eternova.git" },

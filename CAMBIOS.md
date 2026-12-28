@@ -2,6 +2,20 @@
 
 Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
+## 1.1.0 · sin publicar
+
+- **Forma natural.** Los programas se escriben con frases: `creemos una lista de textos llamada nombres, guardada en "nombres.json"`, `armemos una función saludar que recibe un nombre (texto) y devuelve un texto:`, `para cada nombre de nombres:`. La forma corta (`dato`, `fijo`, `acción`) sigue andando igual, y se pueden mezclar. [Todas las frases](docs/manual.md#la-forma-corta).
+- **`eternova formatear --natural` y `--corto`** pasan un programa de una forma a la otra, sin cambiar lo que hace.
+- **Ordenar, filtrar y usar archivos sin traer nada:** `ordenemos productos por precio, de mayor a menor`, `armemos una lista baratos con cada p de productos que cumpla: p.precio < 1000`, `borremos el archivo "viejo.txt"`.
+- `está vacía`, `no está vacía` y `no es igual a`, con listas y textos.
+- `función` es lo mismo que `acción`.
+- El manual, los ejemplos, las explicaciones de los errores, los proyectos nuevos y la extensión de VS Code usan la forma natural.
+
+**Arreglado:**
+
+- Un nombre mal escrito en lo que recibe `filtrar` o `convertir` daba tres errores por la misma causa. Ahora da uno.
+- En Windows, `"notas.txt/"` contaba como un archivo que existe, y crear `"a/b/.."` no hacía lo mismo al ejecutar que al compilar.
+
 ## 1.0.0 · sin publicar
 
 - **Seis programas enteros en [`examples`](examples/LEEME.md):** stock y ventas, una web de tareas con cuentas, una API para un front, el clima, un buscador y un juego de preguntas.

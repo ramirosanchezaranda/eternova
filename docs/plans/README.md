@@ -2,7 +2,7 @@
 
 **Meta:** que `npm run progreso` dé 100% y se cumplan las cuatro condiciones de la [especificación](../especificacion.md#qué-significa-completo).
 
-**Hoy:** 98%, 164 de 166. Está todo hecho. Las dos que faltan son [instalar](../especificacion.md#57-instalar) y [publicar](../especificacion.md#77-publicación): se marcan cuando el paquete esté en npm y otra persona lo haya usado.
+**Hoy:** 98%, 171 de 173. Está todo hecho. Las dos que faltan son [instalar](../especificacion.md#57-instalar) y [publicar](../especificacion.md#77-publicación): se marcan cuando el paquete esté en npm y otra persona lo haya usado.
 
 | Plan | Qué deja | Tareas | Estado |
 |---|---|---|---|
@@ -11,19 +11,21 @@
 | [0.11 Herramientas](2026-12-22-0.11-herramientas.md) | Pruebas, formato, avisos, VS Code, página para probarlo, instalación | 12 | Hecha, menos probar la extensión en tu PC (tarea 9, paso 4) |
 | [1.0 Lanzamiento](2026-12-22-1.0-lanzamiento.md) | Seis programas de verdad, documentación final, npm | 10 | Hecha, menos la tarea 9: necesita tus cuentas |
 
+La 1.1 trajo la [forma natural](../especificacion.md#111-forma-natural): se decidió charlando y no tiene un plan aparte.
+
 Cada plan termina en una versión que se puede usar.
 
 ## Lo que falta, en orden
 
 Todo esto necesita a Ramiro: su computadora, sus cuentas o su nombre.
 
-1. **Probarlo en Windows.** Es lo único que puede traer sorpresas, así que va primero. En la carpeta del proyecto: `npm install`, `npm test` y, con Rust instalado, `npm run test:nativo` y `npm run paquete`. Después, a mano, contestar una pregunta con `ñ` ([0.9, tarea 1](2026-12-22-0.9-cerrar-lo-adelantado.md)). Si algo falla, se arregla antes de seguir.
+1. **Probarlo en Windows.** Se probó con Wine, que se parece pero no es Windows, así que va primero. En la carpeta del proyecto: `npm install`, `npm test` y, con Rust instalado, `npm run test:nativo` y `npm run paquete`. Después, a mano, contestar una pregunta con `ñ` ([0.9, tarea 1](2026-12-22-0.9-cerrar-lo-adelantado.md)). Si algo falla, se arregla antes de seguir.
 2. **Probar la extensión** en VS Code: `npm run editor` crea el `.vsix` ([0.11, tarea 9](2026-12-22-0.11-herramientas.md)).
 3. **Probar el clima con el servicio de verdad:** `eternova examples/clima/clima.nova "Buenos Aires"`. Se escribió sin poder conectarse a esa web.
 4. **Dárselo a alguien** que no conozca el proyecto, con el enlace al README y nada más. Ver dónde se traba.
 5. **Subir el código** a GitHub, público, y publicar el paquete: `npm login`, `npm publish --dry-run` para ver qué se sube, y `npm publish`.
 6. **Publicar la página** (`npm run sitio` la deja en `sitio/dist`) y adjuntar el `.vsix` a la versión de GitHub.
-7. **Cerrar:** la fecha en `CAMBIOS.md`, sacar del README que no está publicado, ✓ en 5.7 y 7.7, `git tag v1.0.0`.
+7. **Cerrar:** la fecha en `CAMBIOS.md`, sacar del README que no está publicado, ✓ en 5.7 y 7.7, `git tag v1.1.0`.
 
 Aparte, y sin apuro: seguir [la guía para publicar una web](../publicar.md) en un servidor de verdad, con dominio ([0.10, tarea 10](2026-12-22-0.10-web.md)).
 
@@ -37,6 +39,8 @@ Si alguna no te convence, cambiala antes de publicar: después, cambiar el lengu
 
 | Decisión | En vez de |
 |---|---|
+| La forma natural es la principal, y la corta sigue andando | Una sola de las dos |
+| "Que vale" no cambia y "que empieza en" sí | Tener que aclarar siempre "y no cambia" |
 | `opciones Pago:` y `según pago:` / `caso efectivo:` | `enum`, `switch`, `case` |
 | Acciones cortas: `con p: p.edad > 17` | `p => p.edad > 17` |
 | Llamar con punto: `personas.filtrar(...)` vale para cualquier acción, propia o de la biblioteca | Clases y métodos |
@@ -51,11 +55,11 @@ Si alguna no te convence, cambiala antes de publicar: después, cambiar el lengu
 
 ## Qué tan firme es la base
 
-Probado en Linux, con todo lo que está escrito como hecho:
+Probado en Linux, con todo lo que está escrito como hecho. En Windows, con Wine: las pruebas y la comparación de los dos motores.
 
 - Los ejemplos de la especificación y del manual pasan en los dos motores.
 - 450 programas inventados al azar, con casi todo el lenguaje, muestran exactamente lo mismo en los dos.
 - Casi 300.000 programas rotos a propósito: ninguno dio un error interno.
 - Los seis programas de `examples` se usaron de verdad, también compilados, y las dos webs, en un navegador.
 
-Lo que **no** está probado: nada en Windows ni en macOS, el clima con el servicio de verdad, y la guía para publicar desde el dominio en adelante.
+Lo que **no** está probado: nada en una computadora con Windows ni en macOS, el clima con el servicio de verdad, y la guía para publicar desde el dominio en adelante.

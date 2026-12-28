@@ -52,7 +52,7 @@ export function build(source: string, file?: string, read?: ReadFile, options?: 
 export function review(source: string, file?: string, read?: ReadFile): Built {
   const { program, ...built } = build(source, file, read);
   // Revisar completa y cambia el árbol: los avisos necesitan el programa tal como se escribió.
-  return { ...built, diagnostics: program ? warnings(parse(source, file).ast!) : built.diagnostics };
+  return { ...built, diagnostics: program ? warnings(parse(source, file).ast!).map(d => answer(d, source)) : built.diagnostics };
 }
 
 /** Analiza, revisa y traduce a Rust, para compilar a código nativo. */

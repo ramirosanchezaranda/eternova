@@ -87,9 +87,8 @@ const phrase = (text: string): Rule => ({ match: `(?<!${LETTER})${said(text)}`, 
 const ONE = "una|unos|unas|un";
 /** Después de un verbo, no es una frase si sigue como un nombre: "sumar(1, 2)", "leer = 1". */
 const FREE = "(?=\\s+[^=.\\s])";
-const STARTS = "(?:empieza\\s+(?:en|con)|vale)";
-const start: Rule = { match: `(?<!${LETTER})(que)\\s+(empieza)\\s+(en|con)(?!${LETTER})`, captures: named(...words(3)) };
 const saved: Rule = { match: `(?<!${LETTER})(guardad[oa])\\s+(en)(?=\\s*"[^"]*"${END})`, captures: named(...words(2)) };
+const fixed: Rule = { match: `(?<!${LETTER})(y)\\s+(no)\\s+(cambia)(?=${END})`, captures: named(...words(3)) };
 /** un nombre (texto) que empieza en "Ana" */
 const field = (stop: string): Rule[] => [
   { begin: `(?:(?<!${LETTER})(${ONE})\\s+)?(?<!${LETTER})(${NAME})\\s*\\(`, end: "\\)|$", beginCaptures: named(KEYWORD, FIELD), patterns: use("tipo") },
@@ -116,13 +115,13 @@ const natural: Rule[] = [
   {
     begin: `${verbs("crear")}\\s+(un)\\s+(dato)(?:\\s+(fijo)(?=\\s+(?!que\\s)))?\\s+(${NAME})\\s*(\\((?:[^()]|\\([^()]*\\))*\\))?(?:\\s*(que))?(?:\\s*(empieza)\\s+(en|con)|\\s*(vale))?(?!${LETTER})`, end: "$",
     beginCaptures: named(KEYWORD, KEYWORD, STORAGE, STORAGE, VARIABLE, { patterns: use("tipo") }, KEYWORD, KEYWORD, KEYWORD, KEYWORD),
-    patterns: [{ match: `(?<!${LETTER})(y)\\s+(no)\\s+(cambia)(?=${END})`, captures: named(...words(3)) }, saved, ...use("código")]
+    patterns: [fixed, saved, ...use("código")]
   },
   {
     begin: `${verbs("crear")}\\s+(una?)(?=\\s+(?:lista\\s+de|diccionario)(?!${LETTER}))`, end: "$", beginCaptures: named(KEYWORD, KEYWORD),
     patterns: [
       { match: `(?<!${LETTER})(llamad[oa])\\s+(${NAME})`, captures: named(KEYWORD, VARIABLE) },
-      { begin: `(?<!${LETTER})(que)\\s+(empieza)\\s+(en|con)(?!${LETTER})`, end: "$", beginCaptures: named(...words(3)), patterns: [saved, ...use("código")] },
+      { begin: `(?<!${LETTER})(que)\\s+(?:(empieza)\\s+(en|con)|(vale))(?!${LETTER})`, end: "$", beginCaptures: named(...words(4)), patterns: [saved, fixed, ...use("código")] },
       saved, ...use("texto"), MANY, ...use("tipo")
     ]
   },

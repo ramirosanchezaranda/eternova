@@ -49,7 +49,7 @@ Si alguna no te convence, cambiala antes de publicar: después, cambiar el lengu
 | Lo que empieza con `_` es privado de su archivo | `export`, `private` |
 | Quedan afuera clases, tareas a la vez, paquetes de terceros y expresiones regulares | Hacer un lenguaje más grande y más difícil |
 | Licencia MIT: cualquiera lo puede usar, también para vender | Una que obligue a compartir los cambios |
-| La página para probarlo es un cuaderno de día y un pizarrón de noche, con una ñ de ícono | Otra identidad: está en `sitio/estilos.css` y `sitio/icono.svg` |
+| La página es la presentación del proyecto, en negro con lima, violeta y naranja, y la demostración está adentro | Otra identidad: está en `sitio/estilos.css` y `sitio/icono.svg` |
 | La web de tareas es un almanaque de pared | Otro diseño: está en `examples/tareas/publico/estilos.css` |
 | La extensión da formato al guardar | Que cada uno lo prenda |
 

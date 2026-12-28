@@ -2,9 +2,9 @@
 
 **Un lenguaje de programación que se escribe como se habla, en español.** Con él se hacen programas de la terminal, páginas web y APIs.
 
-**[Probalo en el navegador](https://eternova-leng.vercel.app)**, sin instalar nada · [Manual](docs/manual.md) · [Cómo funciona por dentro](docs/como-funciona.md)
+**[Presentación y demostración](https://eternova-leng.vercel.app)**, sin instalar nada · [Manual](docs/manual.md) · [Cómo funciona por dentro](docs/como-funciona.md)
 
-[![La página para probar eterNova: a la izquierda un programa que calcula un promedio de notas y a la derecha su resultado](docs/imagenes/pagina.png)](https://eternova-leng.vercel.app)
+[![La presentación de eterNova: el título «Programar en español» sobre un planeta de tonos violetas y naranjas](docs/imagenes/pagina.jpg)](https://eternova-leng.vercel.app)
 
 *In English: eterNova is a programming language written in natural Spanish. It has a statically typed checker and two backends that must produce identical output: one generates JavaScript, the other native binaries through Rust. It comes with a browser playground, a VS Code extension and full documentation. No runtime dependencies.*
 
@@ -48,7 +48,7 @@ Solución: ¿Quisiste decir "edad"?
 Más detalle: eternova explicar N301
 ```
 
-En la página, las correcciones aparecen debajo de cada línea, como en un cuaderno, y muchas se arreglan con un toque:
+En la demostración, las correcciones aparecen debajo de cada línea, y muchas se arreglan con un toque:
 
 ![Un programa con dos errores marcados en rojo, cada uno con su explicación y un botón para corregirlo](docs/imagenes/errores.png)
 
@@ -125,9 +125,9 @@ En Windows, si PowerShell dice que la ejecución de scripts está deshabilitada,
 - **Ejecutables:** con [Rust](https://rustup.rs) instalado, `eternova compilar` hace un programa que funciona sin nada más.
 - **Extensión de VS Code:** colores, errores mientras escribís, formato y un botón para ejecutar.
 
-De noche, el cuaderno es un pizarrón:
+El programa y su resultado, lado a lado:
 
-![La misma página con los colores de un pizarrón verde](docs/imagenes/noche.png)
+![Un programa que calcula un promedio de notas y, a la derecha, su resultado](docs/imagenes/demostracion.png)
 
 ## Más
 

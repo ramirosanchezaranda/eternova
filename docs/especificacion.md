@@ -3104,8 +3104,9 @@ Funciona sin instalar nada más: lleva el compilador adentro. Se instala desde u
 
 ✓ Hecho
 
-Una página para probar eterNova sin instalar nada, en `sitio`:
+Una página que presenta el proyecto y permite probar eterNova sin instalar nada, en `sitio`:
 
+- La presentación dice qué está terminado y qué falta. Le habla a quien la visita de usted.
 - Editor con colores, resultado al lado y los errores señalados en la línea.
 - Ejemplos para elegir y un enlace para compartir el programa, que lleva el código en la misma dirección.
 - Se puede frenar un programa que no termina.

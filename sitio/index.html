@@ -3,64 +3,191 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>eterNova: programá en español</title>
-  <meta name="description" content="Probá eterNova sin instalar nada: un lenguaje de programación en español.">
-  <meta property="og:title" content="eterNova: programá en español">
-  <meta property="og:description" content="Un lenguaje de programación que se escribe como se habla. Probalo sin instalar nada.">
+  <title>eterNova: un lenguaje de programación en español</title>
+  <meta name="description" content="Presentación y demostración de eterNova, un lenguaje de programación que se escribe como se habla. Proyecto de Ramiro Sánchez Aranda.">
+  <meta property="og:title" content="eterNova: programar en español">
+  <meta property="og:description" content="Presentación y demostración de un lenguaje de programación que se escribe como se habla.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://eternova-leng.vercel.app/">
-  <meta property="og:image" content="https://eternova-leng.vercel.app/vista.png">
+  <meta property="og:image" content="https://eternova-leng.vercel.app/vista.jpg">
   <meta property="og:locale" content="es_AR">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1746b0" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0c1f19" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="preload" href="fuentes/host-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-  <header class="tapa">
-    <h1 class="nombre">eterNova</h1>
-    <p class="lema">Un lenguaje de programación en español</p>
-    <nav class="enlaces">
-      <a href="https://github.com/ramirosanchezaranda/eternova/blob/main/docs/manual.md">Manual</a>
-      <a href="https://github.com/ramirosanchezaranda/eternova#empezar">Instalarlo</a>
+  <a class="saltar" href="#demostracion">Ir a la demostración</a>
+
+  <header class="inicio">
+    <canvas id="planeta" aria-hidden="true"></canvas>
+    <svg class="orbita" viewBox="0 0 800 800" aria-hidden="true">
+      <g fill="none" stroke="currentColor" transform="rotate(-28 400 400)">
+        <ellipse cx="400" cy="400" rx="390" ry="150"/>
+        <path class="astro" d="M790 400m-22 0q22 0 22-22q0 22 22 22q-22 0-22 22q0-22-22-22z" fill="currentColor" stroke="none"/>
+      </g>
+    </svg>
+
+    <nav class="menu" aria-label="Principal">
+      <a class="marca" href="#">
+        <svg viewBox="0 0 74 20" aria-hidden="true" fill="currentColor"><path d="M8 1a9 9 0 0 0 0 18A13 13 0 0 1 8 1zM22 1a9 9 0 0 0 0 18a19 19 0 0 1 0-18z"/><circle cx="37" cy="10" r="9"/><path d="M52 1a9 9 0 0 1 0 18a19 19 0 0 0 0-18zM66 1a9 9 0 0 1 0 18A13 13 0 0 0 66 1z"/></svg>
+        eterNova
+      </a>
+      <ul>
+        <li><a href="#proyecto">Proyecto</a></li>
+        <li><a href="#demostracion">Demostración</a></li>
+        <li><a href="#arquitectura">Arquitectura</a></li>
+        <li><a href="#estado">Estado</a></li>
+      </ul>
+      <a class="codigo" href="https://github.com/ramirosanchezaranda/eternova">GitHub</a>
     </nav>
+
+    <div class="titular">
+      <p class="etapa">Proyecto demo, en etapa de finalización</p>
+      <h1>Programar<br>en español</h1>
+      <div class="bajada">
+        <p>eterNova es un lenguaje de programación que se lee como una frase. Se ejecuta en el navegador o en la terminal, y también se compila a un programa nativo.</p>
+        <p class="acciones">
+          <a class="boton lleno" href="#demostracion">Ver la demostración</a>
+          <a class="boton" href="https://github.com/ramirosanchezaranda/eternova/blob/main/docs/manual.md">Leer el manual</a>
+        </p>
+      </div>
+    </div>
   </header>
 
-  <main class="cuaderno">
-    <section class="programa" aria-label="Programa">
-      <div class="margen-superior">
-        <label class="elegir">Programa <select id="elegir"></select></label>
-        <button type="button" id="formatear">Formatear</button>
-        <button type="button" id="enlace">Copiar enlace</button>
+  <main>
+    <section class="proyecto" id="proyecto" aria-labelledby="t-proyecto">
+      <h2 id="t-proyecto">Un lenguaje propio, diseñado para que cada instrucción se entienda sin traducirla.</h2>
+      <div class="detalle">
+        <p>Cada programa se revisa antes de ejecutarse. Si hay un error, el lenguaje indica dónde está, qué ocurrió y cómo resolverlo. Con el mismo código se crean programas de terminal, páginas web y APIs.</p>
+        <p>La idea, el diseño del lenguaje y las decisiones son de Ramiro Sánchez Aranda. El código se desarrolló con Claude, de Anthropic.</p>
       </div>
-      <div id="editor"></div>
-      <p class="salir" id="salir">Para salir del editor con el teclado: Escape y después Tab.</p>
+
+      <ul class="laminas">
+        <li class="lamina clara">
+          <h3>Errores que orientan</h3>
+          <svg viewBox="0 0 240 240" aria-hidden="true"><g stroke="currentColor" stroke-width="1.5"><path d="M120 14v76M120 150v76M14 120h76M150 120h76M45 45l54 54M141 141l54 54M195 45l-54 54M99 141l-54 54"/></g></svg>
+          <p>Señalan el lugar exacto y proponen la solución, en palabras simples.</p>
+        </li>
+        <li class="lamina oscura">
+          <h3>Dos motores, un resultado</h3>
+          <svg viewBox="0 0 240 240" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="120" cy="78" rx="106" ry="36"/><ellipse cx="120" cy="106" rx="106" ry="36"/><ellipse cx="120" cy="134" rx="106" ry="36"/><ellipse cx="120" cy="162" rx="106" ry="36"/></g></svg>
+          <p>JavaScript y código nativo muestran lo mismo, letra por letra.</p>
+        </li>
+        <li class="lamina lima">
+          <h3><span>Escrito como</span> <span>se habla</span></h3>
+        </li>
+        <li class="lamina calor">
+          <h3>Sin dependencias</h3>
+          <div class="franjas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <p>Los programas se ejecutan sin ningún paquete externo.</p>
+        </li>
+      </ul>
     </section>
 
-    <div class="barra">
-      <button type="button" id="ejecutar" class="principal">Ejecutar</button>
-      <p id="estado" role="status"></p>
-    </div>
+    <section class="demo" id="demostracion" aria-labelledby="t-demo">
+      <div class="encabezado">
+        <h2 id="t-demo">Demostración</h2>
+        <p>Elija un ejemplo, modifíquelo y ejecútelo. Todo ocurre en su navegador: no se envía nada a un servidor.</p>
+      </div>
 
-    <section class="resultado" aria-label="Resultado">
-      <div id="salida" role="log"></div>
-      <form id="visitar" class="direccion" hidden>
-        <label for="ruta" id="sitio"></label>
-        <input id="ruta" value="/" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button>Ir</button>
-      </form>
-      <iframe id="pagina" title="La web de tu programa" sandbox="allow-scripts allow-forms allow-modals" hidden></iframe>
-      <section id="archivos" class="archivos" hidden>
-        <h2>Archivos que guardó</h2>
-        <div id="lista"></div>
-        <button type="button" id="borrar">Borrarlos</button>
-      </section>
+      <div class="cuaderno">
+        <section class="programa" aria-label="Programa">
+          <div class="margen-superior">
+            <label class="elegir"><span>Programa</span> <select id="elegir"></select></label>
+            <button type="button" id="formatear">Dar formato</button>
+            <button type="button" id="enlace">Copiar enlace</button>
+          </div>
+          <div id="editor"></div>
+          <p class="salir" id="salir">Para salir del editor con el teclado: Escape y después Tab.</p>
+        </section>
+
+        <div class="barra">
+          <button type="button" id="ejecutar" class="principal">Ejecutar</button>
+          <p id="estado-programa" role="status"></p>
+        </div>
+
+        <section class="resultado" aria-label="Resultado">
+          <div id="salida" role="log"></div>
+          <form id="visitar" class="direccion" hidden>
+            <label for="ruta" id="sitio"></label>
+            <input id="ruta" value="/" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button>Ir</button>
+          </form>
+          <iframe id="pagina" title="La página web del programa" sandbox="allow-scripts allow-forms allow-modals" hidden></iframe>
+          <section id="archivos" class="archivos" hidden>
+            <h3>Archivos guardados</h3>
+            <div id="lista"></div>
+            <button type="button" id="borrar">Borrar archivos</button>
+          </section>
+        </section>
+      </div>
+      <noscript>Para ejecutar programas es necesario habilitar JavaScript.</noscript>
+    </section>
+
+    <section class="arquitectura" id="arquitectura" aria-labelledby="t-arquitectura">
+      <h2 id="t-arquitectura">De la frase al resultado</h2>
+      <ol class="pasos">
+        <li><h3>Lectura</h3><p>Separa el texto en palabras, valores y signos.</p></li>
+        <li><h3>Frases</h3><p>Convierte cada frase en una instrucción.</p></li>
+        <li><h3>Revisión</h3><p>Deduce los tipos y detecta los errores.</p></li>
+        <li><h3>Traducción</h3><p>Genera JavaScript o Rust, según el destino.</p></li>
+        <li><h3>Comparación</h3><p>Las pruebas exigen el mismo resultado en ambos.</p></li>
+      </ol>
+      <dl class="cifras">
+        <div><dt>Pruebas automáticas, todas superadas</dt><dd>2.059</dd></div>
+        <div><dt>Comparaciones entre los dos motores, sin diferencias</dt><dd>528</dd></div>
+        <div><dt>Líneas de TypeScript, aproximadamente</dt><dd>11.800</dd></div>
+        <div><dt>Paquetes externos al ejecutar</dt><dd>Ninguno</dd></div>
+      </dl>
+      <p><a class="boton" href="https://github.com/ramirosanchezaranda/eternova/blob/main/docs/como-funciona.md">Cómo funciona por dentro</a></p>
+    </section>
+
+    <section class="ejemplo" aria-labelledby="t-ejemplo">
+      <div class="encabezado">
+        <h2 id="t-ejemplo">Una aplicación completa</h2>
+        <p>Cuentas, sesiones, vencimientos y archivos adjuntos. Está escrita por completo en eterNova. <a href="https://github.com/ramirosanchezaranda/eternova/tree/main/examples/tareas">Ver su código</a></p>
+      </div>
+      <img src="imagenes/tareas.webp" width="1600" height="1013" loading="lazy" alt="Lista de tareas con vencimientos y un almanaque que muestra la fecha del día">
+    </section>
+
+    <section class="estado" id="estado" aria-labelledby="t-estado">
+      <h2 id="t-estado">Estado del proyecto</h2>
+      <div>
+        <h3>Terminado</h3>
+        <ul>
+          <li>El lenguaje, con sus dos motores</li>
+          <li>El manual, la guía inicial y la especificación</li>
+          <li>Seis programas de ejemplo</li>
+          <li>La extensión para VS Code</li>
+          <li>Esta demostración</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Por finalizar</h3>
+        <ul>
+          <li>Verificación en equipos con Windows y macOS</li>
+          <li>Prueba con personas que no conozcan el proyecto</li>
+          <li>Publicación en npm</li>
+          <li>Publicación de la extensión para VS Code</li>
+        </ul>
+      </div>
     </section>
   </main>
 
-  <noscript>Para ejecutar programas hace falta JavaScript.</noscript>
+  <footer class="cierre">
+    <h2>Gracias por su visita</h2>
+    <p>Si desea conversar sobre este proyecto o sobre una oportunidad laboral, será un gusto responderle.</p>
+    <ul>
+      <li><a class="boton lleno" href="https://www.linkedin.com/in/ramirosanchezaranda">LinkedIn</a></li>
+      <li><a class="boton" href="https://github.com/ramirosanchezaranda">GitHub</a></li>
+      <li><a class="boton" href="https://rasadesign.studio">Portfolio</a></li>
+    </ul>
+    <p class="firma">Ramiro Sánchez Aranda, Buenos Aires. eterNova se distribuye con licencia MIT.</p>
+  </footer>
+
   <script src="principal.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /** Programas para empezar. Van del más corto al más largo. */
 export const EXAMPLES: { name: string; source: string }[] = [
-  { name: "Saludo", source: String.raw`# Cambiá lo que quieras y tocá Ejecutar
+  { name: "Saludo", source: String.raw`# Este programa se puede modificar y ejecutar
 
 preguntemos "¿Cómo te llamás?" y guardemos la respuesta en nombre
 creemos un dato letras que vale largo(nombre)
@@ -80,7 +80,7 @@ cuando alguien entre a "/":
     <title>Libro de visitas</title>
     <style>
       body { font: 18px/1.5 system-ui; margin: 24px; }
-      input, button { font: inherit; padding: 6px 10px; }
+      input, button { font: inherit; padding: 6px 10px; max-width: 100%; box-sizing: border-box; }
     </style>
     <h1>Libro de visitas</h1>
     <form method="post" action="/anotar">
@@ -95,7 +95,7 @@ cuando alguien mande un formulario a "/anotar" con pedido:
 
 escuchemos en el puerto 3000
 ` },
-  { name: "Con errores, para corregir", source: String.raw`# Tocá Ejecutar: las correcciones aparecen en rojo
+  { name: "Con errores, para corregir", source: String.raw`# Al ejecutarlo, las correcciones aparecen en rojo
 
 creemos un dato precios que vale [1500, 800, 2300]
 creemos un dato total que empieza en 0

@@ -145,7 +145,9 @@ export function createEditor(parent: HTMLElement, options: { describedBy: string
   return {
     text: () => view.state.doc.toString(),
     open(source) {
-      view.dispatch({ changes: replace(source), selection: { anchor: 0 }, effects: [quiet.of(null), correct.of({ marks: [], notes: false })], annotations: Transaction.addToHistory.of(false), scrollIntoView: true });
+      view.dispatch({ changes: replace(source), selection: { anchor: 0 }, effects: [quiet.of(null), correct.of({ marks: [], notes: false })], annotations: Transaction.addToHistory.of(false) });
+      // Con scrollIntoView, el editor arrastra la página entera hasta donde está él.
+      view.scrollDOM.scrollTop = 0;
     },
     rewrite(source) {
       const { head } = view.state.selection.main;

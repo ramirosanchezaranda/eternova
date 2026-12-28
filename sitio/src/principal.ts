@@ -5,6 +5,7 @@ import type { Diagnostic } from "../../src/diagnostics.js";
 import { format } from "../../src/index.js";
 import { createEditor } from "./editor.js";
 import { EXAMPLES } from "./ejemplos.js";
+import { planet } from "./planeta.js";
 import type { FromWorker, ToWorker } from "./trabajador.js";
 import { Browser, pathOf, type Answer, type Notice, type Sent, type Visit } from "./visitas.js";
 
@@ -12,7 +13,7 @@ import { Browser, pathOf, type Answer, type Notice, type Sent, type Visit } from
 declare const WORKER: string;
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const [choose, run, status, output, address, path, frame, filesBox] = [$<HTMLSelectElement>("elegir"), $<HTMLButtonElement>("ejecutar"), $("estado"), $("salida"), $<HTMLFormElement>("visitar"), $<HTMLInputElement>("ruta"), $<HTMLIFrameElement>("pagina"), $("archivos")];
+const [choose, run, status, output, address, path, frame, filesBox] = [$<HTMLSelectElement>("elegir"), $<HTMLButtonElement>("ejecutar"), $("estado-programa"), $("salida"), $<HTMLFormElement>("visitar"), $<HTMLInputElement>("ruta"), $<HTMLIFrameElement>("pagina"), $("archivos")];
 const FILE = "programa.nova";
 
 function make<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -52,7 +53,7 @@ function fillChoices(current: string): void {
     return all;
   };
   choose.replaceChildren(
-    ...(current === "enlace" ? [new Option("El del enlace", "enlace")] : []), ...(mine.length ? [group("Tuyos", mine.map((source, i): [string, string] => [`tuyo:${i}`, title(source)]).reverse())] : []),
+    ...(current === "enlace" ? [new Option("El del enlace", "enlace")] : []), ...(mine.length ? [group("Propios", mine.map((source, i): [string, string] => [`tuyo:${i}`, title(source)]).reverse())] : []),
     group("Ejemplos", EXAMPLES.map(({ name }, i): [string, string] => [`ejemplo:${i}`, name])), new Option("Uno nuevo", "nuevo")
   );
   choose.value = current;
@@ -100,7 +101,7 @@ function review(): Mark[] {
 /** En la hoja de al lado está la lista de lo que hay que corregir: cambia a medida que se corrige. */
 let listed = false;
 function list(errors: Mark[]): void {
-  if (!errors.length) return clear("Ya no quedan errores: tocá Ejecutar.");
+  if (!errors.length) return clear("Ya no quedan errores. Puede ejecutar el programa.");
   output.replaceChildren();
   say(errors.length === 1 ? "Hay un error." : `Hay ${errors.length} errores.`);
   point(errors);
@@ -114,7 +115,7 @@ function open(source: string, choice: string): void {
   [files, correcting] = [{}, false];
   editor.open(source);
   fillChoices(choice);
-  clear("Tocá Ejecutar para ver acá lo que hace.");
+  clear("Presione Ejecutar para ver aquí el resultado.");
   review();
 }
 
@@ -129,7 +130,7 @@ function tidy(): void {
   if (diagnostics.length) {
     correcting = true;
     review();
-    say("Para darle formato, primero corregí lo que está en rojo.");
+    say("Para dar formato, primero corrija lo señalado en rojo.");
   } else if (code !== editor.text()) editor.rewrite(code);
 }
 $("formatear").addEventListener("click", tidy);
@@ -143,7 +144,7 @@ $("enlace").addEventListener("click", async ({ currentTarget }) => {
     button.textContent = "Enlace copiado";
     setTimeout(() => { button.textContent = "Copiar enlace"; }, 2500);
   } catch {
-    prompt("Copiá el enlace:", link);
+    prompt("Copie el enlace:", link);
   }
 });
 
@@ -166,7 +167,7 @@ function newWorker(): Worker {
   fresh.addEventListener("error", event => {
     if (worker !== fresh) return;
     stop();
-    say("Falló eterNova, no tu programa.");
+    say("Ocurrió una falla en eterNova, no en su programa.");
     output.append(make("p", "problema", event.message));
   });
   return fresh;
@@ -183,10 +184,10 @@ function clear(invitation = ""): void {
 
 /** Mientras trabaja, el botón sirve para frenarlo. */
 function busy(working: boolean): void {
-  run.textContent = working ? "Frenar" : "Ejecutar";
+  run.textContent = working ? "Detener" : "Ejecutar";
   run.classList.toggle("frenar", working);
   clearTimeout(slow);
-  if (working) slow = setTimeout(() => say("Sigue trabajando. Si no tendría que tardar, tocá Frenar."), 10_000);
+  if (working) slow = setTimeout(() => say("El programa sigue en ejecución. Puede detenerlo."), 10_000);
 }
 
 function stop(): void {
@@ -212,7 +213,7 @@ function start(focus = true): void {
 /** En el teléfono el resultado está abajo: al llegar lo primero, se baja hasta ahí. */
 let below = false;
 function showBelow(): void {
-  if (below && innerWidth < 860) document.querySelector(".resultado")!.scrollIntoView();
+  if (below && innerWidth < 860) document.querySelector(".barra")!.scrollIntoView();
   below = false;
 }
 /** Al abrir la página se ejecuta un ejemplo solo: ahí no hay que llevarse el teclado a la pregunta. */
@@ -221,7 +222,7 @@ let asking = true;
 run.addEventListener("click", () => {
   if (run.classList.contains("frenar")) {
     stop();
-    say("Lo frenaste.");
+    say("Programa detenido.");
   } else start();
 });
 addEventListener("keydown", event => {
@@ -238,7 +239,7 @@ function bottom(): void {
 
 /** Dónde están los errores, para ir con un toque. */
 function point(marks: Mark[]): void {
-  const box = output.appendChild(make("p", "problema", "Las correcciones están en rojo en tu programa. "));
+  const box = output.appendChild(make("p", "problema", "Las correcciones figuran en rojo en el programa. "));
   for (const line of new Set(marks.map(m => m.from[0] + 1))) {
     const button = make("button", "", `Ir a la línea ${line}`);
     button.type = "button";
@@ -276,11 +277,11 @@ function hear(message: FromWorker): void {
       ({ files } = message);
       showFiles();
       if (message.problems.length) {
-        say("Se cortó por un error.");
+        say("El programa se detuvo por un error.");
         report(message.problems);
       } else if (message.port !== undefined) visitSite(message.port);
-      else if (message.stopped) say(`Lo cortamos: ya mostró ${MAX_LINES.toLocaleString("es")} líneas.`);
-      else say(message.exit ? `Terminó con código ${message.exit}.` : "Terminó.");
+      else if (message.stopped) say(`El programa se detuvo al llegar a ${MAX_LINES.toLocaleString("es")} líneas.`);
+      else say(message.exit ? `Finalizó con código ${message.exit}.` : "Finalizado.");
       showBelow();
   }
 }
@@ -302,7 +303,7 @@ function ask(question: string): void {
   output.append(form);
   bottom();
   if (asking) input.focus();
-  say("Espera tu respuesta.");
+  say("En espera de su respuesta.");
 }
 
 // ---------- visitar una web ----------
@@ -323,7 +324,7 @@ async function go(method: string, target: string, sent?: Sent): Promise<void> {
   const { target: place, page } = await browser!.open(method, target, sent);
   path.value = place;
   frame.srcdoc = page;
-  say("La web está prendida.");
+  say("La página web está en funcionamiento.");
 }
 
 address.addEventListener("submit", event => {
@@ -337,7 +338,7 @@ addEventListener("message", async ({ source, data, ports: [port] }) => {
   if (notice.kind === "pedir") return port.postMessage(await browser.fetch(notice));
   const target = pathOf(notice.url);
   if (target !== undefined) await go(notice.method, target, notice.sent);
-  else say(`Ese enlace lleva a otra web: ${notice.url}`);
+  else say(`Ese enlace lleva a otro sitio: ${notice.url}`);
 });
 
 // ---------- archivos ----------
@@ -354,15 +355,18 @@ function showFiles(): void {
 $("borrar").addEventListener("click", () => {
   files = {};
   showFiles();
-  say("Archivos borrados. La próxima vez empieza de cero.");
+  say("Archivos borrados. La próxima ejecución comienza de cero.");
 });
 
 // ---------- empezar ----------
+
+planet($<HTMLCanvasElement>("planeta"));
 
 function fromAddress(): boolean {
   const source = fromLink(location.hash);
   if (source === undefined) return false;
   open(source, "enlace");
+  $("demostracion").scrollIntoView();
   return true;
 }
 addEventListener("hashchange", fromAddress);

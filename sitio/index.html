@@ -23,22 +23,18 @@
 
   <header class="inicio">
     <canvas id="planeta" aria-hidden="true"></canvas>
-    <svg class="orbita" viewBox="0 0 800 800" aria-hidden="true">
-      <g fill="none" stroke="currentColor" transform="rotate(-28 400 400)">
-        <ellipse cx="400" cy="400" rx="390" ry="150"/>
-        <path class="astro" d="M790 400m-22 0q22 0 22-22q0 22 22 22q-22 0-22 22q0-22-22-22z" fill="currentColor" stroke="none"/>
-      </g>
-    </svg>
+    <div class="lugar" aria-hidden="true"></div>
 
     <nav class="menu" aria-label="Principal">
       <a class="marca" href="#">
-        <svg viewBox="0 0 74 20" aria-hidden="true" fill="currentColor"><path d="M8 1a9 9 0 0 0 0 18A13 13 0 0 1 8 1zM22 1a9 9 0 0 0 0 18a19 19 0 0 1 0-18z"/><circle cx="37" cy="10" r="9"/><path d="M52 1a9 9 0 0 1 0 18a19 19 0 0 0 0-18zM66 1a9 9 0 0 1 0 18A13 13 0 0 0 66 1z"/></svg>
+        <svg viewBox="-2 0 78 20" aria-hidden="true" fill="currentColor"><path d="M8 1a9 9 0 0 0 0 18A13 13 0 0 1 8 1zM22 1a9 9 0 0 0 0 18a19 19 0 0 1 0-18z"/><circle cx="37" cy="10" r="9"/><path d="M52 1a9 9 0 0 1 0 18a19 19 0 0 0 0-18zM66 1a9 9 0 0 1 0 18A13 13 0 0 0 66 1z"/></svg>
         eterNova
       </a>
       <ul>
         <li><a href="#proyecto">Proyecto</a></li>
         <li><a href="#demostracion">Demostración</a></li>
         <li><a href="#arquitectura">Arquitectura</a></li>
+        <li><a href="#diseno">Diseño</a></li>
         <li><a href="#estado">Estado</a></li>
       </ul>
       <a class="codigo" href="https://github.com/ramirosanchezaranda/eternova">GitHub</a>
@@ -73,7 +69,7 @@
         </li>
         <li class="lamina oscura">
           <h3>Dos motores, un resultado</h3>
-          <svg viewBox="0 0 240 240" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5"><ellipse cx="120" cy="78" rx="106" ry="36"/><ellipse cx="120" cy="106" rx="106" ry="36"/><ellipse cx="120" cy="134" rx="106" ry="36"/><ellipse cx="120" cy="162" rx="106" ry="36"/></g></svg>
+          <svg viewBox="0 0 240 240" aria-hidden="true"><path d="M112 20a100 100 0 0 0 0 200z" fill="var(--lavanda)"/><path d="M128 20a100 100 0 0 1 0 200z" fill="var(--durazno)"/></svg>
           <p>JavaScript y código nativo muestran lo mismo, letra por letra.</p>
         </li>
         <li class="lamina lima">
@@ -137,7 +133,7 @@
         <li><h3>Comparación</h3><p>Las pruebas exigen el mismo resultado en ambos.</p></li>
       </ol>
       <dl class="cifras">
-        <div><dt>Pruebas automáticas, todas superadas</dt><dd>2.059</dd></div>
+        <div><dt>Pruebas automáticas, todas superadas</dt><dd>2.062</dd></div>
         <div><dt>Comparaciones entre los dos motores, sin diferencias</dt><dd>528</dd></div>
         <div><dt>Líneas de TypeScript, aproximadamente</dt><dd>11.800</dd></div>
         <div><dt>Paquetes externos al ejecutar</dt><dd>Ninguno</dd></div>
@@ -153,6 +149,64 @@
       <img src="imagenes/tareas.webp" width="1600" height="1013" loading="lazy" alt="Lista de tareas con vencimientos y un almanaque que muestra la fecha del día">
     </section>
 
+    <section class="sistema" id="diseno" aria-labelledby="t-diseno">
+      <div class="encabezado">
+        <h2 id="t-diseno">Sistema de diseño</h2>
+        <p>Cinco colores, dos familias tipográficas y una escala de medidas. Toda esta página se construye con ellos. <a href="https://github.com/ramirosanchezaranda/eternova/blob/main/docs/diseno.md">Ver la guía</a></p>
+      </div>
+
+      <ul class="paleta">
+        <li style="--color: var(--negro); --parte: 5"><h3>Negro</h3><div><code>#000000</code><p>El espacio. Fondo principal.</p><p>Con blanco, 21,0:1</p></div></li>
+        <li class="sobre-claro" style="--color: var(--niebla); --parte: 3"><h3>Niebla</h3><div><code>#E9E8EC</code><p>Fondo de lectura.</p><p>Con negro, 17,2:1</p></div></li>
+        <li style="--color: var(--violeta); --parte: 2"><h3>Violeta</h3><div><code>#5C45D6</code><p>El lenguaje.</p><p>Con blanco, 6,4:1</p></div></li>
+        <li class="sobre-claro" style="--color: var(--naranja); --parte: 1"><h3>Naranja</h3><div><code>#FF6019</code><p>La luz del planeta.</p><p>Con negro, 6,9:1</p></div></li>
+        <li class="sobre-claro" style="--color: var(--lima); --parte: 1"><h3>Lima</h3><div><code>#D8FF45</code><p>La marca y las acciones.</p><p>Con negro, 18,3:1</p></div></li>
+      </ul>
+
+      <div class="ficha">
+        <h3>Símbolo</h3>
+        <div>
+          <svg class="simbolo" viewBox="-2 0 78 20" aria-hidden="true" fill="currentColor"><path d="M8 1a9 9 0 0 0 0 18A13 13 0 0 1 8 1zM22 1a9 9 0 0 0 0 18a19 19 0 0 1 0-18z"/><circle cx="37" cy="10" r="9"/><path d="M52 1a9 9 0 0 1 0 18a19 19 0 0 0 0-18zM66 1a9 9 0 0 1 0 18A13 13 0 0 0 66 1z"/></svg>
+          <p>Un planeta y sus fases, que se abren y se cierran como los paréntesis del código.</p>
+        </div>
+      </div>
+
+      <div class="ficha">
+        <h3>Color en el código</h3>
+        <div>
+          <pre class="muestra"><code><span class="c-palabra">creemos un dato</span> total <span class="c-palabra">que vale</span> <span class="c-valor">1500</span>
+<span class="c-palabra">mostremos</span> <span class="c-valor">"En total: $</span>{total}<span class="c-valor">"</span></code></pre>
+          <ul class="tonos">
+            <li style="--color: var(--lavanda)">Lavanda <code>#B3A5FF</code><p>Palabras del lenguaje</p></li>
+            <li style="--color: var(--blanco)">Blanco <code>#FFFFFF</code><p>Nombres propios</p></li>
+            <li style="--color: var(--durazno)">Durazno <code>#FFB185</code><p>Textos y números</p></li>
+            <li style="--color: var(--coral)">Coral <code>#FF8B80</code><p>Errores y su corrección</p></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="ficha">
+        <h3>Tipografía</h3>
+        <dl class="escala">
+          <div><dt class="e-titulo">Título</dt><dd>Host Grotesk media, de 40 a 88 px</dd></div>
+          <div><dt class="e-subtitulo">Subtítulo</dt><dd>Host Grotesk media, 28 px</dd></div>
+          <div><dt class="e-bajada">Bajada</dt><dd>Host Grotesk normal, de 18 a 22 px</dd></div>
+          <div><dt>Cuerpo</dt><dd>Host Grotesk normal, 18 px</dd></div>
+          <div><dt class="e-codigo">Código ñ 0O 1lI</dt><dd>Atkinson Hyperlegible Mono, 16 px</dd></div>
+        </dl>
+      </div>
+
+      <div class="ficha">
+        <h3>Criterios</h3>
+        <ul class="reglas">
+          <li>El lima se reserva para la marca y para lo que se puede accionar.</li>
+          <li>El degradado va siempre del violeta al naranja, como la luz sobre el planeta.</li>
+          <li>El texto de lectura supera el contraste mínimo de 4,5 a 1.</li>
+          <li>El movimiento se detiene si la persona lo pidió en su sistema.</li>
+        </ul>
+      </div>
+    </section>
+
     <section class="estado" id="estado" aria-labelledby="t-estado">
       <h2 id="t-estado">Estado del proyecto</h2>
       <div>
@@ -162,7 +216,7 @@
           <li>El manual, la guía inicial y la especificación</li>
           <li>Seis programas de ejemplo</li>
           <li>La extensión para VS Code</li>
-          <li>Esta demostración</li>
+          <li>El sistema de diseño y esta demostración</li>
         </ul>
       </div>
       <div>

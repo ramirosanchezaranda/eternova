@@ -2,7 +2,7 @@
 
 **Un lenguaje de programación que se escribe como se habla, en español.** Con él se hacen programas de la terminal, páginas web y APIs.
 
-**[Presentación y demostración](https://eternova-leng.vercel.app)**, sin instalar nada · [Manual](docs/manual.md) · [Cómo funciona por dentro](docs/como-funciona.md)
+**[Presentación y demostración](https://eternova-leng.vercel.app)**, sin instalar nada · [Manual](docs/manual.md) · [Cómo funciona por dentro](docs/como-funciona.md) · [Sistema de diseño](docs/diseno.md)
 
 [![La presentación de eterNova: el título «Programar en español» sobre un planeta de tonos violetas y naranjas](docs/imagenes/pagina.jpg)](https://eternova-leng.vercel.app)
 

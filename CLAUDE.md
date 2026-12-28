@@ -42,7 +42,7 @@ npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo
 | Archivos, teclado o red | `src/node.ts`, `src/native/server.ts` |
 | Un comando de la terminal | `src/cli.ts` |
 | Los colores, el editor | `editor/vscode` |
-| La página para probarlo | `sitio`, y `src/browser.ts` para lo que el motor necesita ahí |
+| La página para probarlo | `sitio`, y `src/browser.ts` para lo que el motor necesita ahí. Los colores y medidas, en `docs/diseno.md` |
 | Lo que entra y sale de JavaScript con `load` | `src/compiler/bridge.ts` |
 | Un mensaje de error | Donde se informa, y `src/explain.ts` |
 

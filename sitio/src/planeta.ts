@@ -1,6 +1,11 @@
 /** El planeta de la portada: un degradado con grano que se mueve despacio. Sin WebGL queda el de los estilos. */
 const VERTEX = "attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }";
-const FRAGMENT = `precision highp float;
+/** Los colores salen de los estilos: así el planeta cambia con la paleta. */
+const color = (name: string) => {
+  const hex = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+  return `vec3(${[1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(3)).join(", ")})`;
+};
+const fragment = () => `precision highp float;
 uniform vec2 size; uniform float time; uniform vec3 planet; uniform vec2 mouse;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) {
@@ -13,7 +18,7 @@ void main() {
   float r = length(q), t = time * .06;
   vec2 flow = q + .35 * vec2(noise(q * 1.3 + t), noise(q * 1.3 - t + 7.)) - .17;
   vec2 light = normalize(vec2(.62, .78) + mouse * .35);
-  vec3 violet = vec3(.36, .27, .84), orange = vec3(1., .38, .1), pale = vec3(1., .85, .74), pink = vec3(.93, .42, .72);
+  vec3 violet = ${color("violeta")}, orange = ${color("naranja")}, pale = mix(${color("durazno")}, vec3(1.), .4), pink = ${color("rosa")};
   float lit = dot(flow, light);
   vec3 body = mix(vec3(.015, .012, .03), violet, smoothstep(-.62, .12, lit));
   body = mix(body, pink, smoothstep(.02, .42, lit) * .75);
@@ -34,7 +39,7 @@ export function planet(canvas: HTMLCanvasElement): void {
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
   if (!gl) return;
   const program = gl.createProgram()!;
-  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
+  for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment()]] as const) {
     const shader = gl.createShader(type)!;
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
@@ -60,16 +65,16 @@ export function planet(canvas: HTMLCanvasElement): void {
     gl.uniform2f(mouse, x, y);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
-  const orbit = document.querySelector<SVGElement>(".orbita")!;
+  const spot = document.querySelector<HTMLElement>(".lugar")!;
   const fit = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
     const scale = Math.min(devicePixelRatio, 1.5);
     [canvas.width, canvas.height] = [Math.round(w * scale), Math.round(h * scale)];
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.uniform2f(size, canvas.width, canvas.height);
-    // La órbita dice dónde va el planeta: así los dos se acomodan con los estilos.
-    const box = orbit.getBoundingClientRect(), own = canvas.getBoundingClientRect();
-    gl.uniform3f(where, (box.left - own.left + box.width / 2) * scale, (box.top - own.top + box.height / 2) * scale, box.width * 0.34 * scale);
+    // Los estilos dicen dónde va el planeta y de qué tamaño.
+    const box = spot.getBoundingClientRect(), own = canvas.getBoundingClientRect();
+    gl.uniform3f(where, (box.left - own.left + box.width / 2) * scale, (box.top - own.top + box.height / 2) * scale, box.width / 2 * scale);
     draw(performance.now());
   };
   new ResizeObserver(fit).observe(canvas);

@@ -186,6 +186,12 @@ describe("cuando una frase no existe, dice cuál es", () => {
     expect(diagnostics.map(d => [d.message, d.location.column, d.location.endColumn])).toEqual([["no se puede sumar entero con texto", 9, 20]]);
   });
 
+  it("una estructura puede llamarse Textos", () => {
+    const code = "estructura Textos:\n  uno: texto\n\nacción ver(t: Textos) devuelve Textos:\n  devolver t\n\nmostrar ver(Textos(uno: \"a\")).uno";
+    expect(run(natural(code)).lines).toEqual(["a"]);
+    expect(short(natural(code))).toBe(code);
+  });
+
   it("un campo puede llamarse como un verbo", () => {
     expect(run("estructura P:\n  mostremos: texto\nmostremos P(mostremos: \"a\").mostremos").lines).toEqual(["a"]);
   });

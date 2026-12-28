@@ -195,7 +195,7 @@ class Phrase {
   }
   /** Un tipo: "textos" es "texto". */
   private type(to: number): Token[] {
-    return this.rest(to).map(t => t.kind === "WORD" && Object.hasOwn(PLURALS, key(t.value)) ? put(PLURALS[key(t.value)], t) : t);
+    return this.rest(to).map(t => t.kind === "WORD" && Object.hasOwn(PLURALS, t.value) ? put(PLURALS[t.value], t) : t);
   }
   /** Trae de la biblioteca una acción que usa la frase. */
   private bring(name: string, path: string): Token {
@@ -684,6 +684,8 @@ class Reverse {
     const { line } = this;
     const [first, second] = line;
     if (first.kind !== "WORD") return undefined;
+    // Un tipo que se llama "textos" se confundiría con el plural de "texto".
+    if (line.some((t, i) => t.kind === "WORD" && Object.hasOwn(PLURALS, t.value) && (isPunct(line[i - 1], ":") || isWord(line[i - 1], "de", "a", "devuelve", "opcional")))) return undefined;
     if (this.blocks.at(-1) === "estructura" && isPunct(second, ":")) return this.parameter(line);
     const rest = line.slice(1);
     const called = !this.own.has(key(first.value)) && isPunct(second, "(") && closing(line, 1) === line.length - 1 ? this.args(line, 1) : undefined;
@@ -703,6 +705,7 @@ class Reverse {
     switch (key(first.value)) {
       case "usar": {
         const end = this.spot("de");
+        if (end !== line.length - 2) return undefined;
         const names = outside(line, 1).filter(i => i < end && line[i].kind === "WORD").map(i => line[i]);
         return isWord(second, "todo") ? [...this.new("traigamos"), ...rest] : [...this.new("traigamos"), ...listed(names), ...line.slice(end)];
       }

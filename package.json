@@ -18,7 +18,7 @@
     "type": "git",
     "url": "git+https://github.com/ramirosanchezaranda/eternova.git"
   },
-  "homepage": "https://eternova-six.vercel.app",
+  "homepage": "https://eternova-leng.vercel.app",
   "type": "module",
   "sideEffects": false,
   "bin": {

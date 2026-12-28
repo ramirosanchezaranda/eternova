@@ -2,9 +2,9 @@
 
 **Un lenguaje de programación que se escribe como se habla, en español.** Con él se hacen programas de la terminal, páginas web y APIs.
 
-**[Probalo en el navegador](https://eternova-six.vercel.app)**, sin instalar nada · [Manual](docs/manual.md) · [Cómo funciona por dentro](docs/como-funciona.md)
+**[Probalo en el navegador](https://eternova-leng.vercel.app)**, sin instalar nada · [Manual](docs/manual.md) · [Cómo funciona por dentro](docs/como-funciona.md)
 
-[![La página para probar eterNova: a la izquierda un programa que calcula un promedio de notas y a la derecha su resultado](docs/imagenes/pagina.png)](https://eternova-six.vercel.app)
+[![La página para probar eterNova: a la izquierda un programa que calcula un promedio de notas y a la derecha su resultado](docs/imagenes/pagina.png)](https://eternova-leng.vercel.app)
 
 *In English: eterNova is a programming language written in natural Spanish. It has a statically typed checker and two backends that must produce identical output: one generates JavaScript, the other native binaries through Rust. It comes with a browser playground, a VS Code extension and full documentation. No runtime dependencies.*
 

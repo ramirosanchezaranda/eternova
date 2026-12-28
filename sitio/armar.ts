@@ -22,7 +22,7 @@ writeFileSync(here("dist/LICENCIAS.txt"), [...others].sort().map(name => {
   if (!license) throw new Error(`${name} no trae su licencia: hay que ver cuál es antes de publicar la página.`);
   return `${name}\n\n${readFileSync(`${folder}/${license}`, "utf8").trim()}\n`;
 }).join(`\n${"-".repeat(70)}\n\n`));
-for (const file of ["index.html", "estilos.css", "icono.svg"]) copyFileSync(here(file), here(`dist/${file}`));
+for (const file of ["index.html", "estilos.css", "icono.svg", "vista.png"]) copyFileSync(here(file), here(`dist/${file}`));
 for (const family of ["next", "mono"]) {
   const from = here(`../node_modules/@fontsource-variable/atkinson-hyperlegible-${family}`);
   copyFileSync(`${from}/files/atkinson-hyperlegible-${family}-latin-wght-normal.woff2`, here(`dist/fuentes/atkinson-hyperlegible-${family}-latin-wght-normal.woff2`));

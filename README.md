@@ -1,6 +1,14 @@
 # eterNova
 
-Un lenguaje de programación que se escribe como se habla, en español. Sirve para programas de la terminal, páginas web y APIs.
+**Un lenguaje de programación que se escribe como se habla, en español.** Con él se hacen programas de la terminal, páginas web y APIs.
+
+**[Probalo en el navegador](https://eternova-six.vercel.app)**, sin instalar nada · [Manual](docs/manual.md) · [Cómo funciona por dentro](docs/como-funciona.md)
+
+[![La página para probar eterNova: a la izquierda un programa que calcula un promedio de notas y a la derecha su resultado](docs/imagenes/pagina.png)](https://eternova-six.vercel.app)
+
+*In English: eterNova is a programming language written in natural Spanish. It has a statically typed checker and two backends that must produce identical output: one generates JavaScript, the other native binaries through Rust. It comes with a browser playground, a VS Code extension and full documentation. No runtime dependencies.*
+
+## Cómo se ve
 
 ```nova
 armemos una estructura Gasto que tiene:
@@ -40,6 +48,10 @@ Solución: ¿Quisiste decir "edad"?
 Más detalle: eternova explicar N301
 ```
 
+En la página, las correcciones aparecen debajo de cada línea, como en un cuaderno, y muchas se arreglan con un toque:
+
+![Un programa con dos errores marcados en rojo, cada uno con su explicación y un botón para corregirlo](docs/imagenes/errores.png)
+
 Una web son cuatro renglones:
 
 ```nova pedido: GET /hola/Ana
@@ -52,6 +64,37 @@ escuchemos en el puerto 3000
 ```salida
 <h1>Hola, Ana</h1>
 ```
+
+## Qué se puede hacer
+
+**[Tareas](examples/tareas/LEEME.md):** una web con cuentas, sesiones, vencimientos y archivos adjuntos, escrita entera en eterNova.
+
+![Una lista de tareas con un almanaque de pared al costado](docs/imagenes/tareas.png)
+
+**Un libro de visitas**, que anda adentro del navegador, con su servidor y sus archivos guardados:
+
+![El programa del libro de visitas y, al lado, la web funcionando con tres firmas](docs/imagenes/web.png)
+
+En **[examples](examples/LEEME.md)** hay más programas enteros: stock y ventas, una API, el clima, un buscador y un juego.
+
+## Por dentro
+
+Son unas 11.800 líneas de TypeScript, sin ningún paquete en lo que se ejecuta.
+
+```mermaid
+flowchart LR
+  A[archivo .nova] --> B[Lexer] --> C[Frases a forma corta] --> D[Parser] --> E[Revisor de tipos]
+  E --> F[JavaScript] --> H[Mismo resultado]
+  E --> G[Rust, ejecutable nativo] --> H
+```
+
+- **Dos motores que tienen que dar lo mismo, letra por letra.** Una prueba compila y ejecuta cada programa en los dos: 528 comparaciones, 0 diferencias.
+- **Más de 2.000 pruebas**, y dos herramientas aparte: una inventa programas y compara los motores, y la otra los rompe a propósito para buscar fallas.
+- **La documentación se ejecuta.** Cada ejemplo del manual y de la especificación es una prueba.
+- **Velocidad:** el ejecutable va de igual a 7 veces más lento que el mismo programa escrito a mano en Rust, con enteros exactos y posiciones comprobadas. [Las mediciones](docs/como-funciona.md).
+- **Los errores son parte del diseño:** dicen el problema, el lugar exacto y la solución, y uno no trae otros.
+
+La idea, el diseño del lenguaje y las decisiones son de [Ramiro Sánchez Aranda](https://github.com/ramirosanchezaranda). El código se escribió con Claude, de Anthropic.
 
 ## Empezar
 
@@ -82,7 +125,9 @@ En Windows, si PowerShell dice que la ejecución de scripts está deshabilitada,
 - **Ejecutables:** con [Rust](https://rustup.rs) instalado, `eternova compilar` hace un programa que funciona sin nada más.
 - **Extensión de VS Code:** colores, errores mientras escribís, formato y un botón para ejecutar.
 
-En **[examples](examples/LEEME.md)** hay seis programas enteros: stock y ventas, tareas con cuenta, una API, el clima, un buscador y un juego.
+De noche, el cuaderno es un pizarrón:
+
+![La misma página con los colores de un pizarrón verde](docs/imagenes/noche.png)
 
 ## Más
 

@@ -24,7 +24,7 @@ Todo esto necesita a Ramiro: su computadora, sus cuentas o su nombre.
 3. **Probar el clima con el servicio de verdad:** `eternova examples/clima/clima.nova "Buenos Aires"`. Se escribió sin poder conectarse a esa web.
 4. **Dárselo a alguien** que no conozca el proyecto, con el enlace al README y nada más. Ver dónde se traba.
 5. **Subir el código** a GitHub, público, y publicar el paquete: `npm login`, `npm publish --dry-run` para ver qué se sube, y `npm publish`.
-6. **Publicar la página** (`npm run sitio` la deja en `sitio/dist`) y adjuntar el `.vsix` a la versión de GitHub.
+6. La página ya está en [eternova-six.vercel.app](https://eternova-six.vercel.app): se actualiza sola con cada `git push`. Falta adjuntar el `.vsix` a la versión de GitHub.
 7. **Cerrar:** la fecha en `CAMBIOS.md`, sacar del README que no está publicado, ✓ en 5.7 y 7.7, `git tag v1.1.0`.
 
 Aparte, y sin apuro: seguir [la guía para publicar una web](../publicar.md) en un servidor de verdad, con dominio ([0.10, tarea 10](2026-12-22-0.10-web.md)).

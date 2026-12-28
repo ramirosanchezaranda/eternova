@@ -101,7 +101,7 @@ async function compile({ name, source, file = "p.nova", read }: Case, id: string
 }
 
 async function compare(c: Case, i: number): Promise<void> {
-  if (/^escuchar/m.test(c.source)) return;
+  if (/^escuch(ar|emos)/m.test(c.source)) return;
   const program = await compile(c, `p${i}`, 0);
   if (!program) return;
   const cwd = mkdtempSync(join(folder, "d"));
@@ -196,7 +196,7 @@ interface Step { route: string; headers?: Record<string, string>; form?: string;
 /** "more" hace algo más con cada servidor, y tiene que dar "wanted" en los dos. Recibe además la carpeta de temporales. */
 async function compareServer(c: Case, steps: Step[], more?: (port: number, temporary: string) => Promise<string>, wanted?: string): Promise<void> {
   const [mine, theirs] = [await freePort(), await freePort()];
-  const on = (port: number) => ({ ...c, source: c.source.replace(/^escuchar 3000/m, `escuchar ${port}`) });
+  const on = (port: number) => ({ ...c, source: c.source.replace(/^(escuchar|escuchemos en el puerto) 3000/m, `$1 ${port}`) });
   const program = await compile(on(theirs), "servidor", 1);
   if (!program) return;
   const [mineAt, theirsAt] = [0, 1].map(() => {
@@ -243,7 +243,7 @@ async function compareServer(c: Case, steps: Step[], more?: (port: number, tempo
       checked++;
       if (a !== wanted || b !== wanted) differ(`${c.name}: además`, `se esperaba: ${wanted}`, a, b);
     }
-    const clean = (text: string) => text.replace(/(Escuchando en \S+):\d+/, "$1").replace(/escuchar \d+/g, "escuchar");
+    const clean = (text: string) => text.replace(/(Escuchando en \S+):\d+/, "$1").replace(/(escuchar|puerto) \d+/g, "$1");
     if (clean(cliShown.text) !== clean(nativeShown.text)) differ(`${c.name}: avisos`, "", cliShown.text, nativeShown.text);
   } finally {
     cli.kill();

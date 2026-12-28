@@ -453,7 +453,7 @@ class Phrase {
     const link = () => { if (isPunct(this.here, ",") && !this.ended) this.i++; this.take("y"); };
     link();
     if (this.take("devuelve")) {
-      this.take("un") || this.take("una");
+      this.take(ARTICLES.join("|"));
       const end = [this.find(["y", "puede", "fallar"], false), this.line.findIndex((t, n) => n >= this.i && isPunct(t, ":"))].filter(n => n >= 0);
       const to = end.length ? Math.min(...end) : this.line.length;
       out.push(...this.new("devuelve"), ...this.type(isPunct(this.line[to - 1], ",") ? to - 1 : to));
@@ -854,7 +854,7 @@ class Reverse {
   private action(): Token[] | undefined {
     const { line } = this;
     const open = this.spot("(");
-    if (open < 0) return undefined;
+    if (open < 0 || line.slice(2, open).some(t => isWord(t, "que"))) return undefined;
     const params = this.args(line, open).map(p => this.parameter(p));
     if (params.some(p => !p)) return undefined;
     let after = line.slice(closing(line, open) + 1, -1);

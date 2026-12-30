@@ -104,5 +104,15 @@ para cada precio de precios:
   cambiemos totl a total + precio
 
 mostremos "Son " + total
+` },
+  { name: "Permisos y límites", source: String.raw`# La función dice que no usa nada, pero hace una pregunta.
+# eterNova lo detecta antes de ejecutar.
+
+armemos una función con_descuento que recibe un precio (entero desde 0) y devuelve un decimal y no usa nada:
+  preguntemos "¿Qué porcentaje?" y guardemos la respuesta en respuesta como entero
+  creemos un dato porcentaje (entero entre 0 y 100) que vale respuesta
+  devolver precio - precio * porcentaje / 100
+
+mostremos con_descuento(12000)
 ` }
 ];

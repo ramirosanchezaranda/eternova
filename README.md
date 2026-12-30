@@ -119,6 +119,9 @@ En Windows, si PowerShell dice que la ejecución de scripts está deshabilitada,
 - **Dos formas de escribir:** la natural, como arriba, y una [corta](docs/manual.md#la-forma-corta), que se pueden mezclar. Un comando pasa de una a la otra, y las dos andan igual de rápido.
 - **Todo en español:** el lenguaje, los errores, la ayuda y la documentación. Sin tildes también se entiende.
 - **Tipos que se deducen solos.** Un valor que puede faltar o una cuenta que puede fallar no se usan sin decir qué pasa en ese caso.
+- **Permisos a la vista:** una función puede decir `usa archivos` o `no usa nada`. Si después usa otra cosa, el programa [no se ejecuta](docs/manual.md#permisos).
+- **Límites:** `una edad (entero entre 0 y 120)`. Un valor imposible nunca llega a guardarse.
+- **Preparado para trabajar con una IA:** `eternova guía` le explica el lenguaje y `eternova revisar --json` le dice los errores, para que se corrija sola. [La guía](docs/ia.md).
 - **Datos que se guardan solos:** `creemos una lista de textos llamada nombres, guardada en "nombres.json"`.
 - **Una web sin instalar nada más:** rutas, formularios, archivos subidos, sesiones y JSON. El html se protege solo.
 - **Pruebas en el mismo archivo,** con archivos, respuestas, internet y fechas de mentira.

@@ -137,7 +137,7 @@ describe("los ejemplos de la página", () => {
   it.each(EXAMPLES.map(({ name, source }) => [name, source]))("%s: está prolijo, y anda o tiene los errores que tiene que tener", (name, source) => {
     expect(format(source).code).toBe(source);
     const { problems, question, server, shown } = play(source, name === "Saludo" ? ["Ana"] : []);
-    expect(problems.map(p => p.code)).toEqual(name.startsWith("Con errores") ? ["N301", "N303"] : []);
+    expect(problems.map(p => p.code)).toEqual(name.startsWith("Con errores") ? ["N301", "N303"] : name.startsWith("Permisos") ? ["N312"] : []);
     if (!problems.length) expect(shown.length > 0 || question !== undefined || server !== undefined).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
 - **Permisos.** Una acción puede decir qué usa: `armemos una función guardar que recibe un nombre (texto) y usa archivos:`. Si después usa internet, aunque sea a través de otra, el programa no se ejecuta (N312). Es opcional. [Cómo se usan](docs/manual.md#permisos).
 - **Límites.** Un número puede decir entre qué valores está: `una edad (entero entre 0 y 120)`, `un stock (entero desde 0)`. Si está escrito, el error sale antes de ejecutar (N313); si se calcula, al guardarlo (N410). [Más](docs/manual.md#10-estructuras).
+- **Para trabajar con una IA.** `eternova guía` le explica el lenguaje y `eternova revisar --json` le dice los errores para que se corrija sola. Los proyectos nuevos ya traen las instrucciones. [La guía](docs/ia.md).
 
 ## 1.1.0 · sin publicar
 

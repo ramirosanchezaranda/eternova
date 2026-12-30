@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { suggest } from "./diagnostics.js";
-import { build, buildNative, explain, format, NovaError, review, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
+import { build, buildNative, explain, format, guide, NovaError, review, runTests, showProblem, showTests, summary, testHost, type Diagnostic } from "./index.js";
 import { makeFolders, nodeHost, replaceFile } from "./node.js";
 import { newProject } from "./nuevo.js";
 import { textOf } from "./runtime/encoding.js";
@@ -15,11 +15,12 @@ const USAGE = `eterNova: un lenguaje de programación en español
   eternova principal.nova             ejecuta un programa
   eternova nuevo tienda               crea la carpeta tienda con un programa para empezar; con --web, una web
   eternova probar                     ejecuta las pruebas de esta carpeta, o las de un archivo: probar precios.nova
-  eternova revisar                    busca errores y descuidos en esta carpeta, sin ejecutar
+  eternova revisar                    busca errores y descuidos en esta carpeta, sin ejecutar; con --json, para otro programa
   eternova formatear                  deja parejo el código de esta carpeta; con --revisar, solo avisa
                                       con --natural o --corto, además lo pasa a esa forma de escribir
   eternova compilar principal.nova    crea un ejecutable (necesita Rust)
   eternova explicar N303              explica un error, con ejemplos
+  eternova guía                       todo lo que necesita una IA para escribir eterNova
   eternova traducir principal.nova    muestra el JavaScript que genera; con rust al final, el Rust
   eternova --versión                  dice qué versión es`;
 
@@ -116,8 +117,9 @@ function test(places: string[]): void {
   if (reports.some(r => r.diagnostics.length || r.results.some(t => t.problem))) process.exitCode = 1;
 }
 
-function check(places: string[]): void {
+function check(places: string[], json: boolean): void {
   const shown = new Set<string>(); // lo que está mal en un archivo compartido aparece en todos los que lo usan
+  const problems: object[] = [];
   let errors = 0;
   for (const file of novaFiles(places)) {
     const { diagnostics, sources } = review(read(file) ?? stop(`No se pudo leer el archivo: ${file}`), file, read);
@@ -126,11 +128,14 @@ function check(places: string[]): void {
       if (shown.has(text)) continue;
       shown.add(text);
       if (!d.warning) errors++;
-      console.error(`\n${text}`);
+      const { file: archivo, line: linea, column: columna, endLine: hasta_linea, endColumn: hasta_columna } = d.location;
+      problems.push({ tipo: d.warning ? "aviso" : "error", codigo: d.code, archivo, linea, columna, hasta_linea, hasta_columna, problema: d.message, solucion: d.help });
+      if (!json) console.error(`\n${text}`);
     }
   }
   if (errors) process.exitCode = 1;
-  else console.log(`Sin errores.${shown.size ? ` ${shown.size} ${shown.size === 1 ? "aviso" : "avisos"}.` : ""}`);
+  if (json) console.log(JSON.stringify({ errores: errors, avisos: problems.length - errors, problemas: problems }));
+  else if (!errors) console.log(`Sin errores.${shown.size ? ` ${shown.size} ${shown.size === 1 ? "aviso" : "avisos"}.` : ""}`);
 }
 
 function tidy(places: string[], onlyCheck: boolean, style?: "natural" | "corta"): void {
@@ -174,7 +179,7 @@ function version(): string {
   return JSON.parse(text).version;
 }
 
-const COMMANDS = ["nuevo", "probar", "revisar", "formatear", "compilar", "explicar", "traducir"];
+const COMMANDS = ["nuevo", "probar", "revisar", "formatear", "compilar", "explicar", "traducir", "guía", "guia"];
 
 function main(args: string[]): void {
   const first = args[0]?.normalize();
@@ -183,7 +188,8 @@ function main(args: string[]): void {
   const command = COMMANDS.includes(first) ? args.shift() : undefined;
   if (command === "nuevo") return create(args.filter(a => a !== "--web"), args.includes("--web"));
   if (command === "probar") return test(args.map(slashes));
-  if (command === "revisar") return check(args.map(slashes));
+  if (command === "revisar") return check(args.filter(a => a !== "--json").map(slashes), args.includes("--json"));
+  if (command === "guía" || command === "guia") return console.log(guide().trimEnd());
   if (command === "formatear") {
     const style = args.includes("--natural") ? "natural" : args.includes("--corto") ? "corta" : undefined;
     return tidy(args.filter(a => !["--revisar", "--natural", "--corto"].includes(a)).map(slashes), args.includes("--revisar"), style);

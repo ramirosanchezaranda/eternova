@@ -16,8 +16,8 @@ const eternovaIn = (env: NodeJS.ProcessEnv, ...args: string[]) => {
 describe("un proyecto nuevo", () => {
   const [plain, web] = [newProject("tienda", false), newProject("tienda", true)];
   it("trae lo que tiene que traer", () => {
-    expect(Object.keys(plain).sort()).toEqual([".gitignore", "LEEME.md", "principal.nova"]);
-    expect(Object.keys(web).sort()).toEqual([".gitignore", "LEEME.md", "principal.nova", "publico/estilos.css"]);
+    expect(Object.keys(plain).sort()).toEqual([".gitignore", "AGENTS.md", "CLAUDE.md", "LEEME.md", "principal.nova"]);
+    expect(Object.keys(web).sort()).toEqual([".gitignore", "AGENTS.md", "CLAUDE.md", "LEEME.md", "principal.nova", "publico/estilos.css"]);
     for (const files of [plain, web]) expect(files["LEEME.md"]).toMatch(/^# tienda\n[\s\S]*eternova principal\.nova[\s\S]*eternova probar[\s\S]*eternova compilar/);
   });
   it.each([["de consola", plain], ["web", web]])("%s: anda sin tocar nada", (_, files) => {
@@ -60,7 +60,7 @@ describe("la terminal", () => {
     for (const flag of ["--versión", "--version", "-v"]) expect(eternova(flag)).toEqual({ status: 0, out: `${version}\n`, err: "" });
     const help = eternova();
     expect(help).toMatchObject({ status: 0, err: "" });
-    for (const command of ["nuevo", "probar", "revisar", "formatear", "compilar", "explicar", "traducir", "--versión"]) expect(help.out).toMatch(new RegExp(`^  eternova ${command}`, "m"));
+    for (const command of ["nuevo", "probar", "revisar", "formatear", "compilar", "explicar", "guía", "traducir", "--versión"]) expect(help.out).toMatch(new RegExp(`^  eternova ${command}`, "m"));
     for (const flag of ["--ayuda", "--help", "-h"]) expect(eternova(flag)).toEqual(help);
   });
   it("si no entiende, dice qué falta", () => inFolder(() => {
@@ -91,6 +91,25 @@ describe("la terminal", () => {
     writeAll(".", { "b.nova": "acción doble(n: entero) devuelve entero:\n  devolver z" });
     expect(found("a.nova", "c", "b.nova")).toEqual([1, "", ["Error N301 en b.nova"]]);
   }));
+  it("revisar --json lo dice para otro programa, siempre en una línea", () => inFolder(() => {
+    const found = (...args: string[]) => {
+      const { status, out, err } = eternova("revisar", ...args);
+      expect([err, out.split("\n").length]).toEqual(["", 2]);
+      return [status, JSON.parse(out)];
+    };
+    writeAll(".", { "a.nova": "mostremos 1" });
+    expect(found("--json")).toEqual([0, { errores: 0, avisos: 0, problemas: [] }]);
+    writeAll(".", { "a.nova": "creemos un dato edad que vale 1\nmostremos \"ñ\" + edda", "b.nova": "acción f():\n  dato x = 1\nf()" });
+    expect(found("a.nova", "--json", "b.nova")).toEqual([1, { errores: 1, avisos: 1, problemas: [
+      { tipo: "error", codigo: "N301", archivo: "a.nova", linea: 2, columna: 17, hasta_linea: 2, hasta_columna: 21, problema: '"edda" no existe', solucion: '¿Quisiste decir "edad"?' },
+      { tipo: "aviso", codigo: "N601", archivo: "b.nova", linea: 2, columna: 8, hasta_linea: 2, hasta_columna: 9, problema: '"x" no se usa', solucion: expect.any(String) }
+    ] }]);
+  }));
+  it("la guía para una IA", () => {
+    const { status, out } = eternova("guía");
+    expect([status, eternova("guia").out]).toEqual([0, out]);
+    expect(out).toContain("- leer_archivo(texto) devuelve texto o falla");
+  });
   it("entiende los programas que guardan otros editores", () => inFolder(() => {
     writeFileSync("ansi.nova", Buffer.from('fijo año = "ñandú"\r\nmostrar año', "latin1"));
     writeFileSync("utf16.nova", Buffer.from('\uFEFFfijo año = "ñandú"\r\nmostrar año\r\n', "utf16le"));

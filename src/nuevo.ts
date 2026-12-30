@@ -137,6 +137,18 @@ li {
 }
 `;
 
+/** Lo leen Cursor, Codex y otros. Claude Code lee CLAUDE.md, que lo trae. */
+const AGENTS = `# Para una IA que trabaje acá
+
+Este proyecto está en eterNova, un lenguaje de programación en español. No se parece del todo a ningún otro: antes de escribir o cambiar código, ejecutá \`eternova guía\` y leé lo que muestra.
+
+Después de cada cambio:
+
+1. \`eternova revisar --json\`, y corregí hasta que \`errores\` sea 0. \`eternova explicar N303\` explica un error.
+2. \`eternova probar\`. Lo nuevo lleva su prueba en el mismo archivo.
+3. \`eternova formatear\`.
+`;
+
 /** Los archivos de un proyecto para empezar: su ubicación y su contenido. */
 export function newProject(name: string, web: boolean): Record<string, string> {
   const run = web ? "Prendela y abrí http://localhost:3000 en el navegador. Se corta con Ctrl+C:" : "Ejecutalo:";
@@ -164,6 +176,8 @@ Creá un ejecutable (necesita [Rust](https://rustup.rs)). ${compiled}
 eternova compilar principal.nova
 \`\`\`
 `,
+    "AGENTS.md": AGENTS,
+    "CLAUDE.md": "@AGENTS.md\n",
     ".gitignore": `# Las claves\n.env\n\n# Los ejecutables\nprincipal\n*.exe\n${web ? "\n# Los datos que guarda la web\n*.json\n" : ""}`
   };
 }

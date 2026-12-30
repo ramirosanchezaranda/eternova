@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MANUAL, withErrorTable } from "../docs/generar.js";
+import { GUIDE, MANUAL, withErrorTable } from "../docs/generar.js";
 import { fold } from "../src/diagnostics.js";
-import { build, buildNative, format, review } from "../src/index.js";
+import { build, buildNative, format, guide, review } from "../src/index.js";
 import { RESERVED } from "../src/parser/parser.js";
 import { LIBRARY, libraryNames } from "../src/stdlib.js";
 import { examples, from, run, start, terminal } from "./ayuda.js";
@@ -10,7 +10,7 @@ import { TOOLS } from "./especificacion.js";
 
 const read = (path: string | URL) => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const manual = read(MANUAL);
-const documents: [name: string, text: string, main?: string][] = [["manual", manual], ["README", read("../README.md")], ["aprender", read("../docs/aprender.md"), "gastos.nova"]];
+const documents: [name: string, text: string, main?: string][] = [["manual", manual], ["README", read("../README.md")], ["aprender", read("../docs/aprender.md"), "gastos.nova"], ["guía para una IA", guide()]];
 
 for (const [name, text, main] of documents) {
   describe(`ejemplos: ${name}`, () => {
@@ -46,6 +46,11 @@ it.each(documents)("los ejemplos no dan avisos, y están parejos: %s", (_, text)
 
 it("la tabla de errores está al día (si falla: npm run docs)", () => {
   expect(withErrorTable(manual)).toBe(manual);
+});
+
+it("la guía para una IA está al día (si falla: npm run docs)", () => {
+  expect(read(GUIDE)).toBe(guide());
+  for (const name of Object.keys(LIBRARY)) for (const offered of libraryNames(name)) expect(guide(), offered).toContain(offered);
 });
 
 it("la traducción que muestra la guía es la real", () => {

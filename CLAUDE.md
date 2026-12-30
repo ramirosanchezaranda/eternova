@@ -25,7 +25,7 @@ npm run medir                     # velocidad: si tocaste runtime, prelude o nat
 npm run paquete                   # arma el paquete, lo instala y lo usa: si tocaste package.json o cli
 npm run editor                    # arma la extensión de VS Code. Con editor:gramatica, solo los colores: si tocaste gramatica.ts
 npm run sitio                     # arma la página para probarlo, en sitio/dist: se abre index.html
-npm run docs                      # rehace la tabla de errores del manual: si tocaste explain
+npm run docs                      # rehace la tabla de errores del manual y la guía para una IA: si tocaste explain, guide, builtins o stdlib
 npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo que hay en src
 ```
 
@@ -44,6 +44,8 @@ npm run nova -- archivo.nova      # lo mismo que "eternova archivo.nova", con lo
 | Los colores, el editor | `editor/vscode` |
 | La página para probarlo | `sitio`, y `src/browser.ts` para lo que el motor necesita ahí. Los colores y medidas, en `docs/diseno.md` |
 | Lo que entra y sale de JavaScript con `load` | `src/compiler/bridge.ts` |
+| Qué puede usar una acción (`usa archivos`) | `src/permits.ts` |
+| La guía para una IA (`eternova guía`, `docs/ia.md`) | `src/guide.ts` |
 | Un mensaje de error | Donde se informa, y `src/explain.ts` |
 
 ## Reglas

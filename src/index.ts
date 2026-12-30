@@ -11,6 +11,7 @@ import { warnings } from "./warnings.js";
 export { NovaError, render, type Diagnostic, type Sources } from "./diagnostics.js";
 export { explain } from "./explain.js";
 export { format } from "./format.js";
+export { guide } from "./guide.js";
 export { memoryFiles } from "./runtime/memory.js";
 export { NovaFailure } from "./runtime/runtime.js";
 export { runTests, showProblem, showTests, summary, testHost, type TestReport } from "./testing.js";

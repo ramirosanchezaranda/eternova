@@ -3214,7 +3214,7 @@ N601 línea 4: el resultado de "ordenar" no se usa
 
 ✓ Hecho
 
-`eternova nuevo tienda` crea la carpeta `tienda` con `principal.nova` (un programa corto, con una prueba), `LEEME.md` (cómo ejecutarlo, probarlo y compilarlo) y `.gitignore`. Con `--web`, el programa es una web con una página, un formulario y `publico/estilos.css`.
+`eternova nuevo tienda` crea la carpeta `tienda` con `principal.nova` (un programa corto, con una prueba), `LEEME.md` (cómo ejecutarlo, probarlo y compilarlo), `.gitignore` y lo que necesita [una IA](#58-para-una-ia). Con `--web`, el programa es una web con una página, un formulario y `publico/estilos.css`.
 
 Lo que crea anda sin tocar nada: `eternova probar` da todo bien y `eternova formatear --revisar` no encuentra nada. Si la carpeta existe y tiene algo adentro, no la toca y termina con código 2.
 
@@ -3251,6 +3251,16 @@ Una página que presenta el proyecto y permite probar eterNova sin instalar nada
 
 - El paquete no depende de ningún otro y pesa menos de 1 MB.
 - `eternova --versión` dice cuál es. `eternova --ayuda` muestra los comandos, igual que `eternova` solo.
+
+### 5.8 Para una IA
+
+✓ Hecho
+
+Una IA que nunca vio eterNova tiene que poder escribirlo, revisarlo y corregirse sola.
+
+- `eternova revisar --json` muestra una sola línea de JSON, aunque no haya nada mal: `{"errores":1,"avisos":0,"problemas":[...]}`. Cada problema trae `tipo` (`error` o `aviso`), `codigo`, `archivo`, `linea`, `columna`, `hasta_linea`, `hasta_columna` (sin incluir), `problema` y, si hay, `solucion`. Las claves van sin tildes. Lo demás es igual que sin `--json`: qué revisa y el código 1 si hay errores.
+- `eternova guía` muestra lo que hace falta para escribir eterNova: cómo trabajar, las reglas que no se adivinan, todas las frases con ejemplos y la biblioteca con sus tipos. Es [esta página](ia.md), y sus ejemplos se prueban.
+- `eternova nuevo` agrega `AGENTS.md`, que es lo que leen Cursor, Codex y otros, y `CLAUDE.md`, que lleva a Claude Code ahí. Dicen que se lea la guía y que se revise con `--json`.
 
 ---
 

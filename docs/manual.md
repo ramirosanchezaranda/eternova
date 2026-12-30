@@ -1,6 +1,6 @@
 # Manual de eterNova
 
-Versión 1.1. Para aprender el lenguaje desde cero y para consultarlo después.
+Versión 1.2. Para aprender el lenguaje desde cero y para consultarlo después.
 
 **Contenido:** [1. Primer programa](#1-primer-programa) · [2. Datos](#2-datos) · [3. Tipos](#3-tipos) · [4. Cuentas y textos](#4-cuentas-y-textos) · [5. Decidir](#5-decidir) · [6. Repetir](#6-repetir) · [7. Listas](#7-listas) · [8. Acciones](#8-acciones) · [9. Contratos](#9-contratos) · [10. Estructuras](#10-estructuras) · [11. Opciones](#11-opciones) · [12. Valores opcionales](#12-valores-opcionales) · [13. Diccionarios](#13-diccionarios) · [14. Fallas](#14-fallas) · [15. Acciones como valores](#15-acciones-como-valores) · [16. Tipos variables](#16-tipos-variables) · [17. Preguntar](#17-preguntar) · [18. Varios archivos](#18-varios-archivos) · [19. Pruebas](#19-pruebas) · [20. Guardar datos](#20-guardar-datos) · [21. Fechas, azar y sistema](#21-fechas-azar-y-sistema) · [22. Internet](#22-internet) · [23. Páginas HTML](#23-páginas-html) · [24. Servidor web](#24-servidor-web) · [25. Biblioteca](#25-biblioteca) · [26. Errores](#26-errores) · [27. Herramientas](#27-herramientas) · [28. Crear un ejecutable](#28-crear-un-ejecutable) · [29. Usarlo desde JavaScript](#29-usarlo-desde-javascript) · [30. Consulta rápida](#30-consulta-rápida) · [31. Lo que eterNova no hace](#31-lo-que-eternova-no-hace)
 
@@ -2595,6 +2595,8 @@ eternova formatear --revisar
 El primero ejecuta las [pruebas](#19-pruebas), el segundo busca [errores y avisos](#26-errores) y el tercero dice qué archivos están desparejos, sin cambiarlos. Los tres recorren la carpeta donde estás. También se les puede decir un archivo u otra carpeta, y terminan con código 1 si algo está mal.
 
 **Escribir en VS Code.** La extensión pinta el código, marca los errores mientras escribís, da formato al guardar, completa los nombres y ejecuta con un botón. Trae eterNova adentro, así que no necesita nada más. En la carpeta del proyecto, `npm run editor` crea el archivo `eternova-<versión>.vsix` en `editor/vscode`. Se instala desde VS Code: en **Extensiones**, el menú de los tres puntos, **Instalar desde VSIX**.
+
+**Trabajar con una IA.** `eternova guía` muestra lo que Claude, Cursor o cualquier otra necesita para escribir eterNova: las frases, las reglas que no se adivinan y la biblioteca. `eternova revisar --json` dice los errores de una forma que puede leer sola, y así se corrige sin que se los copies. Los proyectos que crea `eternova nuevo` ya se lo indican, en `AGENTS.md` y `CLAUDE.md`. Si trabajás en un chat, alcanza con pegarle [la guía](ia.md).
 
 ## 28. Crear un ejecutable
 

@@ -1,0 +1,42 @@
+# Números con límites: lo que se guarda y lo que se rechaza tiene que ser igual en los dos motores.
+traigamos de_json y a_json de "json"
+
+armemos una estructura Persona que tiene:
+  un nombre (texto)
+  una edad (entero entre 0 y 120)
+  una altura (opcional decimal entre 0.3 y 2.8) que empieza en nada
+
+armemos un tipo Pago que puede ser:
+  efectivo
+  tarjeta(cuotas: entero entre 1 y 12)
+
+creemos una lista de Persona llamada personas
+creemos un dato puntos (entero desde -5) que empieza en -5
+
+armemos una función sumar_puntos que recibe unos nuevos (entero entre 1 y 10) y devuelve un entero:
+  sumemos nuevos a puntos
+  devolver puntos
+
+agreguemos Persona(nombre: "Ana", edad: 120, altura: 1.62) a personas
+cambiemos personas[0].edad a personas[0].edad - 120
+cambiemos personas[0].altura a personas[0].altura si falta 1 + 1
+mostremos personas
+cambiemos personas[0].altura a nada
+mostremos a_json(personas)
+mostremos sumar_puntos(5) + sumar_puntos(puntos + 10)
+
+para cada json de ["\{\"nombre\": \"Leo\", \"edad\": 121}", "\{\"nombre\": \"Leo\", \"edad\": 3, \"altura\": 0.2}", "\{\"nombre\": \"Leo\", \"edad\": 3, \"altura\": 1}", "\{\"nombre\": \"Leo\", \"edad\": \"x\"}"]:
+  intentemos:
+    mostremos de_json(json) como Persona
+  si falla por un motivo:
+    mostremos motivo
+
+para cada json de ["[\{\"tarjeta\": \{\"cuotas\": 12}}, \"efectivo\"]", "[\{\"tarjeta\": \{\"cuotas\": 13}}]"]:
+  intentemos:
+    mostremos de_json(json) como lista de Pago
+  si falla por un motivo:
+    mostremos motivo
+
+creemos un dato cuotas que vale 6
+mostremos Pago.tarjeta(cuotas: cuotas * 2)
+mostremos Pago.tarjeta(cuotas: cuotas * 3)

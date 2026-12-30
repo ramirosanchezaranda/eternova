@@ -4,7 +4,7 @@ import type { Dict, Struct, Value } from "./runtime.js";
 export type Json = null | boolean | number | string | Json[] | Map<string, Json>;
 
 /** Qué forma tiene que tener. "types" y "defaults" reciben los tipos variables. */
-export type Shape = "texto" | "entero" | "decimal" | "booleano" | { list: Shape } | { key: Shape; value: Shape } | { optional: Shape }
+export type Shape = "texto" | "entero" | "decimal" | "booleano" | { list: Shape } | { key: Shape; value: Shape } | { optional: Shape } | { limit: Shape; min: number; max: number; text: string }
   | { struct: Fields; args: Shape[] } | { options: (Fields & { prototype: Struct; only?: Struct })[]; args: Shape[] };
 export interface Fields {
   new (...values: Value[]): Struct;
@@ -144,6 +144,10 @@ export function fromJson(text: string, shape: Shape, make: (entries: [string | n
     if (shape === "entero") return Number.isSafeInteger(json) ? (json as number) + 0 : wrong("un entero");
     if (shape === "decimal") return Number.isFinite(json) ? json as number : wrong("un número");
     if ("optional" in shape) return json === null ? null : read(json, shape.optional);
+    if ("limit" in shape) {
+      const value = read(json, shape.limit) as number;
+      return value >= shape.min && value <= shape.max ? value : wrong(shape.text);
+    }
     if ("list" in shape) {
       if (!Array.isArray(json)) return wrong("una lista");
       return json.map((item, i) => {

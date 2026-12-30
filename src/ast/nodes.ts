@@ -54,11 +54,15 @@ export type Expression = { type?: NovaType; as?: NovaType } & (
   | (Base & { kind: "ActionValue"; id: string })
   | (Base & { kind: "FromJson"; value: Expression; target: NovaType })
   | (Base & { kind: "Apply"; target: Expression; args: Expression[] })
+  /** Lo agrega el revisor donde se guarda un número con límites que recién se conoce al ejecutar. */
+  | (Base & { kind: "Limit"; value: Expression; limits: Limits; name: string })
   | NameExpr
   | CallExpr
 );
 
-export interface Parameter extends Base { name: string; type: NovaType; default?: Expression }
+/** entero entre 0 y 120, o entero desde 0. "text" es eso mismo, sin el tipo. */
+export interface Limits { min: number; max?: number; text: string }
+export interface Parameter extends Base { name: string; type: NovaType; limits?: Limits; default?: Expression }
 export interface Contract extends Base { condition: Expression; text: string }
 
 /** Lo que una acción puede decir que usa del mundo de afuera. */
@@ -115,7 +119,7 @@ export interface CaseNode extends Base {
 }
 
 export type Statement =
-  | (Base & { kind: "Declare"; name: string; mutable: boolean; type?: NovaType; value: Expression; /** guardado en "archivo.json" */ saved?: { path: string; location: SourceLocation }; /** Lo completa el revisor: es fijo, y vale lo que tiene escrito, sin cuentas. */ written?: boolean })
+  | (Base & { kind: "Declare"; name: string; mutable: boolean; type?: NovaType; limits?: Limits; value: Expression; /** guardado en "archivo.json" */ saved?: { path: string; location: SourceLocation }; /** Lo completa el revisor: es fijo, y vale lo que tiene escrito, sin cuentas. */ written?: boolean })
   | (Base & { kind: "Change"; target: Expression; value: Expression })
   | (Base & { kind: "Append"; target: Expression; value: Expression })
   | (Base & { kind: "Print"; value: Expression })

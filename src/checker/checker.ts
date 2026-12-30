@@ -2,12 +2,13 @@ import { checkPermits } from "../permits.js";
 import { BUILTINS } from "../builtins.js";
 import { fold, suggest, type Diagnostic, type SourceLocation } from "../diagnostics.js";
 import { foreign } from "../foreign.js";
-import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
+import type { ActionNode, Expression, HtmlValue, Limits, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
 import type { Module } from "../modules.js";
 import { LIBRARY, libraryNames } from "../stdlib.js";
-import { alwaysLeaves, asAction, asStored, DEFINITIONS, finite, fits, involves, isComplete, isDict, isFunction, isList, isNumber, isOptional, isStruct, isVariable, learn, momentOf, replace, same, storable, typeName, unify, written } from "../types.js";
+import { alwaysLeaves, asAction, asStored, DEFINITIONS, finite, fits, involves, isComplete, isDict, isFunction, isList, isNumber, isOptional, isStruct, isVariable, learn, momentOf, replace, same, storable, typeName, unify, written, limitRule, within } from "../types.js";
 
 interface Variable {
+  limits?: Limits;
   type: NovaType;
   mutable: boolean;
   why?: string;
@@ -390,6 +391,7 @@ class Checker {
     if (!value || value.type === "desconocido") return;
     const before = this.diagnostics.length;
     this.assign(type, value, new Scope(), `"${name}" es de tipo ${typeName(type)}`);
+    if (p.limits) this.limit(p.limits, name, value, false);
     if (this.diagnostics.length > before) value.type = "desconocido";
     else if (value.kind === "Create" && involves(type, isVariable)) this.refuseDefault(p, `el valor por defecto de "${name}" depende de un tipo variable`, "sacalo, y completalo al crear cada una");
   }
@@ -446,6 +448,7 @@ class Checker {
           this.report("N303", `no se puede deducir el tipo de "${s.name}"`, s.value.location,
             `escribilo, por ejemplo: dato ${s.name}: ${isDict(actual) ? "diccionario de texto a entero" : isOptional(actual) ? "opcional texto" : "lista de entero"} = ...`);
         }
+        if (s.limits) this.limit(s.limits, s.name, s.value);
         if (s.saved) {
           this.storable(s.type!, s.location);
           if (this.files.has(s.saved.path)) this.report("N302", `"${s.saved.path}" ya guarda otro dato`, s.saved.location, "cada dato guardado va en su propio archivo");
@@ -454,12 +457,16 @@ class Checker {
         const global = scope === this.here.globals;
         const fixed = global ? this.fixed(s.name) : undefined;
         s.written = !!fixed;
-        this.declare(scope, s.name, { type: s.type ?? actual, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name), written: fixed }, s.location);
+        this.declare(scope, s.name, { type: s.type ?? actual, limits: s.limits, mutable: s.mutable, why: "es fijo", global, shared: global && s.mutable && this.here.shared.has(s.name), written: fixed }, s.location);
         break;
       }
       case "Change": {
         const expected = this.place(s.target, scope);
         const actual = this.assign(expected, s.value, scope, `ese lugar guarda ${typeName(expected)}`);
+        const { target } = s;
+        const owner = target.kind === "Field" && isStruct(target.target.type) ? this.structs.get(target.target.type.struct) : undefined;
+        const limits = target.kind === "Name" ? scope.find(target.name)?.limits : target.kind === "Field" ? owner?.fields.find(f => f.name === target.name)?.limits : undefined;
+        if (limits) this.limit(limits, (target as { name: string }).name, s.value);
         this.drop(s.target, scope);
         if (isOptional(expected) && !isOptional(actual)) this.known = join(this.known, this.present(s.target, scope));
         break;
@@ -840,6 +847,7 @@ class Checker {
       case "Literal":
         return typeof e.value === "string" ? "texto" : typeof e.value === "boolean" ? "booleano" : e.decimal ? "decimal" : "entero";
       case "Nothing": return { optional: "desconocido" };
+      case "Limit": return e.value.as ?? this.expression(e.value, scope, expected); // ya se revisó
       case "Template":
         for (const part of e.parts) if (typeof part !== "string") this.value(part, scope);
         return "texto";
@@ -1222,6 +1230,10 @@ class Checker {
     const start = Object.fromEntries(struct.variables.flatMap((v, i) => known[i] && isComplete(known[i]) && !involves(known[i], isFresh) ? [[v, known[i]]] : []));
     const fields = e.fields.filter(f => struct.fields.some(g => g.name === f.name));
     const bound = this.fit(struct, fields.map(f => struct.fields.find(g => g.name === f.name)!), fields.map(f => f.value), scope, e.location, f => `el campo "${f.name}" es de tipo ${typeName(f.type)}`, start);
+    for (const f of fields) {
+      const { limits } = struct.fields.find(g => g.name === f.name)!;
+      if (limits) this.limit(limits, f.name, f.value);
+    }
     return struct.variables.length ? { struct: struct.id, args: struct.variables.map(v => bound[v]) } : { struct: struct.id };
   }
 
@@ -1283,6 +1295,7 @@ class Checker {
       this.report("N305", `"${e.name}" recibe ${n} ${n === "1" ? "valor" : "valores"} y le pasaste ${given}`, e.location);
     }
     const bound = this.fit(action, action.params, e.args, scope, e.location, p => `el parámetro "${p.name}" es de tipo ${typeName(p.type)}`);
+    action.params.forEach((p, i) => { if (p.limits && e.args[i]) this.limit(p.limits, p.name, e.args[i], false); });
     if (action.variables.length) e.bound = bound;
     if (action.fails) this.canFail(`"${e.name}"`, e.location, FAILS_HELP);
     return replace(action.returns, bound);
@@ -1375,6 +1388,20 @@ class Checker {
       e.type = expected;
     } else if (!this.match(expected, e.type!, e.location, help)) return;
     e.as = expected;
+  }
+
+  /** Un número escrito se controla acá; los demás, al ejecutar. En un parámetro ya los controla su "requiere". */
+  private limit(limits: Limits, name: string, e: Expression, later = true): void {
+    if (e.kind === "Limit" || e.kind === "Nothing" || e.type === "desconocido") return;
+    const literal = e.kind === "Unary" && e.op === "-" ? e.operand : e;
+    if (literal.kind === "Literal" && typeof literal.value === "number") {
+      const value = literal === e ? literal.value : -literal.value;
+      if (!within(limits, value)) this.report("N313", `${limitRule(name, limits)}, y esto es ${value}`, e.location, "poné un valor que cumpla, o cambiá los límites");
+    } else if (later) {
+      const value = { ...e } as Expression;
+      const type = value.as ?? value.type;
+      become(e, { kind: "Limit", value, limits, name, type, as: type });
+    }
   }
 
   private match(expected: NovaType, actual: NovaType, location: SourceLocation, help: string): boolean {

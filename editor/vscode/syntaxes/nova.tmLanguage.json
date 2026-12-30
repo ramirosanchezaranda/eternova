@@ -354,6 +354,34 @@
      "include": "#comentario"
     },
     {
+     "match": "(?<![\\p{L}\\p{Nd}_])(entre)\\s+(-?[\\d.]+)\\s+(y)\\s+(-?[\\d.]+)",
+     "captures": {
+      "1": {
+       "name": "keyword.control.nova"
+      },
+      "2": {
+       "name": "constant.numeric.nova"
+      },
+      "3": {
+       "name": "keyword.control.nova"
+      },
+      "4": {
+       "name": "constant.numeric.nova"
+      }
+     }
+    },
+    {
+     "match": "(?<![\\p{L}\\p{Nd}_])(desde)\\s+(-?[\\d.]+)",
+     "captures": {
+      "1": {
+       "name": "keyword.control.nova"
+      },
+      "2": {
+       "name": "constant.numeric.nova"
+      }
+     }
+    },
+    {
      "name": "keyword.control.nova",
      "match": "(?<![\\p{L}\\p{Nd}_])(?:devuelve|de|a)(?![\\p{L}\\p{Nd}_])"
     },

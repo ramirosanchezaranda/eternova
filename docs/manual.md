@@ -838,6 +838,38 @@ mostremos ana
 Persona(nombre: "Ana", edad: 31)
 ```
 
+Un número puede decir entre qué valores está. Así, una edad imposible nunca llega a guardarse:
+
+```nova error N313
+armemos una estructura Persona que tiene:
+  un nombre (texto)
+  una edad (entero entre 0 y 120)
+
+mostremos Persona(nombre: "Ana", edad: 200)
+```
+
+Si no tiene un máximo se escribe `un stock (entero desde 0)`. También sirve en un dato y en lo que recibe una acción. Lo que está escrito se controla antes de ejecutar. Lo que se calcula, al guardarlo: si se pasa, el programa se detiene ahí y dice cuánto daba. Para no llegar a eso se comprueba antes, con `si`:
+
+```nova
+armemos una estructura Producto que tiene:
+  un nombre (texto)
+  un stock (entero desde 0)
+
+creemos un dato pan que empieza en Producto(nombre: "Pan", stock: 2)
+creemos un dato pedidos que vale 3
+
+si pedidos es mayor que pan.stock:
+  mostremos "Quedan {pan.stock}"
+si no:
+  restemos pedidos de pan.stock
+```
+
+```salida
+Quedan 2
+```
+
+Los datos que llegan en un [JSON](#json) también se controlan: `de_json` falla y dice qué campo está mal.
+
 Al crearla se completan todos los campos, por nombre y en cualquier orden. Los que tienen un valor por defecto se pueden omitir:
 
 ```nova
@@ -2506,6 +2538,7 @@ N601 línea 4: el resultado de "ordenar" no se usa
 | N310 | Valor opcional sin comprobar |
 | N311 | Casos incompletos o repetidos |
 | N312 | Permiso que falta |
+| N313 | Valor fuera de sus límites |
 | N401 | Dato usado antes de tener valor |
 | N402 | Cuenta imposible |
 | N403 | Recursión sin fin |
@@ -2515,6 +2548,7 @@ N601 línea 4: el resultado de "ordenar" no se usa
 | N407 | No se pudo empezar a escuchar |
 | N408 | Respuesta que no se puede enviar |
 | N409 | Problema con los datos guardados |
+| N410 | Un dato se pasó de sus límites |
 | N501 | No se cumplió un requiere |
 | N502 | No se cumplió un asegura |
 | N503 | No se cumplió una comprobación |
@@ -2687,6 +2721,7 @@ Cada frase tiene otra más corta, que hace exactamente lo mismo y anda igual de 
 | `... y usa archivos e internet:`, `... y no usa nada:` | `... usa archivos, internet:`, `... usa nada:` |
 | `armemos una estructura P que tiene:` | `estructura P:` |
 | `un stock (entero) que empieza en 0` | `stock: entero = 0` |
+| `una edad (entero entre 0 y 120)`, `un stock (entero desde 0)` | `edad: entero entre 0 y 120`, `stock: entero desde 0` |
 | `armemos un tipo Pago que puede ser:` | `opciones Pago:` |
 | `traigamos hoy de "fechas"` | `usar hoy de "fechas"` |
 | `mostremos x` | `mostrar x` |

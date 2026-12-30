@@ -1,4 +1,4 @@
-import type { ActionNode, Expression, NovaType, Parameter, ProgramNode, Statement, StructNode, TestNode, UnionNode } from "./ast/nodes.js";
+import type { ActionNode, Expression, Limits, NovaType, Parameter, ProgramNode, Statement, StructNode, TestNode, UnionNode } from "./ast/nodes.js";
 import type { SourceLocation } from "./diagnostics.js";
 import { fold } from "./diagnostics.js";
 
@@ -103,6 +103,13 @@ export function unify(a: NovaType, b: NovaType): NovaType | undefined {
   if (same(a, b)) return a;
   return isNumber(a) && isNumber(b) ? "decimal" : undefined;
 }
+
+/** ¿Está entre sus límites? "nada" siempre. */
+export const within = ({ min, max = Infinity }: Limits, value: unknown): boolean => value === null || value === undefined || (Number(value) >= min && Number(value) <= max);
+/** Qué tiene que cumplir, para un error. */
+export const limitRule = (name: string, { min, max }: Limits): string => max === undefined ? `"${name}" no puede ser menor que ${min}` : `"${name}" tiene que estar entre ${min} y ${max}`;
+/** Lo mismo, para un valor que llega de afuera: "un entero entre 0 y 120". */
+export const limitedType = (type: NovaType, { text }: Limits): string => `un ${(isOptional(type) ? type.optional : type) === "entero" ? "entero" : "número"} ${text}`;
 
 export function isComplete(type: NovaType): boolean {
   if (isList(type)) return isComplete(type.list);

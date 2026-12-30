@@ -196,6 +196,7 @@ const HIDDEN = Symbol("oculto");
 const MAX_NUMBER = Number.MAX_SAFE_INTEGER;
 const inRange = (n: number) => n <= MAX_NUMBER && n >= -MAX_NUMBER; // también descarta infinito y NaN
 
+const LIMIT_HELP = 'revisá la cuenta; si el valor viene de afuera, comprobalo antes con "si"';
 export function format(value: Value, nested = false): string {
   if (typeof value === "boolean") return value ? "verdadero" : "falso";
   // Los decimales se muestran con 15 cifras: así 0.1 + 0.2 es 0.3
@@ -583,6 +584,9 @@ export function createRuntime(host: Host, locations: SourceLocation[]) {
     define(all: (() => void)[]) { tests.push(...all); },
     expected: (text: string, l: number, what: string, values: Value[], why?: string): never => fail("N503", `${what}: ${text}`, locations[l],
       why !== undefined ? `el motivo fue ${clip(why)}` : values.length === 2 ? `a la izquierda dio ${clip(values[0])} y a la derecha ${clip(values[1])}` : values[0] !== undefined ? `dio ${clip(values[0])}` : "revisá la acción, o la prueba"),
+
+    limit: (value: Value, min: number, max: number, rule: string, l: number): Value =>
+      value === null || ((value as number) >= min && (value as number) <= max) ? value : fail("N410", `${rule}, y acá sería ${format(value)}`, locations[l], LIMIT_HELP),
 
     // Si falla "requiere", la culpa es de quien llama. Si falla "asegura", de la acción.
     requires: (action: string, text: string, names: string[], values: (Value | typeof HIDDEN)[], l: number) =>

@@ -1831,6 +1831,83 @@ acción guardar() usa disco:
   mostrar 1
 ```
 
+### 2.8 Límites
+
+✓ Hecho
+
+Un número puede decir entre qué valores está: `una edad (entero entre 0 y 120)`, o `un stock (entero desde 0)` si no tiene un máximo.
+
+- Vale en los datos, en los parámetros y en los campos de estructuras y opciones, con `entero`, `decimal` y sus opcionales. En la forma corta, `edad: entero entre 0 y 120`. Los dos extremos están incluidos y se escriben ahí mismo.
+- El tipo sigue siendo `entero` o `decimal`: se suma, se compara y se pasa igual que siempre.
+- **Un valor escrito** que se pasa da error antes de ejecutar (N313).
+- **Uno que se calcula** se controla al guardarlo, cada vez, y el programa se detiene ahí (N410). En un parámetro es como un `requiere`: el error señala la llamada (N501).
+- **Lo que llega de afuera** también: `de_json` falla y dice qué campo, y se puede atender. Un archivo `guardado en` que no cumple da N409.
+- No va en una lista ni en lo que devuelve una acción: para eso están las estructuras y `asegura`.
+
+```nova
+armemos una estructura Persona que tiene:
+  un nombre (texto)
+  una edad (entero entre 0 y 120)
+
+armemos una función cumplir que recibe una persona (Persona) y devuelve una Persona:
+  creemos un dato otra que empieza en persona
+  sumemos 1 a otra.edad
+  devolver otra
+
+creemos un dato temperatura (decimal entre -10 y 40.5) que empieza en 40.5
+mostremos temperatura
+mostremos cumplir(Persona(nombre: "Ana", edad: 119))
+```
+
+```salida
+40.5
+Persona(nombre: "Ana", edad: 120)
+```
+
+```nova error N410
+creemos un dato stock (entero desde 0) que empieza en 1
+restemos 2 de stock
+```
+
+```nova error N313
+estructura Persona:
+  edad: entero entre 0 y 120
+mostrar Persona(edad: 130)
+```
+
+```nova error N501
+acción pagar(cuotas: entero entre 1 y 12):
+  mostrar cuotas
+fijo pedidas = 6 * 3
+pagar(pedidas)
+```
+
+```nova
+usar de_json de "json"
+estructura Persona:
+  edad: entero entre 0 y 120
+  hijos: opcional entero desde 0
+intentar:
+  mostrar de_json("\{\"edad\": 200}") como Persona
+si falla motivo:
+  mostrar motivo
+intentar:
+  mostrar de_json("\{\"edad\": 20, \"hijos\": -1}") como Persona
+si falla motivo:
+  mostrar motivo
+mostrar de_json("\{\"edad\": 20}") como Persona si falla Persona(edad: 0, hijos: nada)
+```
+
+```salida
+edad tiene que ser un entero entre 0 y 120
+hijos tiene que ser un entero desde 0
+Persona(edad: 20, hijos: nada)
+```
+
+```nova error N203
+dato notas: lista de entero entre 0 y 10 = [7]
+```
+
 ---
 
 ## 3. Datos y mundo exterior

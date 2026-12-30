@@ -132,7 +132,7 @@ function children(e: Expression): Expression[] {
     case "Index": return [e.target, e.index];
     case "Field": return [e.target];
     case "Create": return e.fields.map(f => f.value);
-    case "Is": case "FromJson": return [e.value];
+    case "Is": case "FromJson": case "Limit": return [e.value];
     case "Call": return e.args;
     case "Apply": return [e.target, ...e.args];
     default: return [];

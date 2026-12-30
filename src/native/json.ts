@@ -105,6 +105,7 @@ fn place(path: &[Seg]) -> String {
         k.chars().next().map_or(false, ok) && k.chars().all(|c| ok(c) || c.is_ascii_digit())
     };
     let text: String = path.iter().map(|s| match s {
+        Seg::Field(f) if f.is_empty() => String::new(),
         Seg::Field(f) => format!(".{}", f),
         Seg::Index(i) => format!("[{}]", i),
         Seg::Key(k) if plain(k) => format!(".{}", k),
@@ -124,6 +125,13 @@ fn field<X: Json>(d: &D<String, J>, name: &'static str, path: &mut Vec<Seg>, def
     let x = X::from_json(j, path)?;
     path.pop();
     Ok(x)
+}
+
+/// Un número que tiene límites.
+fn inside<X: Limited>(x: X, min: f64, max: f64, what: &str, at: Seg, path: &mut Vec<Seg>) -> Result<X, String> {
+    if x.within(min, max) { return Ok(x) }
+    path.push(at);
+    must(path, what)
 }
 
 /// "level" es la indentación, o None para escribir todo en una línea.
@@ -216,10 +224,10 @@ fn from_json<X: Json>(text: &T) -> Result<X, T> {
 
 // ---------- datos guardados ----------
 
-fn keep<X: Json>(path: &str, l: usize, initial: impl FnOnce() -> X) -> X {
+fn keep<X: Json>(path: &str, l: usize, initial: impl FnOnce() -> X, check: impl FnOnce(X) -> Result<X, String>) -> X {
     let name = T::new(path.to_string());
     if !exists(&name) { return initial() }
-    read_file(&name).and_then(|t| from_json(&t)).unwrap_or_else(|e| fail("N409", &format!("no se pudo leer {}: {}", shown(&name, true), e.s()), l,
+    read_file(&name).and_then(|t| from_json(&t)).and_then(|x| check(x).map_err(T::new)).unwrap_or_else(|e| fail("N409", &format!("no se pudo leer {}: {}", shown(&name, true), e.s()), l,
         "corregí el archivo, o borralo para empezar de cero; si agregaste un campo, dale un valor por defecto"))
 }
 fn store<X: Json>(path: &str, x: &X, l: usize) {

@@ -205,6 +205,8 @@ export function grammar(): Grammar {
     tipo: {
       patterns: [
         ...use("comentario"),
+        { match: `(?<!${LETTER})(entre)\\s+(-?[\\d.]+)\\s+(y)\\s+(-?[\\d.]+)`, captures: named(KEYWORD, "constant.numeric.nova", KEYWORD, "constant.numeric.nova") },
+        { match: `(?<!${LETTER})(desde)\\s+(-?[\\d.]+)`, captures: named(KEYWORD, "constant.numeric.nova") },
         { name: KEYWORD, match: word("devuelve", "de", "a") },
         { name: "storage.type.nova", match: word("acción") },
         { name: "support.type.nova", match: word("texto", "entero", "decimal", "booleano", "html", "lista", "diccionario", "opcional") },

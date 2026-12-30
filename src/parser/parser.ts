@@ -1,9 +1,10 @@
+import { isOptional } from "../types.js";
 import { PERMITS } from "../permits.js";
 import {
   NovaError, fail, fold, linesOf, suggest, type Diagnostic, type SourceLocation
 } from "../diagnostics.js";
 import type {
-  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, Permit, ProgramNode, Statement, StructNode, GivenName, GivenNode, TestNode, UseNode
+  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, Limits, FieldValue, NovaType, Parameter, Permit, ProgramNode, Statement, StructNode, GivenName, GivenNode, TestNode, UseNode
 } from "../ast/nodes.js";
 import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
 import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
@@ -25,7 +26,7 @@ export const RESERVED = new Set([
 ]);
 /** Las que son del lenguaje solo en su lugar: en los demás se pueden usar como nombres. */
 export const CONTEXTUAL = new Set([
-  "a", "archivos", "argumentos", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "entorno", "guardado", "hasta", "igual", "internet",
+  "a", "archivos", "argumentos", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "entorno", "entre", "guardado", "hasta", "igual", "internet",
   "mayor", "menor", "momento", "opciones", "permitir", "preguntas", "prueba", "publicar", "que", "respuestas", "seguir", "usa", "veces"
 ]);
 const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "permitir", "prueba", "comprobar", "cortar", "seguir", "opciones", "según"];
@@ -109,6 +110,7 @@ class Parser {
       const mutable = fold(this.advance().value) === "dato";
       const name = this.name("el nombre del dato");
       const type = this.punct(":") ? this.type() : undefined;
+      const limits = type && this.limits(type);
       const dashed = this.isPunct("-") && this.tokens[this.index + 1].kind === "WORD"; // mi-nombre
       this.expectPunct("=", dashed ? `un nombre no lleva guion medio: ${name.value}_${this.tokens[this.index + 1].value}` : "todo dato necesita un valor inicial");
       const value = this.expression();
@@ -123,7 +125,7 @@ class Parser {
         saved = { path: file.parts![0] as string, location: file.location };
       }
       this.endLine();
-      return { kind: "Declare", name: name.value, mutable, type, value, saved, location: name.location };
+      return { kind: "Declare", name: name.value, mutable, type, ...(limits && { limits }), value, saved, location: name.location };
     }
     if (this.word("cambiar")) {
       const target = this.place();
@@ -318,6 +320,7 @@ class Parser {
     this.expectPunct("(", `se escribe: acción ${name.value}():`);
     const params = this.parameters("el nombre del parámetro");
     const returns = this.word("devuelve") ? this.type() : "nada";
+    if (returns !== "nada" && (this.isWord("entre") || this.isWord("desde"))) fail("N203", "los límites van en un dato, un parámetro o un campo", this.current().location, "para lo que devuelve una acción está asegura: asegura resultado >= 0");
     const fails = this.word("o");
     if (fails) this.expectWord("falla", `se escribe: acción ${name.value}(...) o falla:`);
     const permits = this.word("usa") ? this.permits() : undefined;
@@ -325,7 +328,7 @@ class Parser {
       const [, type, next] = this.tokens.slice(this.index, this.index + 3);
       fail("N201", "lo que devuelve va antes de los dos puntos", type.location, `se escribe: acción ${name.value}(...) devuelve ${next.kind === "LINE" && !foreign(type.value, true) ? type.value : "entero"}:`);
     }
-    const requires: Contract[] = [];
+    const requires: Contract[] = params.flatMap(p => p.limits ? [limitContract(p, p.limits)] : []);
     const ensures: Contract[] = [];
     const body = this.block(() => {
       while (this.isWord("requiere") || this.isWord("asegura")) {
@@ -544,7 +547,30 @@ class Parser {
     const { value: name, location } = field ? this.expect("WORD", what) : this.name(what);
     if (!this.punct(":")) fail("N203", `falta el tipo de "${name}"`, location, `por ejemplo: ${name}: texto`);
     const type = this.type();
-    return { name, type, location, default: this.punct("=") ? this.expression() : undefined };
+    const limits = this.limits(type);
+    return { name, type, ...(limits && { limits }), location, default: this.punct("=") ? this.expression() : undefined };
+  }
+
+  /** entre 0 y 120, o desde 0, después de un tipo. */
+  private limits(type: NovaType): Limits | undefined {
+    const { location } = this.current();
+    const open = this.word("desde");
+    if (!open && !this.word("entre")) return undefined;
+    const base = isOptional(type) ? type.optional : type;
+    if (base !== "entero" && base !== "decimal") fail("N203", "los límites van en un número", location, "por ejemplo: edad: entero entre 0 y 120; para una lista, poné el número en una estructura");
+    const number = (): number => {
+      const minus = this.isPunct("-");
+      if (minus) this.advance().starts = true;
+      const token = this.expect("NUMBER", "un número escrito");
+      if (base === "entero" && token.value.includes(".")) fail("N203", "los límites de un entero son enteros", token.location, "si puede tener coma, el tipo es decimal");
+      return minus ? -Number(token.value) : Number(token.value);
+    };
+    const min = number();
+    if (open) return { min, text: `desde ${min}` };
+    this.expectWord("y", "se escribe: entero entre 0 y 120");
+    const max = number();
+    if (min > max) fail("N203", "los límites están al revés", location, `primero va el menor: entre ${max} y ${min}`);
+    return { min, max, text: `entre ${min} y ${max}` };
   }
 
   /** El código tal como está escrito. Si ocupa varias líneas, lo junta en una. */
@@ -1039,4 +1065,17 @@ export function parse(source: string, file = "<memoria>", free = false): ParseRe
     if (!(error instanceof NovaError)) throw error;
     return { diagnostics: [error.diagnostic], tokens };
   }
+}
+
+/** Un parámetro con límites es un "requiere": la culpa es de quien llama. */
+function limitContract({ name, type, location }: Parameter, { min, max, text }: Limits): Contract {
+  const value = (): Expression => ({ kind: "Name", name, location });
+  const number = (n: number): Expression => {
+    const literal: Expression = { kind: "Literal", value: Math.abs(n), decimal: !Number.isInteger(n), location };
+    return n < 0 ? { kind: "Unary", op: "-", operand: literal, location } : literal;
+  };
+  const low: Expression = { kind: "Binary", op: ">=", left: value(), right: number(min), location };
+  const inside: Expression = max === undefined ? low : { kind: "Binary", op: "y", left: low, right: { kind: "Binary", op: "<=", left: value(), right: number(max), location }, location };
+  const missing: Expression = { kind: "Unary", op: "no", operand: { kind: "Unary", op: "hay", operand: value(), location }, location };
+  return { condition: isOptional(type) ? { kind: "Binary", op: "o", left: missing, right: inside, location } : inside, text: `${name} ${text}`, location };
 }

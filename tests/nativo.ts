@@ -42,6 +42,10 @@ for (const [code, { wrong, right }] of Object.entries(EXPLANATIONS)) {
   cases.push({ name: `${code} mal`, source: wrong, answers: [] }, { name: `${code} bien`, source: right, answers: [] });
 }
 for (const env of ["# nota\r\nexport CLAVE = 'a b' # c\n", "OTRA=1", Uint8Array.of(0xFF, 0xFE, 65), "\uFEFFCLAVE=ñ#1 #2"]) cases.push({ name: ".env", source: 'usar variable de "sistema"\nmostrar variable("CLAVE") si falta "no está"', answers: [], disk: { ".env": env } });
+for (const [source, saved] of [["dato n: entero entre 0 y 5 = 1 guardado en \"n.json\"\ncambiar n a n + 1\nmostrar n", "9"], ["dato n: entero entre 0 y 5 = 1 guardado en \"n.json\"\ncambiar n a n + 1\nmostrar n", "5"],
+  ["dato n: opcional decimal desde 0 = nada guardado en \"n.json\"\ncambiar n a 1 - (n si falta 0) * 2\nmostrar n", "0.75"], ["acción f(n: opcional entero entre 1 y 3):\n  mostrar n\nfijo x = 2\nf(nada)\nf(x)\nf(x * 2)", ""]]) {
+  cases.push({ name: "límites", source, answers: [], disk: { "n.json": saved } });
+}
 for (const [use, call] of libraryErrors) cases.push({ name: `biblioteca: ${call}`, source: `usar ${use}\nmostrar ${call}`, answers: [] });
 if (process.argv[2]) (JSON.parse(readFileSync(process.argv[2], "utf8")) as Omit<Case, "name">[]).forEach((c, i) => cases.push({ ...c, name: `lista ${i}` }));
 

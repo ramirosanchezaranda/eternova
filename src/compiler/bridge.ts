@@ -1,7 +1,7 @@
 import type { Module } from "../modules.js";
 import type { NovaType, Parameter } from "../ast/nodes.js";
 import { Dict, type Struct, type Value } from "../runtime/runtime.js";
-import { isDict, isFunction, isList, isOptional, isStruct, replace, typeName } from "../types.js";
+import { isDict, isFunction, isList, isOptional, isStruct, limitedType, replace, typeName, within } from "../types.js";
 
 /** La clase que el código generado tiene para una estructura, o para una opción. */
 interface Made {
@@ -29,6 +29,11 @@ export function createBridge(compiled: Compiled, modules: Module[], guard: <T>(w
     return variables.length ? replace(type, Object.fromEntries(variables.map((v, i) => [v, whole.args![i]]))) : type;
   };
 
+  const limited = (value: Value, { type, limits }: Parameter, where: string): Value => {
+    if (limits && !within(limits, value)) throw new TypeError(`${where}: tiene que ser ${limitedType(type, limits)}`);
+    return value;
+  };
+
   /** Revisa y copia lo que llega de JavaScript. */
   const enter = (value: unknown, type: NovaType, where: string): Value => {
     const wrong = (more = ""): never => { throw new TypeError(`${where}: se esperaba ${typeName(type)}${more}`); };
@@ -45,7 +50,7 @@ export function createBridge(compiled: Compiled, modules: Module[], guard: <T>(w
         const given = new Map(Object.entries(data));
         return new made(...params.map((f, i) => {
           const initial = made.$defaults?.[i];
-          return !given.has(f.name) && initial ? initial() : enter(given.get(f.name), inside(f.type, type), `${place}.${f.name}`);
+          return !given.has(f.name) && initial ? initial() : limited(enter(given.get(f.name), inside(f.type, type), `${place}.${f.name}`), f, `${place}.${f.name}`);
         }));
       };
       const definition = definitions.get(type.struct)!;

@@ -1,7 +1,7 @@
 import { fold, pointAt, type SourceLocation } from "../diagnostics.js";
-import type { ActionNode, Expression, HtmlValue, NovaType, Statement, StructNode, UnionNode } from "../ast/nodes.js";
+import type { ActionNode, Expression, HtmlValue, Limits, NovaType, Statement, StructNode, UnionNode } from "../ast/nodes.js";
 import type { Module } from "../modules.js";
-import { dispatcherOf, finite, freeNames, hasCall, isDict, isFunction, isList, isOptional, isSecret, isStruct, isVariable, pathOf, replace, splitProgram, storable } from "../types.js";
+import { dispatcherOf, finite, freeNames, hasCall, isDict, isFunction, isList, isOptional, isSecret, isStruct, isVariable, limitedType, limitRule, pathOf, replace, splitProgram, storable } from "../types.js";
 import { lastUses } from "../uses.js";
 import { CRYPTO } from "./crypto.js";
 import { FORMS } from "./forms.js";
@@ -32,6 +32,7 @@ function isCopy(type?: NovaType): boolean {
 }
 
 /** ¿Esta acción recibe el lugar de quien la llama, para señalarlo si algo sale mal? */
+const ends = ({ min, max }: Limits): string => `${min}f64, ${max === undefined ? "f64::INFINITY" : `${max}f64`}`;
 const takesPlace = (action: ActionNode) => action.requires.length > 0 || !!action.library;
 
 function callsAction(node: unknown): boolean {
@@ -102,7 +103,7 @@ class NativeCompiler {
         if (s.saved) {
           const kept = { field: code.slice(2), path: s.saved.path, l: this.at(s.saved.location) };
           this.saved.push(kept);
-          this.out.push(`{ let x = keep(${quote(kept.path)}, ${kept.l}, || ${this.value(s.value, globals)}); g.b_${kept.field} = x.clone(); ${code} = x; }`);
+          this.out.push(`{ let x = keep(${quote(kept.path)}, ${kept.l}, || ${this.value(s.value, globals)}, ${s.limits ? `|x| inside(x, ${ends(s.limits)}, ${quote(limitedType(s.type!, s.limits))}, Seg::Field(""), &mut Vec::new())` : "Ok"}); g.b_${kept.field} = x.clone(); ${code} = x; }`);
         } else this.out.push(`{ let x = ${this.value(s.value, globals)}; ${code} = x; }`);
         if (ready) this.out.push(`${ready} = true;`);
         if (this.saves) this.out.push("save(g);");
@@ -175,7 +176,8 @@ class NativeCompiler {
       ...fields.map((f, i) => `if !${at(i)}.absent() { key(o, ${level}, &mut first, ${quote(f.name)}); ${at(i)}.to_json(o, next(${level})); }`),
       `close(o, ${level}, first, '}');`
     ].join(" ");
-    const read = (f: StructNode["fields"][number]) => `field(d, ${quote(f.name)}, path, ${f.default ? `Some((|| ${this.value(f.default, new Scope())}) as fn() -> ${this.type(f.type)})` : "None"})?`;
+    const read = (f: StructNode["fields"][number]) => f.limits ? `inside(${plain(f)}, ${ends(f.limits)}, ${quote(limitedType(f.type, f.limits))}, Seg::Field(${quote(f.name)}), path)?` : plain(f);
+    const plain = (f: StructNode["fields"][number]) => `field(d, ${quote(f.name)}, path, ${f.default ? `Some((|| ${this.value(f.default, new Scope())}) as fn() -> ${this.type(f.type)})` : "None"})?`;
     this.out.push(`impl${bounds} Json for ${id}${uses} {`, "fn to_json(&self, o: &mut String, level: Level) {");
     if (node.kind === "Struct") {
       this.out.push(write(node.fields, i => `self.${this.id("f", node.fields[i].name)}`, "level"), "}",
@@ -541,6 +543,7 @@ class NativeCompiler {
       case "Choose": return `(if ${this.value(e.condition, scope)} { ${this.value(e.then, scope)} } else { ${this.value(e.otherwise, scope)} })`;
       case "Unary":
         return e.op === "hay" ? `${this.ref(e.operand, scope)}.is_some()` : `(${e.op === "no" ? "!" : "-"}${this.value(e.operand, scope)})`;
+      case "Limit": return `limited(${this.value(e.value, scope)}, ${ends(e.limits)}, ${quote(limitRule(e.name, e.limits))}, ${this.at(e.location)})`;
       case "FromJson": return this.attended(`from_json::<${this.type(e.target)}>(${this.ref(e.value, scope)})`);
       case "Is": {
         const union = this.unions.get((e.value.type as { struct: string }).struct)!;

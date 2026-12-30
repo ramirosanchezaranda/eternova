@@ -643,6 +643,14 @@ fn deep(name: &str, l: usize) {
 fn clip(s: String) -> String {
     if s.chars().count() > 200 { s.chars().take(200).collect::<String>() + "…" } else { s }
 }
+trait Limited: Show { fn within(&self, min: f64, max: f64) -> bool; }
+impl Limited for i64 { fn within(&self, min: f64, max: f64) -> bool { (*self as f64) >= min && (*self as f64) <= max } }
+impl Limited for f64 { fn within(&self, min: f64, max: f64) -> bool { *self >= min && *self <= max } }
+impl<X: Limited> Limited for Option<X> { fn within(&self, min: f64, max: f64) -> bool { self.as_ref().map_or(true, |x| x.within(min, max)) } }
+fn limited<X: Limited>(x: X, min: f64, max: f64, rule: &str, l: usize) -> X {
+    if !x.within(min, max) { fail("N410", &format!("{}, y acá sería {}", rule, shown(&x, false)), l, "revisá la cuenta; si el valor viene de afuera, comprobalo antes con \"si\"") }
+    x
+}
 #[cold]
 fn broken_requires(action: &str, text: &str, values: &[(&str, String)], l: usize) -> ! {
     let list: Vec<String> = values.iter().map(|(n, v)| format!("{} = {}", n, clip(v.clone()))).collect();

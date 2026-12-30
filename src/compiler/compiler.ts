@@ -1,8 +1,8 @@
 import { fail, fold, NovaError, type SourceLocation } from "../diagnostics.js";
 import type { Module } from "../modules.js";
 import { lastUses } from "../uses.js";
-import { asAction, dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, pathOf, splitProgram } from "../types.js";
-import type { ActionNode, Expression, HtmlValue, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
+import { asAction, dispatcherOf, freeNames, hasCall, isDict, isVariable, isList, isOptional, isSecret, isStruct, limitedType, limitRule, pathOf, splitProgram } from "../types.js";
+import type { ActionNode, Expression, HtmlValue, Limits, NovaType, Parameter, Statement, StructNode, UnionNode } from "../ast/nodes.js";
 import { createRuntime, NovaExit, NovaFailure, toText, type Host, type Reply, type Request, type Server } from "../runtime/runtime.js";
 import { partsOf, type Part } from "../runtime/forms.js";
 import { createBridge, type Compiled } from "./bridge.js";
@@ -91,7 +91,7 @@ class Compiler {
         if (s.kind === "Declare") {
           const { js } = globals.find(s.name);
           const value = this.stored(s.value, globals);
-          this.out.push(s.saved ? `${js} = $.keep(${JSON.stringify(s.saved.path)}, ${this.shape(s.type!)}, () => ${value}, () => ${js}, x => { ${js} = x; }, ${this.at(s.saved.location)});` : `${js} = ${value};`);
+          this.out.push(s.saved ? `${js} = $.keep(${JSON.stringify(s.saved.path)}, ${this.limited(s.type!, s.limits)}, () => ${value}, () => ${js}, x => { ${js} = x; }, ${this.at(s.saved.location)});` : `${js} = ${value};`);
         } else this.statement(s, globals);
         if (this.saves) this.out.push("$.save();");
       }
@@ -118,8 +118,14 @@ class Compiler {
     return union ? `{ options: [${union.options.map((_, i) => `o_${jsName(union.id)}_${i}`).join(", ")}], args: ${args} }` : `{ struct: s_${jsName(type.struct)}, args: ${args} }`;
   }
 
+  private limited(type: NovaType, limits: Limits | undefined, variables: string[] = []): string {
+    if (!limits) return this.shape(type, variables);
+    const shape = `{ limit: ${JSON.stringify(isOptional(type) ? type.optional : type)}, min: ${limits.min}, max: ${limits.max ?? "Infinity"}, text: ${JSON.stringify(limitedType(type, limits))} }`;
+    return isOptional(type) ? `{ optional: ${shape} }` : shape;
+  }
+
   private describe(js: string, fields: Parameter[], variables: string[]): void {
-    if (this.shapes) this.out.push(`${js}.$types = (${variables.map((_, i) => `t${i}`).join(", ")}) => [${fields.map(f => this.shape(f.type, variables)).join(", ")}];`);
+    if (this.shapes) this.out.push(`${js}.$types = (${variables.map((_, i) => `t${i}`).join(", ")}) => [${fields.map(f => this.limited(f.type, f.limits, variables)).join(", ")}];`);
     if (this.shapes || fields.some(f => f.default)) this.out.push(`${js}.$defaults = [${fields.map(f => f.default ? `() => ${this.expression(f.default, new Scope())}` : "undefined").join(", ")}];`);
   }
 
@@ -419,6 +425,7 @@ class Compiler {
         return `((${params}) => ${js}(${params ? `${params}, ` : ""}${this.at(e.location)}))`;
       }
       case "FromJson": return `$.fromJson(${this.expression(e.value, scope)}, ${this.shape(e.target)})`;
+      case "Limit": return `$.limit(${this.expression(e.value, scope)}, ${e.limits.min}, ${e.limits.max ?? "Infinity"}, ${JSON.stringify(limitRule(e.name, e.limits))}, ${this.at(e.location)})`;
       case "Apply": return `${this.expression(e.target, scope)}(${e.args.map(a => this.stored(a, scope)).join(", ")})`;
     }
   }

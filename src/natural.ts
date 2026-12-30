@@ -451,17 +451,41 @@ class Phrase {
     }
     out.push(...this.new(")"));
     const link = () => { if (isPunct(this.here, ",") && !this.ended) this.i++; this.take("y"); };
+    const facts = [["puede", "fallar"], ["usa"], ["no", "usa"]]; // lo que puede venir después de lo que devuelve
     link();
     if (this.take("devuelve")) {
       this.take(ARTICLES.join("|"));
-      const end = [this.find(["y", "puede", "fallar"], false), this.line.findIndex((t, n) => n >= this.i && isPunct(t, ":"))].filter(n => n >= 0);
-      const to = end.length ? Math.min(...end) : this.line.length;
-      out.push(...this.new("devuelve"), ...this.type(isPunct(this.line[to - 1], ",") ? to - 1 : to));
+      const end = [...facts.map(f => this.find(f, false)), this.line.findIndex((t, n) => n >= this.i && isPunct(t, ":"))].filter(n => n >= 0);
+      let to = end.length ? Math.min(...end) : this.line.length;
+      if (isWord(this.line[to - 1], "y")) to--;
+      if (isPunct(this.line[to - 1], ",")) to--;
+      out.push(...this.new("devuelve"), ...this.type(to));
     }
-    link();
-    if (this.take("puede", "fallar")) out.push(...this.new("o", "falla"));
+    let fails = false;
+    let permits: Token[] | undefined;
+    for (link(); !this.ended; link()) {
+      if (this.take("puede", "fallar")) fails = true;
+      else if (this.take("no", "usa", "nada")) permits = this.new("nada");
+      else if (this.take("usa")) permits = this.permits();
+      else break;
+    }
+    if (fails) out.push(...this.new("o", "falla"));
+    if (permits) out.push(...this.new("usa"), ...permits);
     if (!isPunct(this.here, ":")) this.bad("la frase no se entiende desde acá", help);
     return [...out, ...this.rest()];
+  }
+
+  /** archivos, internet y preguntas; antes de una "i" va "e". */
+  private permits(): Token[] {
+    const out: Token[] = [];
+    while (this.here.kind === "WORD" && !this.ended) {
+      out.push(...(out.length ? this.new(",") : []), this.line[this.i++]);
+      const next = this.i + (isPunct(this.here, ",") ? 1 : 0);
+      const word = next + (isWord(this.line[next], "y", "e") ? 1 : 0);
+      if (word === this.i || isWord(this.line[word], "puede", "no")) break;
+      this.i = word;
+    }
+    return out;
   }
 
   /** ¿Sigue otro parámetro? Saltea la coma o la "y". */
@@ -487,7 +511,7 @@ class Phrase {
     let end = this.i;
     for (const spot of outside(this.line, this.i)) {
       const [a, b, c] = this.line.slice(spot, spot + 3);
-      if (isPunct(a, ":") || (isWord(a, "y") && isWord(b, "devuelve", "puede")) || ((isPunct(a, ",") || isWord(a, "y")) && (isWord(b, ...ARTICLES) || isPunct(c, "(") || isWord(b, "devuelve", "puede")))) break;
+      if (isPunct(a, ":") || (isWord(a, "y") && (isWord(b, "devuelve", "puede", "usa") || (isWord(b, "no") && isWord(c, "usa")))) || ((isPunct(a, ",") || isWord(a, "y")) && (isWord(b, ...ARTICLES) || isPunct(c, "(") || isWord(b, "devuelve", "puede", "usa")))) break;
       end = spot + 1;
       if ("([{".includes(a.value) && a.kind === "PUNCT") end = closing(this.line, spot) + 1;
     }
@@ -651,7 +675,7 @@ function namesOfOthers(tokens: Token[]): Set<string> {
 }
 
 /** a, b y c */
-const listed = (names: Token[]): Token[] => names.flatMap((n, i) => i === 0 ? [n] : [put(i === names.length - 1 ? "y" : ",", n), n]);
+const listed = (names: Token[], last = "y"): Token[] => names.flatMap((n, i) => i === 0 ? [n] : [put(i === names.length - 1 ? last : ",", n), n]);
 const SINGLE = ["dia", "mapa", "problema", "tema", "sistema", "programa", "idioma", "clima", "planeta", "poema", "esquema", "cometa", "turista", "deportista"];
 /** ¿"un", "una", "unos" o "unas"? Por cómo termina la palabra. */
 const article = (name: string, many = false): string => {
@@ -861,6 +885,9 @@ class Reverse {
     const params = this.args(line, open).map(p => this.parameter(p));
     if (params.some(p => !p)) return undefined;
     let after = line.slice(closing(line, open) + 1, -1);
+    const uses = after.findIndex(t => isWord(t, "usa"));
+    const permits = uses < 0 ? [] : after.slice(uses + 1).filter(t => t.kind === "WORD");
+    if (uses >= 0) after = after.slice(0, uses);
     const fails = isWord(after.at(-1), "falla") && isWord(after.at(-2), "o");
     if (fails) after = after.slice(0, -2);
     const out = [...this.new("armemos", "una", "función"), ...line.slice(1, open)];
@@ -871,6 +898,8 @@ class Reverse {
       facts.push([...this.new("devuelve"), ...this.new(isWord(type[0], "accion") ? "una" : article(type[0].value)), ...type]);
     }
     if (fails) facts.push(this.new("puede", "fallar"));
+    if (isWord(permits[0], "nada")) facts.push(this.new("no", "usa", "nada"));
+    else if (permits.length) facts.push([...this.new("usa"), ...listed(permits, isWord(permits.at(-1), "internet") ? "e" : "y")]);
     return [...out, ...facts.flatMap((f, i) => [...this.new(i ? "y" : "que"), ...f]), line.at(-1)!];
   }
 }

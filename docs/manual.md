@@ -772,6 +772,51 @@ mostremos mitad(-4)
 
 Se comprueban al ejecutar, cada vez que se usa la acción. No demuestran que el programa sea correcto para todos los casos.
 
+### Permisos
+
+Una acción también puede decir qué usa del mundo de afuera: `archivos`, `internet` o `preguntas`. Con leer la primera línea alcanza para saber qué puede tocar, algo que viene bien cuando el código lo escribió otra persona, o una IA.
+
+```nova respuestas: Ana
+armemos una función saludar que usa preguntas:
+  preguntemos "¿Cómo te llamás? " y guardemos la respuesta en nombre
+  mostremos saludo(nombre)
+
+armemos una función saludo que recibe un nombre (texto) y devuelve un texto y no usa nada:
+  devolver "Hola, {nombre}"
+
+saludar()
+```
+
+```salida
+Hola, Ana
+```
+
+Si usa algo que no dijo, el programa no se ejecuta. También cuenta lo que usa a través de otras acciones:
+
+```nova error N312
+traigamos pedir de "internet"
+
+armemos una función avisar que puede fallar:
+  mostremos pedir("https://ejemplo.com").estado
+
+armemos una función guardar que recibe un nombre (texto), puede fallar y usa archivos:
+  escribamos nombre en el archivo "nombre.txt"
+  avisar()
+```
+
+```terminal
+Error N312 en principal.nova, línea 8, columna 3
+
+  8 |   avisar()
+    |   ^^^^^^^^
+
+Problema: "guardar" dice que usa archivos, y acá usa internet a través de "avisar"
+Solución: si está bien que lo use, decilo: usa archivos e internet; si no, sacá esta parte
+Más detalle: eternova explicar N312
+```
+
+Es opcional: una acción que no dice nada no se controla. Van varios así: `usa archivos, internet y preguntas`. Cambiar un dato [guardado](#20-guardar-datos) es usar archivos. La pantalla, la hora y el azar no llevan permiso.
+
 ## 10. Estructuras
 
 Una estructura agrupa datos relacionados:
@@ -2460,6 +2505,7 @@ N601 línea 4: el resultado de "ordenar" no se usa
 | N309 | Falla sin atender |
 | N310 | Valor opcional sin comprobar |
 | N311 | Casos incompletos o repetidos |
+| N312 | Permiso que falta |
 | N401 | Dato usado antes de tener valor |
 | N402 | Cuenta imposible |
 | N403 | Recursión sin fin |
@@ -2638,6 +2684,7 @@ Cada frase tiene otra más corta, que hace exactamente lo mismo y anda igual de 
 | `armemos una lista ys con cada x de xs que cumpla: x > 1` | `fijo ys = xs.filtrar(con x: x > 1)` |
 | `armemos una lista ys con x * 2 por cada x de xs` | `fijo ys = xs.convertir(con x: x * 2)` |
 | `armemos una función f que recibe un n (entero) y devuelve un texto y puede fallar:` | `acción f(n: entero) devuelve texto o falla:` |
+| `... y usa archivos e internet:`, `... y no usa nada:` | `... usa archivos, internet:`, `... usa nada:` |
 | `armemos una estructura P que tiene:` | `estructura P:` |
 | `un stock (entero) que empieza en 0` | `stock: entero = 0` |
 | `armemos un tipo Pago que puede ser:` | `opciones Pago:` |

@@ -1,3 +1,4 @@
+import { checkPermits } from "../permits.js";
 import { BUILTINS } from "../builtins.js";
 import { fold, suggest, type Diagnostic, type SourceLocation } from "../diagnostics.js";
 import { foreign } from "../foreign.js";
@@ -1525,6 +1526,7 @@ export function check(modules: Module[], main: Module): Diagnostic[] {
   for (const module of modules.filter(m => !m.routes)) checker.check(module);
   checker.checkServer(modules);
   if (!checker.diagnostics.length) for (const module of modules.filter(m => m.routes)) checker.check(module);
+  if (!checker.diagnostics.length) checker.diagnostics.push(...checkPermits(modules));
   return checker.diagnostics.sort((a, b) => order.get(a.location.file)! - order.get(b.location.file)!
     || a.location.line - b.location.line || a.location.column - b.location.column);
 }

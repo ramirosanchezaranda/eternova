@@ -61,6 +61,9 @@ export type Expression = { type?: NovaType; as?: NovaType } & (
 export interface Parameter extends Base { name: string; type: NovaType; default?: Expression }
 export interface Contract extends Base { condition: Expression; text: string }
 
+/** Lo que una acción puede decir que usa del mundo de afuera. */
+export type Permit = "archivos" | "internet" | "preguntas";
+
 /** "GET /ver/{id}" es { method: "GET", path: ["ver", null] }: null es una parte que cambia. */
 export interface Route { method: string; path: (string | null)[] }
 
@@ -78,6 +81,8 @@ export interface ActionNode extends Base {
   params: Parameter[];
   returns: NovaType;
   fails: boolean;
+  /** Lo que dice que usa. Vacío es "nada"; si falta, no dice nada y no se controla. */
+  permits?: Permit[];
   requires: Contract[];
   ensures: Contract[];
   body: Statement[];

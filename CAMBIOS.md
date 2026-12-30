@@ -2,6 +2,10 @@
 
 Lo que nota quien usa eterNova. La versión más nueva va arriba.
 
+## 1.2.0 · sin publicar
+
+- **Permisos.** Una acción puede decir qué usa: `armemos una función guardar que recibe un nombre (texto) y usa archivos:`. Si después usa internet, aunque sea a través de otra, el programa no se ejecuta (N312). Es opcional. [Cómo se usan](docs/manual.md#permisos).
+
 ## 1.1.0 · sin publicar
 
 - **Forma natural.** Los programas se escriben con frases: `creemos una lista de textos llamada nombres, guardada en "nombres.json"`, `armemos una función saludar que recibe un nombre (texto) y devuelve un texto:`, `para cada nombre de nombres:`. La forma corta (`dato`, `fijo`, `acción`) sigue andando igual, y se pueden mezclar. [Todas las frases](docs/manual.md#la-forma-corta).

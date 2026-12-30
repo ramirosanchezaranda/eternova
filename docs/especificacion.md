@@ -1776,6 +1776,61 @@ usar logaritmo de "números"
 mostrar logaritmo(0)
 ```
 
+### 2.7 Permisos
+
+✓ Hecho
+
+Una acción puede decir qué usa del mundo de afuera. Si después usa otra cosa, el programa no se ejecuta.
+
+- Va al final del encabezado: `que recibe un nombre (texto) y usa archivos:`. En la forma corta, `acción guardar(nombre: texto) usa archivos:`, después de `devuelve` y de `o falla`.
+- Los permisos son `archivos`, `internet` y `preguntas`. Van varios separados con coma: `usa archivos, internet`, o `usa archivos e internet`. `no usa nada` (en la corta, `usa nada`) es que solo calcula.
+- **Es opcional.** Una acción que no dice nada anda como siempre.
+- **Cuenta todo lo que se llama desde ahí**, también a través de otras acciones, de otros archivos y de la biblioteca. El error señala por dónde (N312).
+- `archivos` incluye cambiar un dato `guardado en`. Mostrar en la pantalla, la hora, el azar y la configuración no llevan permiso.
+- Una acción que llega como valor cuenta donde se la nombra, no donde se la llama: el permiso lo necesita quien la pasa.
+- Decir de más no es un error.
+
+```nova
+armemos una función guardar que recibe un nombre (texto), puede fallar y usa archivos:
+  escribamos nombre en el archivo "nombre.txt"
+
+armemos una función doble que recibe un n (entero) y devuelve un entero y no usa nada:
+  devolvamos n * 2
+
+intentemos:
+  guardar("Ana")
+si falla:
+  mostremos "No se pudo"
+mostremos doble(21)
+```
+
+```salida
+42
+```
+
+```nova error N312
+traigamos pedir de "internet"
+
+armemos una función avisar que recibe un texto_corto (texto) y puede fallar:
+  mostremos pedir("https://ejemplo.com/{texto_corto}").cuerpo
+
+armemos una función guardar que recibe un nombre (texto), puede fallar y usa archivos:
+  escribamos nombre en el archivo "nombre.txt"
+  avisar(nombre)
+```
+
+```nova error N312
+creemos un dato visitas (entero) que empieza en 0, guardado en "visitas.json"
+acción contar() usa nada:
+  cambiar visitas a visitas + 1
+contar()
+```
+
+```nova error N201
+acción guardar() usa disco:
+  mostrar 1
+```
+
 ---
 
 ## 3. Datos y mundo exterior

@@ -228,7 +228,7 @@ describe("explicaciones", () => {
     expect([...errors(right), ...tested(right)]).toEqual([]);
   });
   it("todos los códigos que usa el lenguaje están explicados", () => {
-    const files = ["modules", "lexer/lexer", "parser/parser", "checker/checker", "types", "compiler/compiler", "runtime/runtime", "runtime/json", "node", "warnings"];
+    const files = ["modules", "permits", "lexer/lexer", "parser/parser", "checker/checker", "types", "compiler/compiler", "runtime/runtime", "runtime/json", "node", "warnings"];
     const used = files.flatMap(f => readFileSync(new URL(`../src/${f}.ts`, import.meta.url), "utf8").match(/N\d{3}/g) ?? []);
     expect([...new Set(used)].sort()).toEqual(Object.keys(EXPLANATIONS).sort());
     expect(explain("n303")).toContain("Tipo incorrecto");

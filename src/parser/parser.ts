@@ -1,8 +1,9 @@
+import { PERMITS } from "../permits.js";
 import {
   NovaError, fail, fold, linesOf, suggest, type Diagnostic, type SourceLocation
 } from "../diagnostics.js";
 import type {
-  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, ProgramNode, Statement, StructNode, GivenName, GivenNode, TestNode, UseNode
+  ActionNode, BinaryOp, CaseNode, Contract, OptionNode, UnionNode, DictEntry, Expression, FieldValue, NovaType, Parameter, Permit, ProgramNode, Statement, StructNode, GivenName, GivenNode, TestNode, UseNode
 } from "../ast/nodes.js";
 import { foreign, foreignSign, isForeignInstruction } from "../foreign.js";
 import { lex, lexLine, type CodePart, type Token } from "../lexer/lexer.js";
@@ -25,7 +26,7 @@ export const RESERVED = new Set([
 /** Las que son del lenguaje solo en su lugar: en los demás se pueden usar como nombres. */
 export const CONTEXTUAL = new Set([
   "a", "archivos", "argumentos", "cada", "caso", "como", "comprobar", "con", "cortar", "de", "desde", "devuelve", "distinto", "en", "entorno", "guardado", "hasta", "igual", "internet",
-  "mayor", "menor", "momento", "opciones", "permitir", "prueba", "publicar", "que", "respuestas", "seguir", "veces"
+  "mayor", "menor", "momento", "opciones", "permitir", "preguntas", "prueba", "publicar", "que", "respuestas", "seguir", "usa", "veces"
 ]);
 const STATEMENTS = ["dato", "fijo", "cambiar", "agregar", "quitar", "mostrar", "acción", "estructura", "devolver", "si", "mientras", "repetir", "por cada", "intentar", "fallar", "atender", "escuchar", "publicar", "permitir", "prueba", "comprobar", "cortar", "seguir", "opciones", "según"];
 const TYPES: Record<string, NovaType> = { texto: "texto", entero: "entero", decimal: "decimal", booleano: "booleano", html: "html" };
@@ -319,6 +320,7 @@ class Parser {
     const returns = this.word("devuelve") ? this.type() : "nada";
     const fails = this.word("o");
     if (fails) this.expectWord("falla", `se escribe: acción ${name.value}(...) o falla:`);
+    const permits = this.word("usa") ? this.permits() : undefined;
     if (this.isReturnType()) {
       const [, type, next] = this.tokens.slice(this.index, this.index + 3);
       fail("N201", "lo que devuelve va antes de los dos puntos", type.location, `se escribe: acción ${name.value}(...) devuelve ${next.kind === "LINE" && !foreign(type.value, true) ? type.value : "entero"}:`);
@@ -334,7 +336,20 @@ class Parser {
       }
     });
     this.variables = [];
-    return { kind: "Action", name: name.value, id: "", variables, params, returns, fails, requires, ensures, body, location: name.location };
+    return { kind: "Action", name: name.value, id: "", variables, params, returns, fails, ...(permits && { permits }), requires, ensures, body, location: name.location };
+  }
+
+  /** usa archivos, internet   o   usa nada */
+  private permits(): Permit[] {
+    if (this.word("nada")) return [];
+    const found: Permit[] = [];
+    do {
+      const token = this.current();
+      const permit = PERMITS.find(p => this.word(p));
+      if (!permit) return fail("N201", token.kind === "WORD" ? `no hay un permiso "${token.value}"` : "falta decir qué usa", token.location, (token.kind === "WORD" ? suggest(token.value, PERMITS) : undefined) ?? `puede ser: ${PERMITS.join(", ")} o nada`);
+      if (!found.includes(permit)) found.push(permit);
+    } while (this.punct(","));
+    return found;
   }
 
   /** acción doble(n: entero): entero, como en TypeScript. */

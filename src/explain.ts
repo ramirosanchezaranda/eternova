@@ -54,6 +54,8 @@ export const EXPLANATIONS: Record<string, Explanation> = {
   N311: { title: "Casos incompletos o repetidos", why: "según tiene que decir qué hacer con cada caso, una sola vez. Con opciones tuyas alcanza con nombrarlas todas. Con un texto o un número hace falta si no, porque pueden tener cualquier valor.",
     wrong: 'opciones Luz:\n  roja\n  verde\nfijo luz = Luz.roja\nsegún luz:\n  caso roja:\n    mostrar "Frená"',
     right: 'opciones Luz:\n  roja\n  verde\nfijo luz = Luz.roja\nsegún luz:\n  caso roja:\n    mostrar "Frená"\n  caso verde:\n    mostrar "Seguí"' },
+  N312: { title: "Permiso que falta", why: "Una acción puede decir qué usa del mundo de afuera: archivos, internet o preguntas. Si lo dice, tiene que decirlo todo, también lo que usa a través de otras acciones. Así, con leer el encabezado alcanza para saber qué puede tocar. Es opcional: una acción que no dice nada no se controla.",
+    wrong: 'usar existe de "archivos"\nacción hay_datos() devuelve booleano usa nada:\n  devolver existe("datos.json")\nmostrar hay_datos()', right: 'acción doble(n: entero) devuelve entero usa nada:\n  devolver n * 2\nmostrar doble(3)' },
   N401: { title: "Dato usado antes de tener valor", why: "Se llamó a una acción que usa un dato declarado más abajo.",
     wrong: "acción ver():\n  mostrar edad\nver()\ndato edad = 25", right: "acción ver():\n  mostrar edad\ndato edad = 25\nver()" },
   N402: { title: "Cuenta imposible", why: "Se dividió por cero, o un entero pasa de 9007199254740991. Desde ahí se redondearía solo, y eterNova prefiere avisar antes que dar un resultado falso.",

@@ -79,6 +79,8 @@ const block = (header: string, more: Rule): Rule => ({ begin: `^(\\s*)${header}`
 // ---------- la forma natural ----------
 
 /** Los verbos que dicen eso, al empezar la línea. Pueden ir con mayúscula. */
+/** usa archivos, internet y preguntas */
+const PERMITS: Rule = { begin: `(?<!${LETTER})(usa)(?!${LETTER})`, end: `(?=:${END}|y\\s+(?:puede|no)|,\\s*(?:puede|no))|$`, beginCaptures: named(KEYWORD), patterns: [{ name: KEYWORD, match: `(?<!${LETTER})(?:archivos|internet|preguntas|nada|y|e)(?!${LETTER})` }] };
 const verbs = (...actions: string[]): string => `^\\s*(${word(...Object.keys(VERBS).filter(v => actions.includes(VERBS[v])).map(v => `[${v[0].toUpperCase()}${v[0]}]${v.slice(1)}`))})`;
 /** Todas esas palabras son del lenguaje: cada una entre paréntesis, para nombrarlas. */
 const said = (phrase: string): string => phrase.split(" ").map(w => `(${w.replace(/[óúáí]/g, v => ({ ó: "[oó]", ú: "[uú]", á: "[aá]", í: "[ií]" })[v]!)})`).join("\\s+") + `(?!${LETTER})`;
@@ -100,9 +102,9 @@ const natural: Rule[] = [
   {
     begin: `${verbs("crear")}\\s+(una)\\s+(funci[oó]n|acci[oó]n)\\s+(${NAME})`, end: `:(?=${END})|^(?=[^\\s)#])`, beginCaptures: named(KEYWORD, KEYWORD, STORAGE, ACTION),
     patterns: [
-      ...use("comentario"), phrase("que no recibe nada"), phrase("que recibe"), phrase("puede fallar"),
-      { begin: `(?<!${LETTER})(devuelve)(?:\\s+(${ONE}))?(?!${LETTER})`, end: `(?=,|:${END})|(?<=\\s)(?=y\\s+puede)|$`, beginCaptures: named(...words(2)), patterns: use("tipo") },
-      ...field(`(?=[,:]|\\s+y\\s+(?:devuelve|puede|(?:${ONE})\\s|${NAME}\\s*\\())|$`),
+      ...use("comentario"), phrase("que no recibe nada"), phrase("que recibe"), phrase("puede fallar"), PERMITS, phrase("no usa nada"),
+      { begin: `(?<!${LETTER})(devuelve)(?:\\s+(${ONE}))?(?!${LETTER})`, end: `(?=,|:${END})|(?<=\\s)(?=y\\s+(?:puede|usa|no\\s+usa)(?!${LETTER}))|$`, beginCaptures: named(...words(2)), patterns: use("tipo") },
+      ...field(`(?=[,:]|\\s+y\\s+(?:devuelve|puede|usa|no\\s+usa|(?:${ONE})\\s|${NAME}\\s*\\())|$`),
       { match: `(?<!${LETTER})(de|a)\\s+(${NAME})`, captures: named(KEYWORD, TYPE) }, { name: KEYWORD, match: word("y", "que") }
     ]
   },
@@ -227,7 +229,7 @@ export function grammar(): Grammar {
         {
           // Termina en los dos puntos del final. Si faltan, en la próxima línea que empiece sin indentación.
           begin: `(${word("acción", "función")})\\s+(${NAME})`, end: `:(?=${END})|^(?=[^\\s)#])`, beginCaptures: named(STORAGE, ACTION),
-          patterns: [...use("comentario"), { begin: `(${word("acción")})\\(`, end: "\\)|$", beginCaptures: named(STORAGE), patterns: use("tipo") }, { begin: "\\(", end: "\\)|^(?=[^\\s)#])", patterns: use("comentario", "campo") }, { match: `(${word("o")})\\s+(${word("falla")})`, captures: named(KEYWORD, KEYWORD) }, ...use("tipo")]
+          patterns: [...use("comentario"), { begin: `(${word("acción")})\\(`, end: "\\)|$", beginCaptures: named(STORAGE), patterns: use("tipo") }, { begin: "\\(", end: "\\)|^(?=[^\\s)#])", patterns: use("comentario", "campo") }, { match: `(${word("o")})\\s+(${word("falla")})`, captures: named(KEYWORD, KEYWORD) }, PERMITS, ...use("tipo")]
         },
         ...use("con_tipo")
       ]

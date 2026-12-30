@@ -650,6 +650,21 @@
        }
       },
       {
+       "begin": "(?<![\\p{L}\\p{Nd}_])(usa)(?![\\p{L}\\p{Nd}_])",
+       "end": "(?=:\\s*(?:#.*)?$|y\\s+(?:puede|no)|,\\s*(?:puede|no))|$",
+       "beginCaptures": {
+        "1": {
+         "name": "keyword.control.nova"
+        }
+       },
+       "patterns": [
+        {
+         "name": "keyword.control.nova",
+         "match": "(?<![\\p{L}\\p{Nd}_])(?:archivos|internet|preguntas|nada|y|e)(?![\\p{L}\\p{Nd}_])"
+        }
+       ]
+      },
+      {
        "include": "#tipo"
       }
      ]
@@ -739,8 +754,37 @@
        }
       },
       {
+       "begin": "(?<![\\p{L}\\p{Nd}_])(usa)(?![\\p{L}\\p{Nd}_])",
+       "end": "(?=:\\s*(?:#.*)?$|y\\s+(?:puede|no)|,\\s*(?:puede|no))|$",
+       "beginCaptures": {
+        "1": {
+         "name": "keyword.control.nova"
+        }
+       },
+       "patterns": [
+        {
+         "name": "keyword.control.nova",
+         "match": "(?<![\\p{L}\\p{Nd}_])(?:archivos|internet|preguntas|nada|y|e)(?![\\p{L}\\p{Nd}_])"
+        }
+       ]
+      },
+      {
+       "match": "(?<![\\p{L}\\p{Nd}_])(no)\\s+(usa)\\s+(nada)(?![\\p{L}\\p{Nd}_])",
+       "captures": {
+        "1": {
+         "name": "keyword.control.nova"
+        },
+        "2": {
+         "name": "keyword.control.nova"
+        },
+        "3": {
+         "name": "keyword.control.nova"
+        }
+       }
+      },
+      {
        "begin": "(?<![\\p{L}\\p{Nd}_])(devuelve)(?:\\s+(una|unos|unas|un))?(?![\\p{L}\\p{Nd}_])",
-       "end": "(?=,|:\\s*(?:#.*)?$)|(?<=\\s)(?=y\\s+puede)|$",
+       "end": "(?=,|:\\s*(?:#.*)?$)|(?<=\\s)(?=y\\s+(?:puede|usa|no\\s+usa)(?![\\p{L}\\p{Nd}_]))|$",
        "beginCaptures": {
         "1": {
          "name": "keyword.control.nova"
@@ -774,7 +818,7 @@
       },
       {
        "begin": "(?<![\\p{L}\\p{Nd}_])(que)\\s+(empieza)\\s+(en|con)(?![\\p{L}\\p{Nd}_])",
-       "end": "(?=[,:]|\\s+y\\s+(?:devuelve|puede|(?:una|unos|unas|un)\\s|[\\p{L}_][\\p{L}\\p{Nd}_]*\\s*\\())|$",
+       "end": "(?=[,:]|\\s+y\\s+(?:devuelve|puede|usa|no\\s+usa|(?:una|unos|unas|un)\\s|[\\p{L}_][\\p{L}\\p{Nd}_]*\\s*\\())|$",
        "beginCaptures": {
         "1": {
          "name": "keyword.control.nova"
